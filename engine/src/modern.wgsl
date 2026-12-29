@@ -7,6 +7,7 @@ struct World {
     ambient: vec4f,                     // And how many lamps there are
     lamps: array<vec4f, 32>,            // For each: its place and reach, its colour and strength, where it shines and what it is (1 cone, 2 sun), then its cone and 1 if it lights scenery
     eye: vec4f,
+    fade: vec4f,
 }
 struct Material { tone: vec4f, kind: vec4f, glow: vec4f, flow: vec4f, own: array<vec4f, 2> }       // kind: cut below this alpha, 1 with a picture, 1 for added light, 1 with fog. glow: and how shiny
 struct Thing { place: mat4x4f, kind: vec4f }                    // kind.w: 1 if the lamps light it

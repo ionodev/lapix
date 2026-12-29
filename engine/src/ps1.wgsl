@@ -8,6 +8,7 @@ struct World {
     ambient: vec4f,                     // And how many lamps there are
     lamps: array<vec4f, 32>,            // For each: its place and reach, its colour and strength, where it shines and what it is (1 cone, 2 sun), then its cone and 1 if it lights scenery
     eye: vec4f,
+    fade: vec4f,
 }
 struct Material { tone: vec4f, kind: vec4f, glow: vec4f, flow: vec4f, own: array<vec4f, 2> }    // kind: cut below this alpha, 1 with a picture, 1 for added light, 1 with fog
 struct Thing { place: mat4x4f, kind: vec4f }    // kind: 1 for scenery, steps back, 1 if it doesn't bend, 1 if the lamps light it
@@ -194,6 +195,10 @@ fn whole(n: u32) -> vec2f { return vec2f(f32(n & 1u) * 4.0 - 1.0, f32(n >> 1u) *
     let around = atan2(way.x, way.z) / 6.2831853;
     return vec4f(textureSampleLevel(picture, dots, vec2f(fract(around + 0.5), 0.5 - asin(clamp(way.y, -1.0, 1.0)) / 3.1415927), 0.0).rgb, 1.0);
 }
+
+// A colour over everything
+@vertex fn fade_corner(@builtin(vertex_index) n: u32) -> @builtin(position) vec4f { return vec4f(whole(n), 0.0, 1.0); }
+@fragment fn fade_dot() -> @location(0) vec4f { return world.fade; }
 
 // The finished picture, enlarged in whole pixels
 @group(0) @binding(0) var made: texture_2d<f32>;

@@ -11,7 +11,7 @@ import math
 import os
 import re
 
-from . import models, solids
+from . import assets, models, solids
 
 # What every kind of object has, with what a new one starts with. The editor makes its fields from this
 KINDS = {
@@ -35,7 +35,7 @@ SOLID = ("box", "sphere", "cylinder", "cone", "ground", "model", "terrain")
 MATERIAL = {"colour": [255, 255, 255], "picture": "", "shiny": 0, "glow": [0, 0, 0], "lit": True, "blend": "", "repeat": True,
             "pixels": False, "both_sides": False}
 WORLD = {"background": [120, 170, 230], "ambient": [110, 110, 110], "fog": None, "smooth_edges": 4, "far": 5000, "sky": ""}
-PLAYER = {"on": True, "speed": 30, "run": 60, "jump": 60, "gravity": 150, "height": 14, "step": 4, "turning": 0.12}
+PLAYER = {"on": True, "figure": "", "distance": 45, "speed": 30, "run": 60, "jump": 60, "gravity": 150, "height": 14, "step": 4, "turning": 0.12}
 SOLID_NAME = "Solid shapes"
 
 
@@ -225,7 +225,7 @@ def build(frame, data, folder):
         world.add_material(material, **{**look, "colour": tuple(look["colour"]), "picture": in_folder(look["picture"]) if look["picture"] else None,
                                         "glow": tuple(look["glow"]) if any(look["glow"]) else None, "blend": look["blend"] or None})
     if sky:
-        world.add_sky(in_folder(sky))
+        world.add_sky(assets.skybox(in_folder(sky)))
     at, (pitch, yaw) = data["camera"]["at"], (math.radians(a) for a in data["camera"]["turned"])
     world.camera.look(tuple(at), (at[0] + math.sin(yaw) * math.cos(pitch) * 10, at[1] + math.sin(pitch) * 10, at[2] + math.cos(yaw) * math.cos(pitch) * 10))
 
@@ -245,7 +245,12 @@ def build(frame, data, folder):
     world.solid = [world[name_] for name_ in solid]
     player = dict(data["player"])
     if player.pop("on") and world.solid:
-        world.first_person(*world.solid, **{**player, "run": player["run"] or None})
+        figure, distance = player.pop("figure"), player.pop("distance")
+        player["run"] = player["run"] or None
+        if figure:
+            world.third_person(figure, *(thing for thing in world.solid if thing.name != figure), distance=distance, **player)
+        else:
+            world.first_person(*world.solid, **player)
     return world
 
 

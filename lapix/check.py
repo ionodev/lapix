@@ -19,7 +19,7 @@ class Mistake(dict):
         super().__init__(file=file, line=line, message=message, bad=bad)
 
     def __str__(self):
-        return "%s:%d: %s%s" % (self["file"], self["line"], "" if self["bad"] else "perhaps: ", self["message"])
+        return "%s%s%d: %s%s" % (self["file"], " " if self["file"].endswith(", event") else ":", self["line"], "" if self["bad"] else "perhaps: ", self["message"])
 
 
 def _close(name, known):
@@ -180,7 +180,7 @@ def rules(frame, script, where):
             if isinstance(node.ctx, ast.Store):
                 if node.attr in read_only().get(kind, ()):
                     say(node, "%s can't be changed" % node.attr)
-            elif node.attr not in members and node.attr not in given and node.attr not in dir(object) + ["get", "items", "update"]:
+            elif node.attr not in members and node.attr not in given and node.attr not in dir(object) + ["get", "items", "update", "id"]:
                 say(node, "%s has no %s%s" % (ast.unparse(node.value), node.attr, _close(node.attr, members)))
         elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
             types.line = node.lineno - 1

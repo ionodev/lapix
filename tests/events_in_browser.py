@@ -97,6 +97,18 @@ def main(pictures):
         browser.drag(spots[-1], spots[1], spots[0])
         soon("w.editor.work.data.events[0].if[0]?.is === 'pressed'")
         shot("events")
+        # -- Buttons, menus, one name for several things, and groups that take values or belong to a thing
+        page("w.prompt = (_, usual) => usual; [...document_.querySelectorAll('#left h2')].filter(h => /^(Buttons|Fields|Lists|Menus|Several things)/.test(h.textContent)).forEach(h => h.textContent)")
+        for name in "Buttons", "Fields", "Lists", "Menus", "Several things":
+            page("[...document_.querySelectorAll('#left h2')].find(h => h.textContent.startsWith('%s')).querySelector('button').click()" % name)
+            time.sleep(0.2)
+        now = data()
+        assert sorted(now["controls"]) == ["Choices", "Name", "Play"] and list(now["menus"]) == ["Pause"] and list(now["kinds"]) == ["Enemy"], now
+        page("const d = w.editor.work.data; d.kinds.Enemy.push('Crate', 'Light'); for (const how of Object.values(d.controls)) how.shown = false; d.events.push({group: 'Rain', called: true, takes: ['many'], events: []}, {group: 'Brain', of: 'Crate', events: [{if: [{is: 'picked', menu: 'Pause', row: 'Quit'}], do: [{do: 'run', group: 'Rain', number: '1', with: {many: '2'}}]}]}); w.editor.work.done()")
+        time.sleep(0.8)
+        assert page("return w.editor.read.mistakes.length") == 0, page("return w.editor.read.mistakes")
+        assert page("return document_.querySelectorAll('.words').length ? [...document_.querySelectorAll('.words')].at(-1).textContent : ''").count("many") == 1
+        shot("screen")
         # -- Play saves it; pressing E in the game isn't possible from here, so an event does what can be seen
         run("document.getElementById('debug').click()")
         until("shell.now().state?.count > 5")

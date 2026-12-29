@@ -40,4 +40,13 @@ With Python rules, `game.py` has to open the level as well: `game.open_frame("le
 
 ## Give it away
 
-**Export** makes folders for Linux and for browsers in `export`. The Linux game starts with `play.sh` and brings everything along. The one for browsers belongs on a web server; `play.sh` in it tries it on your computer.
+**Export** makes finished games in `export`, for all systems on any of them. They bring everything along.
+
+| | |
+|---|---|
+| Linux | A folder. `play.sh` starts it |
+| Windows | A folder. The program has the name of the game |
+| Mac | A `.zip` with the game as an app |
+| Browser | A folder for a web server. `play.sh` or `play.bat` tries it on your computer |
+
+Windows and Mac warn about programs from makers they don't know. On Windows choose *More info*, *Run anyway*. On a Mac open it once, then allow it in the settings under *Privacy & Security*.

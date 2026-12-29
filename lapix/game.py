@@ -505,9 +505,12 @@ class World:
         return self._add(name, "billboard", at, material=material, box=(width, height, width), size=(width, height))
 
     def add_sky(self, picture):
-        """A picture all around: the left and right edges meet behind the player, the middle row is the horizon."""
+        """A picture all around: the left and right edges meet behind the player, the middle row is the horizon. Or the six pictures of a skybox,
+        as {"front": ..., "right": ..., "back": ..., "left": ..., "up": ..., "down": ...}: the player looks to the front first."""
         from PIL import Image
-        self.sky = self._companion(self.frame.prefix + "sky.png", lambda: _png((picture if isinstance(picture, Image.Image) else Image.open(assets.find(picture))).convert("RGBA")))
+        opened = lambda one: (one if isinstance(one, Image.Image) else Image.open(assets.find(one))).convert("RGBA")
+        whole = (lambda: assets.around({side: opened(one) for side, one in picture.items()})) if isinstance(picture, dict) else lambda: opened(picture)
+        self.sky = self._companion(self.frame.prefix + "sky.png", lambda: _png(whole()))
         return self._add("Sky", "sky", (0, 0, 0))
 
     def add_empty(self, name, at=(0, 0, 0)):
@@ -529,6 +532,28 @@ class World:
         self._walk = "lapix.first_person(%r, speed=%r, run=%r, jump=%r, gravity=%r, height=%r, step=%r, turning=%r, keys=%r, heading=%r)" % (
             [thing.name for thing in solid], speed, run, jump, gravity, height, step, turning, tuple(keys),
             tuple(round(angle, 2) for angle in self.camera.heading))
+
+    def third_person(self, figure, *solid, distance=45, aside=0, above=4, moves=None, frames_a_second=25, **how):
+        """The same as first_person(), seen from behind: the camera follows a figure, and never goes through walls. figure: a model of this world.
+        distance, aside, above: where the camera is, from the eyes. moves: which frames an animated model plays, {"stand": (0, 60), "walk": (61, 90),
+        "run": (91, 110), "jump": (111, 130)}. A file of the same name that ends in .json, as crocotile/figure.py writes, is read for them.
+        how: everything that first_person() knows."""
+        self.first_person(*solid, **how)
+        thing = figure if isinstance(figure, str) else figure.name
+        if moves is None:
+            moves = self._moves_of(thing)
+        self.bodies.pop(thing, None)                          # It can't be in its own way
+        self._walk = "lapix.third_person(%r, distance=%r, aside=%r, above=%r, moves=%r, frames_a_second=%r, solid=%s" % (thing, distance, aside, above, moves, frames_a_second, self._walk[len("lapix.first_person("):])
+
+    def _moves_of(self, name):
+        """The frames of an animated model by their names: walk, run, jump, and stand or idle."""
+        file = next((thing.how.get("file") for thing in self.things if thing.name == name and thing.how), None)
+        path = file and os.path.splitext(assets.find(file))[0] + ".json"
+        if not path or not os.path.isfile(path):
+            return {}
+        with open(path, encoding="utf-8") as opened:
+            known = {str(key).lower(): value for key, value in json.load(opened).items() if isinstance(value, list) and len(value) == 2}
+        return {move: tuple(next(known[one] for one in names if one in known)) for move, names in (("stand", ("stand", "idle")), ("walk", ("walk",)), ("run", ("run",)), ("jump", ("jump",))) if any(one in known for one in names)}
 
     def _flat(self, name, kind):
         self.materials["panel " + name] = dict(name="panel " + name, colour=(255, 255, 255), picture=None, lit=False, blend="picture", repeat=False, both_sides=True, fog=False, kind="flat", flat=kind)
@@ -565,6 +590,24 @@ class World:
             self._panels[-1] = "lapix._start_panel(%r, %r, %r, %r)" % (name + " box", *middle, file)
         self.add_panel(name, *middle, width / 240, height / 240, _kind="words")
         self._panels[-1] = "lapix._start_text(%r, %r, %r, %r, %r, (6, 3), %r, %r, %r)" % (name, _kind, *middle, (width, height), tab or width // 2, name + " box" if box else None, _dim)
+
+    def _control(self, name, kind, x, y, width, height, shown, **more):
+        self.add_textbox(name, x, y, width, height)
+        self._panels[-1] = "lapix._start_control(%r, %r, %r, %r, %r, %r, %r, %r)" % (
+            name, kind, (x + width / 2) / 240 - self.frame.size[0] / self.frame.size[1] / 2, (120 - y - height / 2) / 240, (width, height), name + " box", more, shown)
+
+    def add_button(self, name, words, x, y, width, height=24, shown=True):
+        """A button, in pixels of a picture 240 high as add_textbox(). It is pressed with the mouse, or chosen with Tab or the arrow keys and pressed with Enter.
+        While a button, field or list is shown, the mouse is free and the player stands still. In the rules: lapix.button(name).pressed, .words, .show() and .hide()."""
+        self._control(name, "button", x, y, width, height, shown, words=words)
+
+    def add_field(self, name, x, y, width, height=24, value="", hint="", most=40, shown=True):
+        """A line to type in. hint: grey words while it is empty. most: how many letters. In the rules: lapix.field(name).value and .entered."""
+        self._control(name, "field", x, y, width, height, shown, value=value, hint=hint, most=most)
+
+    def add_list(self, name, x, y, width, height, rows=(), shown=True):
+        """Rows to choose from, 15 pixels each and 6 more. It scrolls if there are more. In the rules: lapix.list(name).rows, .chosen, .value, .pressed and .add()."""
+        self._control(name, "list", x, y, width, height, shown, rows=list(rows))
 
     def add_menu(self, name, x, y, width, height, tab=None):
         """A menu, for pauses and settings. Give it one line for the title and one for each row. While it is open, the world is

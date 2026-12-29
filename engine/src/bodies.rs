@@ -133,7 +133,7 @@ fn hold(body: &mut r::RigidBody, one: &mut One, held: bool) {
 impl Bodies {
     fn add(&mut self, world: &mut World, id: i64) {
         let thing = &world.things[&id];
-        let (at, turned, scale, group) = (thing.at, thing.turned, thing.scale, thing.kind);
+        let (at, turned, scale, group) = (world.stands.filter(|_| id == CAMERA).unwrap_or(thing.at), thing.turned, thing.scale, thing.kind);
         let (made, kind) = if id == CAMERA {
             let Some([half, high]) = self.how.player else { return };
             (Some(r::ColliderBuilder::capsule_y((high / 2.0 - half).max(0.01), half).friction(0.2)), Kind::Player)
@@ -196,13 +196,14 @@ impl Bodies {
             if one.kind == Kind::Falls {
                 hold(body, one, world.links.of(*id).is_some());
             }
-            if (thing.at, thing.turned) == one.known { continue }
+            let at = world.stands.filter(|_| one.kind == Kind::Player).unwrap_or(thing.at);
+            if (at, thing.turned) == one.known { continue }
             let turn = if one.kind == Kind::Player { Quat::IDENTITY } else { crate::attach::turn_of(thing.turned) };
-            let place = pose(thing.at - if one.kind == Kind::Player { eyes } else { Vec3::ZERO }, turn);
+            let place = pose(at - if one.kind == Kind::Player { eyes } else { Vec3::ZERO }, turn);
             // Moving pushes what is in the way. What is suddenly somewhere else doesn't
             let slides = matches!(one.kind, Kind::Moved | Kind::Player | Kind::Touch) || one.held;
-            if slides && thing.at.distance(one.known.0) < METRE { body.set_next_kinematic_position(place) } else { body.set_position(place, true) }
-            one.known = (thing.at, thing.turned);
+            if slides && at.distance(one.known.0) < METRE { body.set_next_kinematic_position(place) } else { body.set_position(place, true) }
+            one.known = (at, thing.turned);
         }
         if other_size { self.look_again(world) }
         self.world.step();

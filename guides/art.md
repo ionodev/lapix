@@ -30,7 +30,7 @@ Image.fromarray(((np.asarray(small).astype(int) >> 3) * 255 // 31).astype("uint8
 
 - Holes, as in leaves, are fully see-through or not at all.
 - A photo keeps its real size: a brick is as large on the wall as in life.
-- `world.add_sky("sky.png")` shows a photo of the sky all around, 256 x 128. Give the fog the colour of its haze.
+- `world.add_sky("sky.png")` shows a photo of the sky all around, 256 x 128. Give the fog the colour of its haze. A skybox of six pictures works too: `sky_front.png`, with `right`, `back`, `left`, `up` and `down` beside it. In a level choose the front one, in Python give `add_sky()` a dictionary of the six.
 
 ## Models
 

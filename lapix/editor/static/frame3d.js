@@ -507,7 +507,7 @@ function place_panel(n) {
 function camera_panel() {
   return [el("h2", {textContent: "Camera"}), ...place_panel(CAMERA),
     el("div", {className: "buttons"}, button("Put it where I am", () => { data().camera = {at: spaces.at.map(v => round(v, 2)), turned: spaces.turned.map(v => round(v, 2))}; work.done(); }), button("Look through it", () => { spaces.at = [...thing(CAMERA).at]; spaces.turned = [...thing(CAMERA).turned]; if (layout === "flat") layout = "both"; refresh(); }), reference_button(refer, "Where the game starts.")),
-    el("h2", {textContent: "Player"}), ...Object.keys(data().player).filter(k => k === "on" || data().player.on).map(k => setting(data().player, k, k === "turning" ? {step: .01} : {}))];
+    el("h2", {textContent: "Player"}), ...Object.keys(data().player).filter(k => k === "on" || data().player.on).filter(k => k !== "distance" || data().player.figure).map(k => k === "figure" ? field("Seen from behind", choose(data().player.figure, [["", "–"], ...Object.entries(data().objects).filter(([, o]) => o.kind === "model").map(([name]) => [name, name])], v => { data().player.figure = v; work.done(); }, "Seen from behind")) : setting(data().player, k, k === "turning" ? {step: .01} : {}))];
 }
 function rename(from, to) {
   if (!to || to === from) return refresh();

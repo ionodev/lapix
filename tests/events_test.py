@@ -14,8 +14,8 @@ from lapix.__main__ import game_in  # noqa: E402
 LAPIX = os.path.join(ROOT, "bin", "lapix")
 
 
-def rules(*rows, values=None, texts=None, things=("Crate", "Big Light", "Star")):
-    return events.Rules(events.complete({"values": values or {}, "texts": texts or {}, "events": list(rows)}), list(things), {"wood"}, ["start", "cellar"], {"bell"}, {"space", "enter"}, ["a", "b"])
+def rules(*rows, values=None, texts=None, things=("Crate", "Big Light", "Star"), **more):
+    return events.Rules(events.complete({"values": values or {}, "texts": texts or {}, "events": list(rows), **more}), list(things), {"wood"}, ["start", "cellar"], {"bell"}, {"space", "enter"}, ["a", "b"])
 
 
 def python(*rows, **more):
@@ -29,8 +29,8 @@ def python(*rows, **more):
 class Writing(unittest.TestCase):
     def test_every_kind(self):
         """Each condition and action by itself, with what it starts with, becomes Python."""
-        usual = {"thing": "Crate", "someone": "Star", "value": "points", "textbox": "Hint", "level": "cellar", "sound": "sounds/bell.ogg", "material": "wood", "group": "Later", "words": "Hello"}
-        more = dict(values={"points": 0}, texts={"Hint": [0, 0, 100, 20]})
+        usual = {"thing": "Crate", "someone": "Star", "value": "points", "textbox": "Hint", "level": "cellar", "sound": "sounds/bell.ogg", "material": "wood", "group": "Later", "words": "Hello", "button": "Go", "field": "Name", "list": "Rows", "control": "Go", "menu": "Pause", "row": "Quit"}
+        more = dict(values={"points": 0}, texts={"Hint": [0, 0, 100, 20]}, controls={"Go": {"kind": "button"}, "Name": {"kind": "field"}, "Rows": {"kind": "list"}}, menus={"Pause": {"rows": ["Quit"]}})
         group = {"group": "Later", "called": True, "events": [{"if": [], "do": []}]}
         for kind, (_, words, fields) in events.CONDITIONS.items():
             given = {name: usual.get(field, value) if field in usual and field != "someone" else value for name, (field, value) in fields.items()}
@@ -49,6 +49,25 @@ class Writing(unittest.TestCase):
         self.assertIn("for crate in crates:\n        crate.visible = False", made)
         self.assertIn("for big_light in lapix.objects['Big Light']:", made, "of these none were picked, so all are meant")
         self.assertLess(made.index("crate.visible"), made.index("star.destroy()"), "what goes away goes last")
+
+    def test_kinds(self):
+        made = python({"if": [{"is": "near", "thing": "Enemy", "far": "5", "to": "Player"}], "do": [{"do": "hide", "thing": "Enemy"}]}, kinds={"Enemy": ["Crate", "Star"]})
+        self.assertIn("enemys = [enemy for enemy in lapix.all_of('Crate', 'Star') if enemy.distance_to(lapix.player) < 5]", made)
+        with self.assertRaises(events.EventError):
+            python({"do": [{"do": "create", "thing": "Enemy"}]}, kinds={"Enemy": ["Crate", "Star"]})
+        with self.assertRaises(events.EventError):
+            python(kinds={"Enemy": ["Bat"]})
+
+    def test_groups(self):
+        made = python({"group": "Rain", "called": True, "takes": ["many"], "events": [{"do": [{"do": "set", "value": "n", "number": "many * loop"}]}]}, {"do": [{"do": "run", "group": "Rain", "with": {"many": "n + 1"}}]}, values={"n": 0})
+        self.assertIn("do_rain(loop, n + 1)", made)
+        self.assertIn("def event_2(loop, many):\n    global n\n    n = many * loop", made)
+        made = python({"group": "Its brain", "of": "Star", "events": [{"if": [{"is": "every", "seconds": "1"}, {"is": "own", "thing": "Star"}], "do": [{"do": "destroy", "thing": "Star"}]}]})
+        self.assertIn("    for star in lapix.objects['Star']:\n        if star.exists:\n            event_2(star)", made)
+        self.assertIn("lapix.every(1, 'event 2.1 %d' % star.id)", made)
+        for wrong in ({"do": [{"do": "run", "group": "Rain"}]}, {"group": "Rain", "called": True, "takes": ["many"], "events": []}), ({"group": "A", "called": True, "of": "Star", "events": []},):
+            with self.assertRaises(events.EventError):
+                python(*wrong)
 
     def test_calculations(self):
         one = lambda words, **more: python({"if": [], "do": [{"do": "set", "value": "n", "number": words}]}, values={"n": 0}, **more)
@@ -82,7 +101,8 @@ class Writing(unittest.TestCase):
 
     def test_file(self):
         data = {"values": {"n": 1}, "texts": {}, "events": [{"group": "A", "events": [{"if": [{"is": "always"}], "do": []}, {"group": "B", "events": []}]}, {"note": "ü"}]}
-        self.assertEqual(events.complete(json.loads(events.text(data))), data)
+        self.assertEqual(events.complete(json.loads(events.text(data))), events.complete(data))
+        self.assertNotIn("menus", events.text(data))
         self.assertEqual([number for number, _, _ in events.numbered(data["events"])], [1, 2, 3, 4])
 
 
@@ -147,6 +167,31 @@ press("f"); wait(1.9); expect(ask("score") == 23, "twice a hit: %s" % ask("score
 expect(ask("lapix.text('Hint').said") == "Over: 23", "and later the end"); wait(1); expect(ask("score") == 23, "the group is off again")
 set("Camera.place", (24, 14, 22)); wait(0.5); expect(ask("score") == 1023, "only once while it is true: %s" % ask("score")); sizes = sorted(ask("[round(c.scale[0], 2) for c in lapix.objects['Crate']]")); expect(sizes[0] == 0.9 and sizes[-1] == 1.8, "only the near one is large")
 press("g"); wait(0.2); expect(ask("lapix.level") == "cellar" and ask("score") == 1123, "another level, which no line of code opened: %s" % ask("score"))
+"""), 0)
+
+    @unittest.skipUnless("play" in sys.argv, "needs the engine")
+    def test_play_screen(self):
+        """A title with a button, a field and a list; a menu with a bar; one name for two things; a group with values; events of each crate."""
+        data = {"values": {"name": "", "music": 5, "total": 0, "said": ""}, "texts": {"Hint": [12, 12, 190, 24]}, "kinds": {"Loose": ["Crate", "Light"]},
+                "controls": {"Go": {"kind": "button", "at": [110, 60, 100, 24], "words": "Go"}, "Name": {"kind": "field", "at": [110, 90, 100, 24], "hint": "Name"}, "Way": {"kind": "list", "at": [110, 120, 100, 36], "rows": ["Easy", "Hard"]}},
+                "menus": {"Pause": {"at": [80, 60, 160, 66], "title": "Pause", "rows": ["Go on", {"words": "Music", "value": "music", "to": 10}, "Give up"]}},
+                "events": [
+                    {"if": [{"is": "button", "control": "Go"}], "do": [{"do": "set", "value": "name", "number": "typed(Name)"}, {"do": "set", "value": "said", "number": "chosen(Way)"}, *({"do": "hide control", "control": one} for one in ("Go", "Name", "Way")), {"do": "write", "text": "Hint", "words": "Hello {typed(Name)}"}]},
+                    {"if": [{"is": "picked", "menu": "Pause", "row": "Give up"}], "do": [{"do": "run", "group": "Count", "number": "2", "with": {"much": "100"}}]},
+                    {"group": "Count", "called": True, "takes": ["much"], "events": [{"do": [{"do": "add", "value": "total", "number": "much * loop"}]}]},
+                    {"if": [{"is": "pressed", "key": "k"}], "do": [{"do": "set", "value": "total", "number": "count(Loose)"}]},
+                    {"if": [{"is": "pressed", "key": "h"}, {"is": "place", "thing": "Loose", "part": "x", "how": "<", "number": "25"}], "do": [{"do": "hide", "thing": "Loose"}]},
+                    {"group": "Own", "of": "Crate", "events": [{"if": [{"is": "every", "seconds": "Crate.x / 60"}], "do": [{"do": "add own", "thing": "Crate", "value": "beats", "number": "1"}]}]},
+                    {"if": [{"is": "pressed", "key": "l"}], "do": [{"do": "level", "level": "levels/cellar.frame3d", "fade": "0.3"}]}]}
+        path = self.make(data, **{"levels/cellar.frame3d": frame3d.text(frame3d.new())})
+        self.assertEqual(self.play(path, """
+wait(0.3); click(360, 230); type("Ada"); click(360, 326); wait(0.1); picture("title"); click(360, 162); wait(0.2)
+expect(ask("(name, said)") == ("Ada", "Hard"), "field and list: %s" % (ask("(name, said)"),)); expect(ask("lapix.text('Hint').said") == "Hello Ada" and not ask("lapix.player.frozen"), "the title is gone")
+press("escape"); wait(0.1); press("down"); press("right"); press("right"); wait(0.1); expect(ask("music") == 7, "a bar changes a value: %s" % ask("music")); press("down"); wait(0.1); press("enter"); wait(0.2)
+expect(ask("total") == 300, "a group with a value, twice: %s" % ask("total")); press("k"); wait(0.1); expect(ask("total") == 6, "one name for two things: %s" % ask("total"))
+wait(1); beats = ask("[(round(c.x), c.beats) for c in lapix.objects['Crate']]"); expect(max(beats)[1] < min(beats)[1], "each crate has its own clock: %s" % beats)
+press("h"); wait(0.1); expect(ask("[c.visible for c in lapix.all_of('Crate', 'Light')].count(False)") == 3, "picked among both: %s" % ask("[(c.name, c.x, c.visible) for c in lapix.all_of('Crate', 'Light')]"))
+press("l"); wait(0.15); expect(ask("lapix.level") == "start", "getting dark"); wait(0.6); expect(ask("lapix.level") == "cellar", "there")
 """), 0)
 
     @staticmethod

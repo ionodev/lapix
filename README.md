@@ -7,7 +7,7 @@
 
 <p align="center"><img src="docs/cairn.webp" alt="A cairn on a plain at dusk" width="560"></p>
 
-Lapix is a 3D engine for PS1-style games in Python. Games run on Linux and in the browser.
+Lapix is a 3D engine for PS1-style games in Python. Games run on Linux, Windows, Mac and in the browser.
 
 ```python
 from lapix import *
@@ -35,14 +35,12 @@ if __name__ == "__main__":
 
 ## Install
 
-Linux on x86-64:
-
-```bash
-curl -LO https://github.com/ionodev/lapix/releases/latest/download/lapix-linux.run
-sh lapix-linux.run
-```
-
-`lapix uninstall` removes it.
+| | |
+|---|---|
+| Linux | [lapix-linux.run](https://github.com/ionodev/lapix/releases/latest/download/lapix-linux.run), then `sh lapix-linux.run` |
+| Windows | [lapix-windows.exe](https://github.com/ionodev/lapix/releases/latest/download/lapix-windows.exe) |
+| Mac, Apple chip | [lapix-mac-arm64.dmg](https://github.com/ionodev/lapix/releases/latest/download/lapix-mac-arm64.dmg) |
+| Mac, Intel | [lapix-mac-x86_64.dmg](https://github.com/ionodev/lapix/releases/latest/download/lapix-mac-x86_64.dmg) |
 
 <details><summary>From source</summary>
 
@@ -64,7 +62,7 @@ lapix/bin/lapix install
 lapix                                     # Opens the editor
 lapix new my_game
 lapix run my_game/game.py
-lapix export my_game/game.py linux web
+lapix export my_game/game.py linux windows mac web
 ```
 
 ## Guides

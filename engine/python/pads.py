@@ -145,5 +145,5 @@ class Menu(Menu):
             if "a" in held:
                 down.add("choose")
             if "start" in held or "b" in held and self.is_open:
-                down.add("key " + self.toggle[0])
+                down.add("key " + (self.toggle or ("",))[0])
         return down

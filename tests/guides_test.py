@@ -138,7 +138,7 @@ class Guides(unittest.TestCase):
         for row in re.findall(r"^\| (`.*?) \|", table, re.M):
             for words in re.findall(r"`([^`]+)`", row):
                 if words not in events.FUNCTIONS:
-                    made = events.Rules(events.complete({"values": {"found": 0}, "events": [{"do": [{"do": "set", "value": "found", "number": words}]}]}), ["Crate", "Big Crate"])
+                    made = events.Rules(events.complete({"values": {"found": 0}, "controls": {"Name": {"kind": "field"}, "Choices": {"kind": "list"}}, "events": [{"do": [{"do": "set", "value": "found", "number": words}]}]}), ["Crate", "Big Crate"])
                     self.assertEqual(made.write()[2], [], words)
         named = set(re.findall(r"\*([A-Z][^*]+)\*", text)) | set(re.findall(r"\*([A-Z][^*]+)\*", TEXTS["guides/first-game.md"]))
         said = [re.sub(r"\{\w+\}", "", words).lower() for known in (events.CONDITIONS, events.ACTIONS) for _, words, _ in known.values()]

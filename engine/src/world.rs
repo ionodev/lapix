@@ -187,6 +187,10 @@ pub struct World {
     pub reach: f32,
     /// How much of an old television the picture looks like, from 0 to 1
     pub crt: f32,
+    /// The picture disappears behind a colour: red, green, blue and how much of it, from 0 to 1
+    pub fade: [f32; 4],
+    /// Where the player's eyes are, if the camera is somewhere else
+    pub stands: Option<Vec3>,
     pub links: crate::attach::Links,
     pub rays: crate::rays::Rays,
     #[cfg(feature = "bodies")]
@@ -236,7 +240,7 @@ impl World {
         let resting = std::iter::once(None).chain(project.levels.iter().map(|l| Some(Resting { how: l.clone(), shine: None, #[cfg(feature = "bodies")] bodies: None, left: None, view: l.camera.view, far: l.camera.far }))).collect();
         let mut world = World {
             things: BTreeMap::new(), next: CAMERA, by_name, placed: vec![], chosen: HashMap::new(), level: 0, asleep: BTreeMap::new(), resting, materials, target: camera.target.into(), target_was: camera.target.into(), part: 1.0, view: camera.view, far: camera.far, input: Input::default(), time: 0.0,
-            caught: false, locked: None, listens: false, fullscreen: false, pointer_shown: true, over: false, drawn: vec![], voices: Voices::default(), lengths: HashMap::new(), lines: vec![], screenshot: None, shine: None, reach: 1.0, crt: 0.0, links: Default::default(), rays: Default::default(), #[cfg(feature = "bodies")] bodies: None, project, files,
+            caught: false, locked: None, listens: false, fullscreen: false, pointer_shown: true, over: false, drawn: vec![], voices: Voices::default(), lengths: HashMap::new(), lines: vec![], screenshot: None, shine: None, reach: 1.0, crt: 0.0, fade: [0.0; 4], stands: None, links: Default::default(), rays: Default::default(), #[cfg(feature = "bodies")] bodies: None, project, files,
         };
         world.add(None, Place { at: camera.at, turned: [0.0; 3], scale: [1.0; 3] });
         for n in 0..world.project.things.len() {
@@ -494,6 +498,8 @@ impl World {
             "quit" => self.over = true,
             "wet" => if let Some(shine) = &mut self.shine { shine.wet = number(2) as f32; shine.again() },
             "reach" => self.reach = number(2) as f32,
+            "fade" => self.fade = [number(2), number(3), number(4), number(5) * 255.0].map(|v| (v as f32 / 255.0).clamp(0.0, 1.0)),
+            "stands" => self.stands = (args.len() > 4).then(|| Vec3::new(number(2) as f32, number(3) as f32, number(4) as f32)),
             "crt" => self.crt = (number(2) as f32).clamp(0.0, 1.0),
             // A value of a material's shader: which material, its name, and new numbers if it changes. Answers its numbers, or nothing
             "shader" => {

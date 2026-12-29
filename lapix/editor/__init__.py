@@ -149,7 +149,7 @@ class Editor:
     def names(self):
         """{"things": [...], "materials": [...], "boxes": [...], "levels": [...], "sounds": [...]} of all levels and scripts."""
         files, project = self.files(), code.Project(self)
-        materials, boxes, plain = {}, {}, {}
+        materials, boxes, plain, controls, menus = {}, {}, {}, {}, {}
         for path in files["frames"]:
             try:
                 with open(self.path(path), encoding="utf-8") as file:
@@ -159,9 +159,11 @@ class Editor:
             except (OSError, ValueError, AttributeError):
                 continue
         for text in project.scripts().values():
-            for method, name in re.findall(r"\.add_(textbox|material|menu|(?!python|events|files|sound|body|panel|fullscreen|reporter)\w+)\(\s*[\"']([^\"'\n]+)[\"']", text):
+            controls.update({name: kind for kind, name in re.findall(r"\.add_(button|field|list)\(\s*[\"']([^\"'\n]+)[\"']", text)})
+            menus.update(dict.fromkeys(re.findall(r"\.add_menu\(\s*[\"']([^\"'\n]+)[\"']", text)))
+            for method, name in re.findall(r"\.add_(textbox|material|menu|(?!button|field|list)(?!python|events|files|sound|body|panel|fullscreen|reporter)\w+)\(\s*[\"']([^\"'\n]+)[\"']", text):
                 (boxes if method == "textbox" else materials if method == "material" else plain if method != "menu" else {})[name] = None
-        return {"things": sorted(plain, key=str.lower), "materials": sorted(materials, key=str.lower), "boxes": sorted(boxes), "levels": files["frames"], "sounds": files["sounds"]}
+        return {"things": sorted(plain, key=str.lower), "materials": sorted(materials, key=str.lower), "boxes": sorted(boxes), "levels": files["frames"], "sounds": files["sounds"], "controls": controls, "menus": sorted(menus)}
 
     def do_read_events(self, data):
         """The Python that events become, and their mistakes: {"python": text, "lines": [number of the event for each line], "mistakes": [[number, message]]}"""
@@ -169,7 +171,7 @@ class Editor:
         try:
             sure = code.Project(self).sure
             rules = events.Rules(events.complete(data), names["things"] if sure else None, set(names["materials"]) if sure else None, [events.name_of(n) for n in names["levels"]] + self._level_names(), {events.name_of(n) for n in names["sounds"]},
-                                 check.keys(), check.pad_buttons(), names["boxes"])
+                                 check.keys(), check.pad_buttons(), names["boxes"], names["controls"], names["menus"])
             script, lines, mistakes = rules.write()
         except events.EventError as problem:
             return {"python": "", "lines": [], "mistakes": [[problem.number, problem.args[0]]]}

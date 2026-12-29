@@ -5,7 +5,7 @@ lapix                    # Your games
 lapix edit my_game       # One game, or one file: my_game/levels/town.frame3d
 ```
 
-Lapix opens in its own window if the computer has WebKitGTK 4.1 or a Chromium, otherwise in your browser. `--browser` always uses the browser. It runs on your computer only.
+Lapix opens in its own window. On Linux that needs WebKitGTK 4.1 or a Chromium; without them it opens in your browser. `--browser` always uses the browser. It runs on your computer only.
 
 | Tab | Files | For |
 |---|---|---|

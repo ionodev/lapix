@@ -34,6 +34,8 @@ struct WorldNumbers {
     ambient: [f32; 4],
     lamps: [[f32; 4]; 32],
     eye: [f32; 4],
+    /// A colour over the whole picture, and how much of it
+    fade: [f32; 4],
 }
 
 #[repr(C)]
@@ -189,6 +191,7 @@ pub struct Renderer {
     /// What is drawn into before the edges are made smooth
     rough: Option<wgpu::TextureView>,
     line_pipeline: wgpu::RenderPipeline,
+    fade_pipeline: wgpu::RenderPipeline,
     soft: bool,
     corners: Vec<Corner>,
     meshes: Vec<Mesh>,
@@ -378,6 +381,18 @@ impl Renderer {
             cache: None,
         });
 
+        let fade_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("fade"),
+            layout: Some(&line_layout),
+            vertex: wgpu::VertexState { module: &shader, entry_point: Some("fade_corner"), compilation_options: Default::default(), buffers: &[] },
+            primitive: Default::default(),
+            depth_stencil: Some(wgpu::DepthStencilState { format: DEPTH, depth_write_enabled: Some(false), depth_compare: Some(wgpu::CompareFunction::Always), stencil: Default::default(), bias: Default::default() }),
+            multisample,
+            fragment: Some(wgpu::FragmentState { module: &shader, entry_point: Some("fade_dot"), compilation_options: Default::default(), targets: &[Some(wgpu::ColorTargetState { format: PICTURE, blend: Some(wgpu::BlendState::ALPHA_BLENDING), write_mask: wgpu::ColorWrites::ALL })] }),
+            multiview_mask: None,
+            cache: None,
+        });
+
         let skies = std::iter::once(&project.sky).chain(project.levels.iter().map(|l| &l.sky)).map(|sky| Ok(match sky {
             None => None,
             Some(name) => {
@@ -432,6 +447,7 @@ impl Renderer {
             samplers,
             rough,
             line_pipeline,
+            fade_pipeline,
             soft: plain,
             corners: vec![],
             meshes: vec![],
@@ -615,6 +631,7 @@ impl Renderer {
             ambient: [ar, ag, ab, lit.len() as f32],
             lamps,
             eye: [at.x, at.y, at.z, 0.0],
+            fade: world.fade,
         };
         self.queue.write_buffer(&self.world, 0, bytemuck::bytes_of(&numbers));
         // What can be seen: solid surfaces first, then what lies over them, the farthest first
@@ -781,6 +798,10 @@ impl Renderer {
             pass.set_pipeline(&self.line_pipeline);
             pass.set_vertex_buffer(0, buffer.slice(..));
             pass.draw(0..world.lines.len() as u32 * 2, 0..1);
+        }
+        if world.fade[3] > 0.0 {
+            pass.set_pipeline(&self.fade_pipeline);
+            pass.draw(0..3, 0..1);
         }
     }
 

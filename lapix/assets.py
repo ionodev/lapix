@@ -91,3 +91,35 @@ def origin(script, file):
                 inside = os.path.relpath(file, FOLDER or os.path.dirname(file))
                 return node.lineno, (os.path.basename(file) if inside.startswith("..") else inside).replace("\\", "/")
     return None
+
+
+def skybox(path):
+    """The six pictures of a skybox, if this is the front one: sky_front.png beside sky_right.png, sky_back.png and so on. Otherwise the path itself."""
+    start, end = os.path.splitext(path)
+    if not start.lower().endswith("front"):
+        return path
+    sides = {}
+    for name in ("front", "right", "back", "left", "up", "down"):
+        word = name.upper() if start.endswith("FRONT") else name.capitalize() if start.endswith("Front") else name
+        sides[name] = start[:-5] + word + end
+    return sides if all(map(os.path.isfile, sides.values())) else path
+
+
+def around(sides):
+    """One picture all around from the six of a skybox: {"front": picture, "right": ..., "back": ..., "left": ..., "up": ..., "down": ...}"""
+    import numpy as np
+    from PIL import Image
+    missing = {"front", "right", "back", "left", "up", "down"} ^ set(sides)
+    if missing:
+        raise ValueError("a skybox needs front, right, back, left, up and down, and nothing else: %s" % ", ".join(sorted(missing)))
+    size = max(side.width for side in sides.values())
+    wide, high = min(4096, size * 4), min(2048, size * 2)
+    turn, tilt = np.meshgrid(((np.arange(wide) + 0.5) / wide - 0.5) * 2 * np.pi, (0.5 - (np.arange(high) + 0.5) / high) * np.pi)
+    x, y, z = np.sin(turn) * np.cos(tilt), np.sin(tilt), np.cos(turn) * np.cos(tilt)
+    made, far = np.zeros((high, wide, 4), np.uint8), np.maximum(np.maximum(abs(x), abs(y)), abs(z))
+    # For each side: where it is, and what is to the right and down on it
+    for name, (mine, across, down) in {"front": (z, x, -y), "back": (-z, -x, -y), "right": (x, -z, -y), "left": (-x, z, -y), "up": (y, x, z), "down": (-y, x, -z)}.items():
+        dots, here = np.asarray(sides[name].convert("RGBA").resize((size, size), Image.LANCZOS)), mine >= far - 1e-9
+        u, v = ((np.clip((part[here] / far[here] + 1) / 2 * size, 0, size - 1)).astype(int) for part in (across, down))
+        made[here] = dots[v, u]
+    return Image.fromarray(made)

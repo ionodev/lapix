@@ -13,7 +13,7 @@ pub fn with<T>(f: impl FnOnce(&mut World) -> T) -> T { WORLD.with(|w| f(w.borrow
 /// Everything that runs inside the game's Python: the `lapix` module, and what the engine adds to it
 pub const LIBRARY: &str = concat!(include_str!("../python/rules.py"), "\n",
     include_str!("../python/host.py"),
-    include_str!("../python/saves.py"), include_str!("../python/pads.py"), "\n", include_str!("../python/fast.py"), "\n", include_str!("../python/levels.py"), "\n", include_str!("../python/moments.py"));
+    include_str!("../python/saves.py"), include_str!("../python/pads.py"), "\n", include_str!("../python/fast.py"), "\n", include_str!("../python/levels.py"), "\n", include_str!("../python/moments.py"), "\n", include_str!("../python/controls.py"), "\n", include_str!("../python/behind.py"));
 
 pub trait Rules {
     fn tick(&mut self);

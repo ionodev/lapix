@@ -987,7 +987,7 @@ class Text(Panel):
 
     def _draw(self, text, arrow):
         wide, high = self.size
-        key = text, arrow, wide, high, self.tab
+        key = text, arrow, wide, high, self.tab, self.inside
         if key in Text._made:
             return Text._made[key]
         if Text._letters is None:
@@ -1132,7 +1132,7 @@ class Menu(Text):
                 new = new | down & {"up", "down", "left", "right"}
         else:
             self._again = 0
-        if "key " + self.toggle[0] in new:
+        if "key " + (self.toggle or ("",))[0] in new:
             self._sound(1)
             self.close()
         elif "up" in new or "down" in new:

@@ -44,20 +44,23 @@ Made by `tools/reference.py`. In a terminal: `lapix features WORDS`.
 | `add_billboard(name, width, height, at=(0, 0, 0), material=None)` | A flat picture that always faces the camera. |
 | `add_body(name, kind='falls', shape='box', weight=1, bounce=0, grip=0.5)` | From now on all things of this name are bodies: they fall, roll, stack and push each other. The solid files of the level's models are floors and walls for them by themselves. |
 | `add_box(name, size=(10, 10, 10), at=(0, 0, 0), material=None, turned=(0, 0, 0))` | size: width, height, depth. at: its middle. Several places make copies: at=[(0, 5, 0), (20, 5, 0)]. That goes for everything here. |
+| `add_button(name, words, x, y, width, height=24, shown=True)` | A button, in pixels of a picture 240 high as add\_textbox(). It is pressed with the mouse, or chosen with Tab or the arrow keys and pressed with Enter. While a button, field or list is shown, the mouse is free and the player stands still. In the rules: lapix.button(name).pressed, .words, .show() and .hide(). |
 | `add_cone(name, width=10, height=10, at=(0, 0, 0), material=None, turned=(0, 0, 0), detail=24)` | at: the middle of its lower end. |
 | `add_cylinder(name, width=10, height=10, at=(0, 0, 0), material=None, turned=(0, 0, 0), detail=24)` | at: the middle of its lower end. |
 | `add_empty(name, at=(0, 0, 0))` | Something that is only a place, for the rules to find, or to attach things to. |
 | `add_events(*files)` | What happens in the game, from event lists: files that end in .events, which the editor makes. Text boxes, sounds and levels that they use and the game doesn't have yet are added. Rules in Python can stand beside them: add\_python(). |
+| `add_field(name, x, y, width, height=24, value='', hint='', most=40, shown=True)` | A line to type in. hint: grey words while it is empty. most: how many letters. In the rules: lapix.field(name).value and .entered. |
 | `add_ground(name, width, depth, at=(0, 0, 0), material=None, repeat=1, tiles=20)` | A flat floor. repeat: how many times the material's picture fits across. For hills there is add\_terrain(). |
 | `add_joint(kind, thing, other=None, at=None, to=None, axis=(0, 1, 0), limits=None, length=None, stiffness=200, damping=None)` | Holds a body to another one, or to the world without other. thing and other are names; "Plank#2" is the second plank. |
 | `add_light(name, at=(0, 100, 0), colour=(255, 255, 255), reach=500, direction=None, cone=0, sun=False, moving=False)` | A lamp. Eight shine at a time: those that reach nearest to the camera. |
+| `add_list(name, x, y, width, height, rows=(), shown=True)` | Rows to choose from, 15 pixels each and 6 more. It scrolls if there are more. In the rules: lapix.list(name).rows, .chosen, .value, .pressed and .add(). |
 | `add_material(name, colour=(255, 255, 255), picture=None, shiny=0, glow=None, lit=True, blend=None, repeat=True, pixels=False, both_sides=False, fog=True, flow=None, shader=None, values=None)` | What a surface looks like. picture: a file, or a picture made with PIL. |
 | `add_menu(name, x, y, width, height, tab=None)` | A menu, for pauses and settings. Give it one line for the title and one for each row. While it is open, the world is darker and the player stands still. In the rules: lapix.menu(name).open(title, rows), .close() and .is\_open. |
 | `add_model(name, path, at=(0, 0, 0), material=None, turned=(0, 0, 0), scale=1, box=(0, 0, 0), animated=False, solid=None, looks=(), still=False, moving=False, swing=None, within=None, shadow=None)` | A model from a file in the game's folder: .ply or .obj, and .b3d for people and animals that move, with animated=True. |
 | `add_panel(name, x, y, width, height, picture=None)` | A picture that stays in front of the camera, for messages, menus and scores. Everything is in parts of the view's height: x and y are the middle, from the middle of the view. picture: a file in the game's folder. In the rules, .picture changes it and None hides it. |
 | `add_particles(name, at=(0, 0, 0), material=None, amount=50, seconds=(0.5, 1), speed=20, direction=(0, 1, 0), spread=15, size=(2, 4), colours=((255, 255, 255), (255, 255, 255)), area=None, gravity=0, fade=0.3, source=None, grow=1, turn=0, pull=None)` | Fire, smoke, sparks, rain, snow... amount: new ones per second. seconds and size: between these two. speed: units per second. |
 | `add_python(name='Rules', script='')` | What happens in the game: a file with the rules, or the rules themselves. Several share their names, as if they were one. |
-| `add_sky(picture)` | A picture all around: the left and right edges meet behind the player, the middle row is the horizon. |
+| `add_sky(picture)` | A picture all around: the left and right edges meet behind the player, the middle row is the horizon. Or the six pictures of a skybox, as {"front": ..., "right": ..., "back": ..., "left": ..., "up": ..., "down": ...}: the player looks to the front first. |
 | `add_sphere(name, radius=5, at=(0, 0, 0), material=None, detail=24)` | A ball. detail: how round it is. |
 | `add_sun(name='Sun', direction=(1, -2, 1), colour=(255, 255, 255))` | Light from one direction for the whole world. |
 | `add_terrain(name, heights, width, depth, height, at=(0, 0, 0), material=None, repeat=1, detail=64, file=None)` | A landscape. heights: a picture (black is low, white is high) or a function of x and z, from 0 to 1, giving 0 to 1. |
@@ -67,6 +70,7 @@ Made by `tools/reference.py`. In a terminal: `lapix features WORDS`.
 | `add_wet_ground(lights, kinds, ground, corner, cell, near=90, metal=(), metal_things=('', ''))` | The ground mirrors lamps: each one near the camera shows as a long streak where a mirror would show it. |
 | `first_person(*solid, speed=30, run=None, jump=60, gravity=150, height=14, step=4, turning=0.12, keys=('w', 's', 'a', 'd', 'space'), ghosts=False, unfinished=False)` | Look around with the mouse and walk with the keys. Escape lets go of the mouse, and catches it again. |
 | `set_gravity(x=0, y=-80, z=0)` | How much faster bodies fall each second. A person is 14 units high, so -80 is about as on earth. lapix.gravity() changes it later. |
+| `third_person(figure, *solid, distance=45, aside=0, above=4, moves=None, frames_a_second=25, **how)` | The same as first\_person(), seen from behind: the camera follows a figure, and never goes through walls. figure: a model of this world. distance, aside, above: where the camera is, from the eyes. moves: which frames an animated model plays, {"stand": (0, 60), "walk": (61, 90), "run": (91, 110), "jump": (111, 130)}. A file of the same name that ends in .json, as crocotile/figure.py writes, is read for them. how: everything that first\_person() knows. |
 
 ## The camera
 
@@ -108,7 +112,7 @@ Made by `tools/reference.py`. In a terminal: `lapix features WORDS`.
 | `ray(start, direction, far=1000, ignore=None)` | What is in a straight line from a place, as a Hit, or None: hit.thing (None for scenery), hit.place, hit.facing and hit.far. |
 | `under_mouse(far=100000, ignore=None)` | What the mouse points at, as from ray(), or None. While the mouse turns the view, that is the middle of the picture. |
 | `gravity(x=0, y=-80, z=0)` | How much faster bodies fall each second, and where to. (0, 0, 0) lets them float. |
-| `go_to(level, at=None, looking=None)` | To another level, before the next tick. Everything there is as it was left, and what the player carries with attach\_to() comes along. |
+| `go_to(level, at=None, looking=None, fade=0)` | To another level, before the next tick. Everything there is as it was left, and what the player carries with attach\_to() comes along. |
 | `on_enter(level)` | @lapix.on\_enter("Cellar") above a function: it runs each time when the player comes to this level. For the first level also when the game starts. |
 | `key_pressed(key)` | Only in the moment when a key goes down. key\_down() is true as long as it is held. |
 | `mouse_pressed(button='left')` | Only in the moment when a button of the mouse goes down: "left", "right" or "middle". |
@@ -119,6 +123,11 @@ Made by `tools/reference.py`. In a terminal: `lapix features WORDS`.
 | `just_started()` | Only in the first tick of the game. |
 | `just_entered(level=None)` | Only in the moment when the player comes to a level, or to this one. For the first level also when the game starts. |
 | `as_text(value)` | How a text shows a value: 3 instead of 3.0, and 0.33 instead of 0.3333333. |
+| `fade(much=1.0, seconds=0.5, colour=(0, 0, 0), then=None)` | Lets the picture disappear behind a colour, 1 is all of it, and 0 brings it back. then: a function that runs when it is done. |
+| `all_of(*names)` | Every object of several names, as one list: lapix.all\_of("Bat", "Rat"). |
+| `button(name)` | A button, field or list of the game: .show(), .hide(), .shown, .enabled, .pressed. |
+| `field(name)` | A button, field or list of the game: .show(), .hide(), .shown, .enabled, .pressed. |
+| `list(name)` | A button, field or list of the game: .show(), .hide(), .shown, .enabled, .pressed. |
 | `level()` | The name of the level where the player is. |
 | `join(thing, other=None, kind='fixed', at=None, to=None, axis=(0, 1, 0), limits=None, length=None, stiffness=200, damping=None)` | Holds a body to another one, or to the world with None: kind is "fixed", "hinge", "ball", "rope" or "spring". Gives a Joint: joint.release() lets go. |
 | `when_touching(one, other, ended=False)` | @lapix.when\_touching("Ball", "Goal") above a function: it runs once each time when they begin to touch, with the two as its arguments. ended=True: when they stop. The first one is a body, or a "touch" zone. |
@@ -216,7 +225,7 @@ Made by `tools/reference.py`. In a terminal: `lapix features WORDS`.
 | `position` | (x, y, z) of the eyes. Changing it puts the player somewhere else at once. |
 | `heading` | (turn, tilt) in degrees: 0, 0 looks along z, 90, 0 along x. |
 | `ahead` | (x, y, z): one step in the direction it looks. |
-| `looks_at(thing, far=20, angle=25)` | Whether something is close and in the middle of the view. thing: an object or a place. |
+| `looks_at(thing, far=20, angle=25)` | Whether something is close and in the middle of the view. From behind: close, and in front of the figure. |
 | `ground_below()` | How high the ground is under the feet, or None if there is none. Looks from as high as the eyes. |
 | `inside()` | The name of a box the eyes are in, which should never happen. |
 | `free_pointer(free=True)` | Lets go of the mouse, for a menu, or catches it again. |
@@ -296,6 +305,12 @@ Made by `tools/reference.py`. In a terminal: `lapix features WORDS`.
 | The player stands on *thing* | `stands on`, `thing` |
 | *part* of the player *how* *number* | `player place`, `part`, `how`, `number` |
 | *text* is still writing | `says`, `text` |
+| The button *control* is pressed | `button`, `control` |
+| Enter is pressed in *control* | `entered`, `control` |
+| A row of *control* is chosen | `listed`, `control` |
+| *control* is shown | `shown`, `control` |
+| *row* is chosen in *menu* | `picked`, `menu`, `row` |
+| The menu *menu* is open | `menu open`, `menu` |
 | The player comes to *level* | `enters`, `level` |
 | The level is *level* | `in level`, `level` |
 | The group *group* is on | `group on`, `group` |
@@ -339,6 +354,16 @@ Made by `tools/reference.py`. In a terminal: `lapix features WORDS`.
 | Write in *text*: *words* | `write`, `text`, `words` |
 | Write in *text*, letter by letter: *words* | `say`, `text`, `words` |
 | Clear *text* | `clear`, `text` |
+| Show *control* | `show control`, `control` |
+| Hide *control* | `hide control`, `control` |
+| Write on the button *control*: *words* | `words`, `control`, `words` |
+| Put into the field *control*: *words* | `fill`, `control`, `words` |
+| Add to the list *control*: *words* | `add row`, `control`, `words` |
+| Empty the list *control* | `clear list`, `control` |
+| Open the menu *menu* | `open menu`, `menu` |
+| Close the menu *menu* | `close menu`, `menu` |
+| Let the picture disappear in *seconds* seconds behind *colour* | `fade out`, `seconds`, `colour` |
+| Bring the picture back in *seconds* seconds | `fade in`, `seconds` |
 | Play *sound* | `sound`, `sound` |
 | Play *sound* from *to* | `sound at`, `sound`, `to` |
 | Play *sound* again and again | `loop`, `sound` |
@@ -348,7 +373,7 @@ Made by `tools/reference.py`. In a terminal: `lapix features WORDS`.
 | Set how high the player jumps to *number* | `player jump`, `number` |
 | Freeze the player | `freeze` |
 | Let the player move again | `unfreeze` |
-| Go to *level* | `level`, `level` |
+| Go to *level*, dark for *fade* seconds | `level`, `level`, `fade` |
 | Wait *seconds* seconds, then go on | `wait`, `seconds` |
 | Turn the group *group* on | `group on`, `group` |
 | Turn the group *group* off | `group off`, `group` |

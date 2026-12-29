@@ -10,7 +10,7 @@ import unittest
 from unittest import mock
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-SOURCES = "engine/python/rules.py", "engine/python/host.py", "engine/python/saves.py", "engine/python/pads.py", "engine/python/fast.py", "engine/python/levels.py", "engine/python/moments.py"
+SOURCES = "engine/python/rules.py", "engine/python/host.py", "engine/python/saves.py", "engine/python/pads.py", "engine/python/fast.py", "engine/python/levels.py", "engine/python/moments.py", "engine/python/controls.py", "engine/python/behind.py"
 
 
 class Storage:

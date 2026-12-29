@@ -45,6 +45,10 @@ def _pad_state(self, _slow=_Pad._state):
 _Pad._state = _pad_state
 
 
+def _before_rules(iid):                     # controls.py has something to do here
+    pass
+
+
 def _tick_with_senses(iid, _tick=API["tick"]):
     global _senses
     told = _access(iid, "senses")
@@ -52,6 +56,7 @@ def _tick_with_senses(iid, _tick=API["tick"]):
     _senses = frozenset(keys.split()), pad
     _notice_senses(*_senses)
     try:
+        _before_rules(iid)
         return _tick(iid)
     finally:
         _senses = None

@@ -10,12 +10,12 @@ import os
 import re
 
 LIBRARY, HOST, SAVES, PADS = (os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "engine", "python", name) for name in ("rules.py", "host.py", "saves.py", "pads.py"))
-FAST, LEVELS, MOMENTS = (os.path.join(os.path.dirname(HOST), name) for name in ("fast.py", "levels.py", "moments.py"))
+FAST, LEVELS, MOMENTS, CONTROLS, BEHIND = (os.path.join(os.path.dirname(HOST), name) for name in ("fast.py", "levels.py", "moments.py", "controls.py", "behind.py"))
 TEXTS = (".py", ".txt", ".md", ".json", ".toml", ".ini", ".cfg", ".csv")        # Files that the Code page opens
 # What the `lapix` module of a game's rules has: {name: class in rules.py, or None}
 RULES = {"objects": "_Objects", "materials": "_Materials", "sounds": "_Sounds", "mouse": "_Mouse", "player": "Player", "panel": None, "text": None, "menu": None, "settings": None, "key_down": None,
           "at_start": None, "every_frame": None, "time": None, "frame_size": None, "shared": None, "LapixError": None, "Thing3D": "Thing3D", "Panel": "Panel",
-          "typed": None, "view": None, "see_far": None, "wet_ground": None, "draw_reach": None, "ray": None, "under_mouse": None, "gravity": None, "go_to": None, "on_enter": None, "key_pressed": None, "mouse_pressed": None, "pad_pressed": None, "every": None, "after": None, "begins": None, "just_started": None, "just_entered": None, "as_text": None, "level": None, "join": None, "when_touching": None, "fog": None, "lines": None, "screenshot": None, "arguments": None, "quit": None, "letters": None,
+          "typed": None, "view": None, "see_far": None, "wet_ground": None, "draw_reach": None, "ray": None, "under_mouse": None, "gravity": None, "go_to": None, "on_enter": None, "key_pressed": None, "mouse_pressed": None, "pad_pressed": None, "every": None, "after": None, "begins": None, "just_started": None, "just_entered": None, "as_text": None, "fade": None, "all_of": None, "button": None, "field": None, "list": None, "level": None, "join": None, "when_touching": None, "fog": None, "lines": None, "screenshot": None, "arguments": None, "quit": None, "letters": None,
           "save": None, "load": None, "saves": None, "forget": None, "was_called": None, "translate": None, "crt": None, "any_key": None, "may_sound": None, "pad_down": None, "pad": "_Pad", "pads": "_Pads"}
 ITEMS = {"_Objects": "Things", "Things": "Thing3D", "_Sounds": "_Sound", "_Pads": "_Pad"}         # What [...] and loops give
 
@@ -28,7 +28,7 @@ def _first_line(text):
 def rules_classes():
     """{class of rules.py: {member: (kind, signature, doc)}}, read without running it."""
     body = []
-    for path in (LIBRARY, HOST, SAVES, PADS, FAST, LEVELS, MOMENTS):                            # Classes that both have: Lapix adds to what rules.py says
+    for path in (LIBRARY, HOST, SAVES, PADS, FAST, LEVELS, MOMENTS, CONTROLS, BEHIND):                            # Classes that both have: Lapix adds to what rules.py says
         with open(path, encoding="utf-8") as file:
             body += ast.parse(file.read()).body
     found, functions = {}, {}
@@ -63,7 +63,7 @@ def rules_classes():
         found[node.name] = members
     found["Things"] = {**found["Thing3D"], **found["Things"]}
     private = {"at_start": "_at_start", "every_frame": "_every_frame", "key_down": "_key_down", "panel": "_panel", "text": "_words", "menu": "_words", "settings": "_settings", 
-               "typed": "_typed", "view": "_view", "see_far": "_see_far", "wet_ground": "_wet_ground", "draw_reach": "_draw_reach", "ray": "_ray", "under_mouse": "_under_mouse", "gravity": "_gravity", "join": "_join", "go_to": "_go_to", "on_enter": "_on_enter", "key_pressed": "_key_pressed", "mouse_pressed": "_mouse_pressed", "pad_pressed": "_pad_pressed", "every": "_every", "after": "_after", "begins": "_begins", "just_started": "_just_started", "just_entered": "_just_entered", "as_text": "_as_text", "when_touching": "_when_touching", "fog": "_fog", "lines": "_lines", "screenshot": "_screenshot",
+               "typed": "_typed", "view": "_view", "see_far": "_see_far", "wet_ground": "_wet_ground", "draw_reach": "_draw_reach", "ray": "_ray", "under_mouse": "_under_mouse", "gravity": "_gravity", "join": "_join", "go_to": "_go_to", "on_enter": "_on_enter", "key_pressed": "_key_pressed", "mouse_pressed": "_mouse_pressed", "pad_pressed": "_pad_pressed", "every": "_every", "after": "_after", "begins": "_begins", "just_started": "_just_started", "just_entered": "_just_entered", "as_text": "_as_text", "fade": "_fade", "all_of": "_all_of", "button": "_control", "field": "_control", "list": "_control", "when_touching": "_when_touching", "fog": "_fog", "lines": "_lines", "screenshot": "_screenshot",
                "arguments": "_arguments", "quit": "_quit", "letters": "_letters_of_the_font",
                "save": "_save", "load": "_load", "saves": "_saves", "forget": "_forget", "was_called": "_was_called", "crt": "_crt", "pad_down": "_pad_down", "any_key": "_any_key", "may_sound": "_may_sound"}
     found["lapix"] = {name: functions.get(private.get(name), ("property" if made or name == "shared" else "function", "" if made else "()", "")) for name, made in RULES.items()}

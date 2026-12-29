@@ -84,6 +84,11 @@ def _arrive(_before=_arrive):
     _entered = _ticks + 1
 
 
+def _all_of(*names):
+    """Every object of several names, as one list: lapix.all_of("Bat", "Rat")."""
+    return [thing for name in names for thing in Things(name)]
+
+
 def _as_text(value):
     """How a text shows a value: 3 instead of 3.0, and 0.33 instead of 0.3333333."""
     return f"{round(value, 2):g}" if isinstance(value, float) and abs(value) < 1e6 else str(value)
@@ -101,4 +106,4 @@ class Player(Player):
 
 
 lapix.key_pressed, lapix.mouse_pressed, lapix.pad_pressed, lapix.every, lapix.after = _key_pressed, _mouse_pressed, _pad_pressed, _every, _after
-lapix.begins, lapix.just_started, lapix.just_entered, lapix.as_text = _begins, _just_started, _just_entered, _as_text
+lapix.begins, lapix.just_started, lapix.just_entered, lapix.as_text, lapix.all_of = _begins, _just_started, _just_entered, _as_text, _all_of

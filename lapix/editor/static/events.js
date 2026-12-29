@@ -28,12 +28,18 @@ function move(by) {
 const letters = [..."abcdefghijklmnopqrstuvwxyz0123456789"];
 function options(kind) {
   const boxes = [...new Set([...Object.keys(data().texts), ...start.boxes])], groups = rows().filter(r => "group" in r.event).map(r => r.event.group);
-  return {thing: start.things, someone: ["Player", ...start.things], key: [...letters, ...start.keys.filter(k => k.length > 1)], pad: start.pad, mouse: ["left", "right", "middle"], compare: start.compare, part: start.parts, way: start.ways,
+  const mine = data(), of = kind => [...new Set([...Object.entries(mine.controls).filter(([, how]) => !kind || how.kind === kind).map(([name]) => name), ...Object.entries(start.controls).filter(([, k]) => !kind || k === kind).map(([name]) => name)])];
+  const things = [...Object.keys(mine.kinds), ...start.things];
+  return {thing: things, someone: ["Player", ...things], button: of("button"), field: of("field"), list: of("list"), control: of(""), menu: [...new Set([...Object.keys(mine.menus), ...start.menus])], key: [...letters, ...start.keys.filter(k => k.length > 1)], pad: start.pad, mouse: ["left", "right", "middle"], compare: start.compare, part: start.parts, way: start.ways,
     value: Object.keys(data().values).filter(v => !v.includes(".")), textbox: boxes, material: start.materials, level: start.levels, sound: start.sounds, group: groups}[kind];
 }
 const shown = (kind, value) => ["level", "sound"].includes(kind) ? value.split("/").at(-1).replace(/\.\w+$/, "") : value;
-const NEW = {value: "New value…", textbox: "New text…", group: "New group…"};
+const NEW = {value: "New value…", textbox: "New text…", group: "New group…", button: "New button…", field: "New field…", list: "New list…", menu: "New menu…"};
+const SCREEN = ["button", "field", "list"];
 function control(one, name, how, key) {
+  if (how.kind === "row") {                               // Which rows there are depends on the menu beside it
+    const rows = (data().menus[one.menu]?.rows ?? []).filter(r => typeof r === "string"), now = one[name] ?? ""; return el("select", {"data-key": key, "aria-label": name, className: rows.includes(now) ? "" : "empty", onchange() { one[name] = this.value; work.done(); }}, ...[...(rows.includes(now) ? [] : [now]), ...rows].map(v => el("option", {value: v, textContent: v || "row", selected: v === now})));
+  }
   const usual = how.usual, now = String(one[name] ?? usual), set = value => { one[name] = value; if (how.kind === "thing") last_thing = value; work.done(); };
   const more = {"data-key": key, "aria-label": name};
   if (how.kind === "colour") return el("input", {type: "color", value: now, ...more, onchange() { set(this.value); }});
@@ -48,14 +54,18 @@ function control(one, name, how, key) {
   if (!long) box.setAttribute("list", how.kind === "own" ? "own" : "sums"); const fit = () => box.style.width = `calc(${Math.max(long ? 10 : 2, Math.min(60, box.value.length + 1))}ch + 16px)`; box.addEventListener("input", fit); fit(); return box;
 }
 function make(kind) {
-  const name = prompt({value: "The new value:", textbox: "The new text:", group: "The new group:"}[kind], {value: "score", textbox: "Hint", group: "Group"}[kind])?.trim(); if (!name) return "";
+  const name = prompt({value: "The new value:", textbox: "The new text:", group: "The new group:", button: "The new button:", field: "The new field:", list: "The new list:", menu: "The new menu:", kind: "One name for several things:"}[kind], {value: "score", textbox: "Hint", group: "Group", button: "Play", field: "Name", list: "Choices", menu: "Pause", kind: "Enemy"}[kind])?.trim(); if (!name) return "";
+  if (kind === "kind") { if (options("thing").includes(name)) { tell(`${name} is there already`, true); return ""; } data().kinds[name] = []; return name; }
   if (options(kind).includes(name)) return name;
-  if (kind === "value") { if (!/^[A-Za-z_]\w*$/.test(name)) { tell("Letters, digits and _ only", true); return ""; } data().values[name] = 0; } else if (kind === "textbox") data().texts[name] = [12, 12 + 28 * Object.keys(data().texts).length, 190, 24]; else data().events.push({group: name, called: true, events: []});
+  if (kind === "value") { if (!/^[A-Za-z_]\w*$/.test(name)) { tell("Letters, digits and _ only", true); return ""; } data().values[name] = 0; } else if (kind === "textbox") data().texts[name] = [12, 12 + 28 * Object.keys(data().texts).length, 190, 24]; else if (kind === "group") data().events.push({group: name, called: true, events: []});
+  else if (kind === "menu") data().menus[name] = {at: [90, 60, 140, 81], title: name, rows: ["Go on", "Quit"], escape: !Object.keys(data().menus).length};
+  else { const n = Object.keys(data().controls).length; data().controls[name] = {kind, at: [110, Math.min(180, 60 + 30 * n), 100, kind === "list" ? 51 : 24], ...(kind === "button" ? {words: name} : kind === "list" ? {rows: ["One", "Two"]} : {hint: name})}; }
   return name;
 }
 function sentence(one, known, word, key) {
   const kind = known[one[word]]; if (!kind) return [el("span", {textContent: `${one[word]}?`})];
-  return kind.words.split(/(\{\w+\})/).filter(Boolean).map(part => { const name = part.match(/^\{(\w+)\}$/)?.[1]; return name ? control(one, name, kind.fields[name], `${key}.${name}`) : el("span", {textContent: part.trim()}); });
+  return kind.words.split(/(\{\w+\})/).filter(Boolean).map(part => { const name = part.match(/^\{(\w+)\}$/)?.[1]; return name ? control(one, name, kind.fields[name], `${key}.${name}`) : el("span", {textContent: part.trim()}); })
+    .concat(one[word] === "run" ? (rows().find(r => r.event.group === one.group)?.event.takes ?? []).flatMap(take => { one.with ??= {}; return [el("span", {textContent: `, ${take}:`}), control(one.with, take, {kind: "number", usual: ""}, `${key}.with.${take}`)]; }) : []);
 }
 
 // --- The list ------------------------------------------------------------------------------
@@ -76,12 +86,15 @@ function draw_events(events, first, inside) {
       const [inner, end] = draw_events(event.events ??= [], number, [...inside, event]), shut = folded.has(event.group) && !filter; number = end;
       const rename = value => { value = value.trim(); if (!value || value === event.group || options("group").includes(value)) return work.show(); for (const r of rows()) for (const one of [...r.event.if ?? [], ...r.event.do ?? []]) if (one.group === event.group) one.group = value; event.group = value; work.done(); };
       const tick = (label, name) => el("label", {}, el("input", {type: "checkbox", checked: !!event[name], onchange() { if (this.checked) event[name] = true; else delete event[name]; work.done(); }}), label);
-      made.push(el("div", tag("group"), el("header", {}, nr, el("div", {className: "row_"}, el("button", {className: "fold", textContent: shut ? "▸" : "▾", "aria-label": "Fold", onclick() { shut ? folded.delete(event.group) : folded.add(event.group); draw(); }}), el("input", {type: "text", value: event.group, "aria-label": "Group", "data-key": `${mine}.group`, onchange() { rename(this.value); }}), tick("Only when done", "called"), event.called ? null : tick("Starts off", "starts off"))), shut ? "" : el("div", {}, ...inner)));
+      made.push(el("div", tag("group"), el("header", {}, nr, el("div", {className: "row_"}, el("button", {className: "fold", textContent: shut ? "▸" : "▾", "aria-label": "Fold", onclick() { shut ? folded.delete(event.group) : folded.add(event.group); draw(); }}), el("input", {type: "text", value: event.group, "aria-label": "Group", "data-key": `${mine}.group`, onchange() { rename(this.value); }}), event.of ? null : tick("Only when done", "called"), event.called || event.of ? null : tick("Starts off", "starts off"),
+        event.called ? el("label", {}, "Takes", el("input", {type: "text", value: (event.takes ?? []).join(", "), "data-key": `${mine}.takes`, "aria-label": "What the group takes", className: "takes", onchange() { event.takes = this.value.split(/[\s,]+/).filter(Boolean); if (!event.takes.length) delete event.takes; work.done(); }})) : el("label", {}, "For each", control_of(event, `${mine}.of`)))), shut ? "" : el("div", {}, ...inner)));
     } else if ("note" in event) made.push(el("div", tag("note"), nr, el("div", {className: "row_"}, el("input", {type: "text", value: event.note, "aria-label": "Note", "data-key": `${mine}.note`, onchange() { event.note = this.value; work.done(); }}))));
     else { const box = el("div", tag("event"), nr, el("div", {className: "both"}, lines(event, "if", conditions, "is", mine), lines(event, "do", actions, "do", mine))); if (!filter || JSON.stringify(event).toLowerCase().includes(filter)) made.push(box); }
   }
   return [made, number];
 }
+// The thing that a group belongs to, or none
+function control_of(event, key) { const all = options("thing"), now = event.of ?? ""; return el("select", {"data-key": key, "aria-label": "For each", onchange() { if (this.value) { event.of = this.value; delete event.called; } else delete event.of; work.done(); }}, ...["", ...(now && !all.includes(now) ? [now] : []), ...all].map(v => el("option", {value: v, textContent: v || "–", selected: v === now}))); }
 let waiting = 0;
 function draw() {                                        // A moment later: Tab goes from field to field first, and then finds its field again
   page?.buttons(); if (waiting) return; waiting = setTimeout(() => {
@@ -99,7 +112,7 @@ let soon = 0, turn = 0;
 function look_soon() { clearTimeout(soon); soon = setTimeout(async () => { const mine = ++turn; try { const got = await (await send("read_events", {data: data()})).json(); if (mine === turn) { read = got; marks(); } } catch {} }, 250); }
 function helpers() {
   const part = name => name.replaceAll(" ", "_"), plain = start.things.filter(t => /^[A-Za-z_][\w ]*$/.test(t)).map(part), own = [...new Set(Object.keys(data().values).filter(v => v.includes(".")).map(v => v.split(".").at(-1)))];
-  const sums = [...options("value"), ...["Player", ...plain].flatMap(t => ["x", "y", "z", "yaw"].map(p => `${t}.${p}`)), "random(1, 6)", "time", ...plain.map(t => `count(${t})`), ...plain.map(t => `picked(${t})`), "loop"];
+  const sums = [...options("value"), ...["Player", ...plain].flatMap(t => ["x", "y", "z", "yaw"].map(p => `${t}.${p}`)), "random(1, 6)", "time", ...options("field").map(f => `typed(${part(f)})`), ...options("list").map(l => `chosen(${part(l)})`), ...plain.map(t => `count(${t})`), ...plain.map(t => `picked(${t})`), "loop"];
   let box = $("sums"); if (!box) { box = el("datalist", {id: "sums"}); document.body.append(box, el("datalist", {id: "own"})); }
   const text = sums.join("\n"); if (box.dataset.now !== text) { box.dataset.now = text; box.replaceChildren(...sums.slice(0, 600).map(value => el("option", {value}))); } $("own").replaceChildren(...(own.length ? own : ["health"]).map(value => el("option", {value})));
 }
@@ -110,7 +123,23 @@ function left() {
   const renamed = (all, old, value) => { value = value.trim(); if (!value || value in all) return work.show(); const kept = Object.entries(all); for (const k of Object.keys(all)) delete all[k]; for (const [k, v] of kept) all[k === old ? value : k] = v; for (const r of rows()) for (const one of [...r.event.if ?? [], ...r.event.do ?? []]) { const name = all === values ? "value" : "text"; if (one[name] === old) one[name] = value; } work.done(); };
   const read_value = v => v.trim() !== "" && Number.isFinite(+v) ? +v : v;
   $("left").replaceChildren(el("h2", {}, "Values", plus("New value", () => { if (make("value")) work.done(); })), ...Object.entries(values).map(([name, value]) => el("div", {className: "known"}, el("input", {type: "text", value: name, "aria-label": "Name", "data-key": `v.${name}`, onchange() { renamed(values, name, this.value); }}), el("input", {type: "text", value, "aria-label": `${name} at the start`, "data-key": `w.${name}`, onchange() { values[name] = read_value(this.value); work.done(); }}), el("button", {textContent: "×", "aria-label": "Remove " + name, onclick() { delete values[name]; work.done(); }}))),
-    el("h2", {}, "Texts", plus("New text", () => { if (make("textbox")) work.done(); })), ...Object.entries(texts).map(([name, place]) => el("div", {className: "known box"}, el("input", {type: "text", value: name, "aria-label": "Name", "data-key": `t.${name}`, onchange() { renamed(texts, name, this.value); }}), el("button", {textContent: "×", "aria-label": "Remove " + name, onclick() { delete texts[name]; work.done(); }}), el("div", {className: "many"}, ...place.map((v, n) => number(v, (to, final) => { place[n] = to; if (final) work.done(); }, {low: 0, high: 430, whole: true, label: `${name} ${["left", "top", "width", "height"][n]}`}))))));
+    el("h2", {}, "Texts", plus("New text", () => { if (make("textbox")) work.done(); })), ...Object.entries(texts).map(([name, place]) => el("div", {className: "known box"}, el("input", {type: "text", value: name, "aria-label": "Name", "data-key": `t.${name}`, onchange() { renamed(texts, name, this.value); }}), el("button", {textContent: "×", "aria-label": "Remove " + name, onclick() { delete texts[name]; work.done(); }}), el("div", {className: "many"}, ...place.map((v, n) => number(v, (to, final) => { place[n] = to; if (final) work.done(); }, {low: 0, high: 430, whole: true, label: `${name} ${["left", "top", "width", "height"][n]}`}))))), ...screen_parts(plus));
+}
+const spot = (name, at) => el("div", {className: "many"}, ...at.map((v, n) => number(v, (to, final) => { at[n] = to; if (final) work.done(); }, {low: 0, high: 430, whole: true, label: `${name} ${["left", "top", "width", "height"][n]}`})));
+const line = (label, value, change, key) => el("label", {className: "field"}, el("span", {textContent: label}), el("input", {type: "text", value, "data-key": key, onchange() { change(this.value); work.done(); }}));
+const lines_of = (label, rows, change, key) => el("label", {className: "field"}, el("span", {textContent: label}), el("textarea", {value: rows, rows: Math.max(2, rows.split("\n").length), "data-key": key, onchange() { change(this.value); work.done(); }}));
+const head = (all, name, about) => el("div", {className: "known box"}, el("strong", {textContent: name}), el("button", {textContent: "×", "aria-label": "Remove " + name, onclick() { delete all[name]; work.done(); }}), ...about);
+const yes = (label, value, change) => el("label", {className: "field"}, el("span", {textContent: label}), el("input", {type: "checkbox", checked: value, onchange() { change(this.checked); work.done(); }}));
+// A row of a menu that is a bar for a value is written as  Music = music 0-10
+const row_text = r => typeof r === "string" ? r : `${r.words} = ${r.value} ${r.from ?? 0}-${r.to ?? 10}`;
+const row_of_text = t => { const bar = t.match(/^(.+?)\s*=\s*(\w+)(?:\s+(\d+)\s*-\s*(\d+))?$/); return bar ? {words: bar[1], value: bar[2], from: +(bar[3] ?? 0), to: +(bar[4] ?? 10)} : t; };
+function screen_parts(plus) {
+  const {controls, menus, kinds} = data(), made = [], add_new = kind => plus("New " + kind, () => { if (make(kind)) work.done(); });
+  for (const kind of SCREEN) made.push(el("h2", {}, {button: "Buttons", field: "Fields", list: "Lists"}[kind], add_new(kind)), ...Object.entries(controls).filter(([, how]) => how.kind === kind).map(([name, how]) => head(controls, name, [spot(name, how.at),
+    kind === "button" ? line("Words", how.words ?? name, v => how.words = v, `c.${name}.words`) : kind === "field" ? line("Hint", how.hint ?? "", v => how.hint = v, `c.${name}.hint`) : lines_of("Rows", (how.rows ?? []).join("\n"), v => how.rows = v.split("\n").filter(Boolean), `c.${name}.rows`), yes("Shown", how.shown !== false, v => { if (v) delete how.shown; else how.shown = false; })])));
+  made.push(el("h2", {}, "Menus", add_new("menu")), ...Object.entries(menus).map(([name, how]) => head(menus, name, [spot(name, how.at), line("Title", how.title ?? name, v => how.title = v, `m.${name}.title`), lines_of("Rows", (how.rows ?? []).map(row_text).join("\n"), v => how.rows = v.split("\n").filter(Boolean).map(row_of_text), `m.${name}.rows`), yes("Escape opens it", how.escape !== false, v => how.escape = v)])));
+  made.push(el("h2", {}, "Several things", add_new("kind")), ...Object.entries(kinds).map(([name, of]) => head(kinds, name, start.things.map(thing => yes(thing, of.includes(thing), v => { if (v) of.push(thing); else of.splice(of.indexOf(thing), 1); })))));
+  return made;
 }
 
 // --- Choosing a condition or an action --------------------------------------------------------------
@@ -148,6 +177,6 @@ $("add_group").onclick = () => { let n = 1; while (options("group").includes("Gr
 $("python").onclick = () => { const box = $("code"); box.hidden = !box.hidden; document.querySelector(".work").classList.toggle("python", !box.hidden); $("python").classList.toggle("on", !box.hidden); if (!box.hidden) { show_python(); box.querySelector(".on")?.scrollIntoView({block: "center"}); } };
 $("find").oninput = () => { filter = $("find").value.toLowerCase(); draw(); };
 Object.assign(window.page, {async go(_, line) { if (!read.lines.length) read = await (await send("read_events", {data: data()})).json(); const n = read.lines[line - 1]; if (n) { choose(n); list.querySelector(".on")?.scrollIntoView({block: "center"}); } }, marks(found) { problems = found.filter(p => p.file === file); marks(); }});
-draw(); setInterval(async () => { if (document.hidden || typing()) return; try { const fresh = await ask("events", {file}); for (const name of ["things", "materials", "boxes", "levels", "sounds"]) start[name] = fresh[name]; helpers(); } catch {} }, 6000);
+draw(); setInterval(async () => { if (document.hidden || typing()) return; try { const fresh = await ask("events", {file}); for (const name of ["things", "materials", "boxes", "levels", "sounds", "controls", "menus"]) start[name] = fresh[name]; helpers(); } catch {} }, 6000);
 parent.shell?.marked(); if (+words.get("line")) setTimeout(() => window.page.go(file, +words.get("line")), 400);
 window.editor = {work, rows, choose, get chosen() { return chosen; }, get read() { return read; }, insert, start};       // For tests

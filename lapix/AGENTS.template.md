@@ -1,6 +1,6 @@
 # Making this game with Lapix
 
-This game is written in Python for Lapix, an engine for 3D games on Linux and in the browser. Lapix is new, so don't rely on what you remember: this file, `features` and `check` tell you what exists.
+This game is written in Python for Lapix, an engine for 3D games on Linux, Windows, Mac and in the browser. Lapix is new, so don't rely on what you remember: this file, `features` and `check` tell you what exists.
 
 ## Commands
 
@@ -9,7 +9,7 @@ This game is written in Python for Lapix, an engine for 3D games on Linux and in
 {lapix} play game.py test.py       # Builds the game and plays it on a hidden screen, as test.py says
 {lapix} features light             # Searches everything a game can do. --rules: only what the rules can do
 {lapix} run game.py                # Opens the game on the user's screen
-{lapix} export game.py linux web   # Finished games in export/
+{lapix} export game.py linux windows mac web   # Finished games in export/
 ```
 
 `check` and `play` exit with 1 if something is wrong.
@@ -95,6 +95,7 @@ A picture on the screen is a panel: `world.add_panel("Map", 0, 0.3, 0.6, 0.1, "m
 
 - `Game(name, 960, 720, ps1=True)` gives the look of the first PlayStation. guides/art.md in the engine's folder says how its pictures and models are made.
 - Models: `world.add_model("Tree", "tree.ply", at=(0, 0, 20), material=bark)`. Figures that move are `.b3d` files, with `animated=True`.
+- `world.third_person(man, floor)` instead of `first_person()` shows the player from behind. `world.add_button()`, `add_field()` and `add_list()` put controls on the screen; `lapix.button("Play").pressed` asks them in the rules.
 - Sounds: `game.add_sound("bell.wav")`, and in the rules `lapix.sounds["bell"].play()`.
 - `lamp.attach_to(person, "Hand.R")` hangs a thing on another or on a bone. `lapix.ray(start, direction, far)` and `lapix.under_mouse()` tell what is there. `world.add_body("Crate", weight=20)` makes things fall, roll and push each other.
 - `gate.glide_to(x, y, z, speed)` moves what the player can't walk through. `lapix.player.frozen = True` stops the player, `lapix.player.position = (0, 14, -80)` moves them.

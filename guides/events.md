@@ -9,7 +9,10 @@ An event has conditions on the left and actions on the right. It is asked 60 tim
 - **Values change once for each event**, however many things were picked. `picked(Light)` says how many.
 - **Only once while the rest is true** keeps an event from happening 60 times a second.
 - **Wait** makes the actions below it come later.
-- **Groups** can be switched on and off. *Only when done* groups wait for the action *Do the group*, any number of times; `loop` counts them.
+- **Groups** can be switched on and off. *Only when done* groups wait for the action *Do the group*, any number of times; `loop` counts them. What a group *takes*, such as `speed, height`, are values that the action gives it.
+- **For each** makes a group belong to a thing: its events happen for every bat by itself, with clocks of its own.
+- **Several things** gives one name to a few of them. *Enemy is closer than 10 to Player* then means bats and rats.
+- **Buttons, fields, lists and menus** are made on the left. While one is shown, the mouse is free and the player stands still. A row of a menu such as `Music = music 0-10` is a bar for the value `music`.
 
 ## Calculations
 
@@ -20,6 +23,7 @@ An event has conditions on the left and actions on the right. It is asked 60 tim
 | `Crate.health` | A value of its own: each crate has another one |
 | `Player.x` `Player.speed` `Mouse.x` | |
 | `random(1, 6)` `count(Crate)` `picked(Crate)` `distance(Crate, Player)` | |
+| `typed(Name)` `chosen(Choices)` `row(Choices)` | What is in a field, and which row of a list is chosen: its words, or its number from 1 |
 | `min` `max` `abs` `round` `int` `sin` `cos` `sqrt` `time` | |
 
 Texts show a calculation in curly brackets: `Found: {found} of 3`. `{gold}` and `{}` change the colour.

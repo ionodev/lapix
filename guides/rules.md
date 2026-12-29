@@ -55,6 +55,33 @@ lapix.go_to("Cellar", at=(0, 14, 5), looking=(90, 0))           # In the rules
 
 A level keeps its things, bodies, joints and player while somebody is elsewhere. Things and materials in different levels can have the same name.
 
+`fade=0.5` lets it get dark before, and light again after. `lapix.fade(1, seconds=2, colour=(255, 255, 255))` does that at any time, and `lapix.fade(0)` ends it.
+
+## On the screen
+
+```python
+world.add_button("Play", "Play", 110, 60, 100)                  # Where the game is built, in pixels of a picture 240 high
+world.add_field("Name", 110, 90, 100, hint="Your name")
+world.add_list("Way", 110, 120, 100, 51, ["Easy", "Hard"])
+```
+```python
+if lapix.button("Play").pressed:                                # In the rules
+    name, way = lapix.field("Name").value, lapix.list("Way").value
+    for one in "Play", "Name", "Way":
+        lapix.button(one).hide()
+```
+
+They work with the mouse, with Tab and Enter, and with a gamepad. While one is shown, the mouse is free and the player stands still. A menu can have plain rows, and `lapix.menu("Pause").picked` says which one was chosen.
+
+## Seen from behind
+
+```python
+man = world.add_model("Man", "models/man.b3d", material=skin, animated=True)
+world.third_person(man, floor, wall, distance=45, moves={"stand": (0, 60), "walk": (61, 77)})
+```
+
+Everything else is as with `first_person()`. The camera never goes through walls. `lapix.player.figure` is the model, `.facing` where it looks, `.distance` can change. In a level, *Seen from behind* below the camera does the same.
+
 ## Attaching
 
 ```python
