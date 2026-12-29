@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>3D frame</title><link rel="stylesheet" href="/static/common.css">
+<style>
+.stage { position: relative; min-height: 0; overflow: hidden; } .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; } #over { touch-action: none; }
+.stage .name { position: absolute; top: 8px; display: flex; gap: 4px; }
+.models { max-height: 200px; overflow-y: auto; }
+.side textarea { min-height: 48px; }
+</style></head>
+<body>
+<header class="bar"><strong id="title"></strong><button id="save">Save</button><span class="set"><button id="undo">Undo</button><button id="redo">Redo</button></span>
+<span class="set" id="tools"><button data-tool="move" title="1">Move</button><button data-tool="turn" title="2">Turn</button><button data-tool="scale" title="3">Scale</button></span>
+<label title="Everything that you place or move goes in steps. Hold Ctrl to move freely">Steps <select id="snap"></select></label>
+<label title="Turning goes in steps">Angle <select id="snap_angle"></select></label>
+<label title="Show everything in clear light instead of the game's own"><input type="checkbox" id="bright"> Bright</label>
+<span class="gap"></span>
+<span class="set" id="views"><button data-views="3d">3D</button><button data-views="both">Both</button><button data-views="flat">Flat</button></span>
+<span class="gap"></span><select id="script" title="What Play starts" aria-label="What Play starts"></select><button id="play" class="on">Play</button></header>
+<div class="work"><nav class="side" id="left"></nav><main class="stage" id="stage"><canvas id="scene"></canvas><canvas id="over" tabindex="0" aria-label="The frame"></canvas>
+<div class="name" id="flat_side"><select id="side" aria-label="Seen from"><option value="top">From above</option><option value="front">From the front</option><option value="side">From the right</option></select></div></main>
+<aside class="side right" id="right"></aside></div>
+<footer class="status"><span id="made"></span><span id="where"></span><span id="hint"></span></footer>
+<script type="module" src="/static/frame3d.js"></script></body></html>

@@ -1,0 +1,23 @@
+//! Lapix runs 3D games that are described by a project file.
+pub mod app;
+pub mod attach;
+#[cfg(feature = "bodies")]
+pub mod bodies;
+pub mod mirror;
+#[cfg(feature = "debugger")]
+pub mod debugger;
+pub mod figure;
+pub mod model;
+pub mod own;
+pub mod pads;
+pub mod particles;
+pub mod project;
+pub mod rays;
+pub mod render;
+pub mod reporter;
+pub mod rules;
+pub mod sound;
+pub mod voices;
+#[cfg(target_arch = "wasm32")]
+pub mod web;
+pub mod world;

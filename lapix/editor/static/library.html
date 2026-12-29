@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Library</title><link rel="stylesheet" href="/static/common.css">
+<style>
+.work { grid-template-columns: minmax(0, 1fr) 400px; }
+#cards { overflow-y: auto; padding: 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 10px; align-content: start; }
+.card { display: flex; flex-direction: column; padding: 6px; background: var(--panel); text-align: left; gap: 5px; height: 162px; } .card.on { border-color: var(--accent); background: #51401f; color: var(--text); }
+.card span { overflow: hidden; text-overflow: ellipsis; font-size: 12px; } .card .shown { flex: 1; min-height: 0; background-color: #1d1f22; background-repeat: no-repeat; background-position: center; background-size: contain; border-radius: 3px; image-rendering: pixelated; }
+.card.model .shown { image-rendering: auto; }
+.card.fresh { border-color: #7ccf5a; }
+#cards h2 { grid-column: 1 / -1; margin: 6px 0 0; }
+.parts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; } .parts button { padding: 4px; font-size: 11px; overflow: hidden; } .parts .shown { aspect-ratio: 1; image-rendering: pixelated; }
+#large { width: 100%; height: 360px; display: block; border-radius: 4px; touch-action: none; cursor: grab; } #flat { width: 100%; height: 360px; image-rendering: pixelated; background: #1d1f22 center / contain no-repeat; border-radius: 4px; }
+</style></head>
+<body>
+<header class="bar"><strong>Library</strong><span class="set" id="groups"></span><input id="find" type="search" placeholder="Find" aria-label="Find"><span class="gap"></span><span class="quiet" id="count"></span></header>
+<div class="work"><main id="cards"></main><aside class="side right" id="right"><canvas id="large" width="376" height="360"></canvas><div id="flat" hidden></div><div id="about"></div></aside></div>
+<footer class="status"><span>New and changed files show up by themselves, with a green frame.</span></footer>
+<script type="module" src="/static/library.js"></script></body></html>

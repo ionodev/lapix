@@ -1,0 +1,13 @@
+"""WALK=1 lapix play game.py walk_play.py: the player pushes a ball away, and a crate that is solid stops the player, wherever it fell"""
+wait(3)
+def put(name, n, *place): ask("setattr(lapix.objects['%s'][%d], 'position', %r)" % (name, n, place)); ask("setattr(lapix.objects['%s'][%d], 'velocity', (0, 0, 0))" % (name, n))
+def me(): return ask("lapix.player.position")
+ask("setattr(lapix.player, 'heading', (0, 0))"); ask("setattr(lapix.player, 'position', (60, 14, -100))"); put("Ball", 0, 60, 4, -80); wait(0.2)
+hold("w", 1.5)
+ball = ask("lapix.objects['Ball'].position")
+expect(me()[2] > -50, "the player walked: %s" % (me(),)); expect(ball[2] > me()[2], "and pushed the ball ahead: %s" % (ball,))
+ask("setattr(lapix.player, 'position', (-60, 14, -100))"); put("Crate", 0, -60, 30, -60); wait(1.5)
+expect(abs(ask("lapix.objects['Crate'][0].y") - 4) < 0.3, "a crate fell in the way")
+hold("w", 2)
+crate = ask("lapix.objects['Crate'][0].position")
+expect(-72 < me()[2] < -64, "and stops the player: %s before %s" % (me(), crate)); expect(abs(crate[2] + 60) < 1, "it stands where it was")

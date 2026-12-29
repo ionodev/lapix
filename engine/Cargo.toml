@@ -1,0 +1,62 @@
+[package]
+name = "lapix"
+version = "0.3.0"
+edition = "2021"
+description = "Lapix, a 3D game engine: runs games that are described by a project file, with rules in Python"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "lapix"
+path = "src/main.rs"
+
+# For lapix run --debug. Finished games never get it
+[[bin]]
+name = "lapix-debug"
+path = "src/debug.rs"
+required-features = ["debugger"]
+
+[features]
+default = ["bodies"]
+debugger = []
+# Things that fall and push each other. build.py leaves it out of browser games without any
+bodies = ["dep:rapier3d"]
+
+[dependencies]
+bytemuck = { version = "1", features = ["derive"] }
+glam = { version = "0.34", features = ["bytemuck"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+kira = { version = "0.12", default-features = false, features = ["cpal", "ogg", "vorbis", "wav", "pcm"] }
+log = "0.4"
+rapier3d = { version = "0.36", optional = true }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+winit = "0.30"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+gilrs = "0.11"
+env_logger = { version = "0.11", default-features = false }
+pollster = "1"
+pyo3 = "0.30"
+wgpu = "31"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+console_error_panic_hook = "0.1"
+js-sys = "0.3"
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = ["console", "Document", "Element", "Gamepad", "GamepadButton", "GamepadMappingType", "HtmlCanvasElement", "HtmlElement", "Navigator", "Node", "Window"] }
+web-time = "1"
+wgpu = { version = "31", features = ["webgl"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 2
+debug = false
