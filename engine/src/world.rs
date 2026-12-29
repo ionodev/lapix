@@ -413,6 +413,14 @@ impl World {
             "under" => return crate::rays::ask(self, "under", &[number(2) as f32], text(3)),
             #[cfg(feature = "bodies")]
             "gravity" => return crate::bodies::gravity(self, Vec3::new(number(2) as f32, number(3) as f32, number(4) as f32)),
+            // Joins two bodies, see World.add_joint() in lapix/game.py: how, the two, then all numbers
+            #[cfg(feature = "bodies")]
+            "join" => {
+                let numbers: Vec<f32> = args[5.min(args.len())..].iter().map(|v| v.number() as f32).collect();
+                return crate::bodies::join(self, text(2), whole(3), whole(4), &numbers);
+            }
+            #[cfg(feature = "bodies")]
+            "joined" => return crate::bodies::joined(self, whole(2), whole(3) != 0),
             "lines" => {
                 let all: Vec<f32> = text(2).split_whitespace().filter_map(|w| w.parse().ok()).collect();
                 self.lines = all.chunks_exact(7).map(|c| ([c[0], c[1], c[2]], [c[3], c[4], c[5]], c[6] as u32)).collect();

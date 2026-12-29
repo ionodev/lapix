@@ -304,6 +304,74 @@ def _gravity(x=0, y=-80, z=0):
 lapix.gravity = _gravity
 
 
+class Joint:
+    """What holds two bodies together, from join()."""
+    __slots__ = ("_number",)
+
+    def __init__(self, number):
+        self._number = number
+
+    @property
+    def exists(self):
+        """Whether it still holds. It ends with release(), or when one of its bodies is destroyed or gets another size."""
+        return _access(_owner().iid, "joined", self._number, 0) == 1
+
+    def release(self):
+        """Lets the bodies go."""
+        _access(_owner().iid, "joined", self._number, 1)
+
+
+def _join(thing, other=None, kind="fixed", at=None, to=None, axis=(0, 1, 0), limits=None, length=None, stiffness=200, damping=None):
+    """Holds a body to another one, or to the world with None: kind is "fixed", "hinge", "ball", "rope" or "spring". Gives a Joint: joint.release() lets go.
+
+    at: the place where it is held, usually the body's own. to: the place on the other one, for a rope or a spring. axis: what a hinge turns around. limits:
+    (lowest, highest) in degrees, from how it stands now. length: of a rope or spring, usually as far as it is now. stiffness: of a spring. damping:
+    how much a spring or hinge brakes."""
+    _send_moves()
+    thing, other = _one(thing), None if other is None else _one(other)
+    at = tuple(thing.position) if at is None else at
+    to = (tuple(other.position) if other and kind in ("rope", "spring") else at) if to is None else to
+    low, high = (1, 0) if limits is None else limits
+    length = math.dist(at, to) if length is None else length
+    told = _access(_owner().iid, "join", str(kind), thing.id, other.id if other else 0, *map(float, (*at, *to, *axis, low, high, length, stiffness, 5 if damping is None else damping)))
+    if not isinstance(told, int):
+        raise LapixError(f"{thing.name}: {told}" if told != NOTHING else "this game has no bodies, see World.add_body()")
+    return Joint(told)
+
+
+def _numbered(name):
+    """The thing that "Plank#2" stands for, or None for None."""
+    name, _, which = (name or "").partition("#")
+    return Things(name)[int(which or 1) - 1] if name else None
+
+
+def _start_joint(thing, other, how):
+    _join(_numbered(thing), _numbered(other), **how)
+
+
+def _when_touching(one, other, ended=False):
+    """@lapix.when_touching("Ball", "Goal") above a function: it runs once each time when they begin to touch, with the two as its arguments.
+    ended=True: when they stop. The first one is a body, or a "touch" zone."""
+    def keep(function):
+        seen = {}
+
+        def look():
+            now = {(a.id, b.id): (a, b) for a in Things(one) for b in a.touching if b.name == other}
+            news = [pair for key, pair in (seen if ended else now).items() if key not in (now if ended else seen)]
+            seen.clear()
+            seen.update(now)
+            for pair in news:
+                if all(thing.exists for thing in pair):
+                    function(*pair)
+        look.__name__ = function.__name__
+        _owner().every_frame.append(look)
+        return function
+    return keep
+
+
+lapix.join, lapix.when_touching, lapix._start_joint = _join, _when_touching, _start_joint
+
+
 @_more
 class Player(Player):
     tumbling = ()                                           # Names of bodies that fall: their places change without the rules

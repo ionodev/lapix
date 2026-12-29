@@ -15,7 +15,7 @@ TEXTS = (".py", ".txt", ".md", ".json", ".toml", ".ini", ".cfg", ".csv")        
 # What the `lapix` module of a game's rules has: {name: class in rules.py, or None}
 RULES = {"objects": "_Objects", "materials": "_Materials", "sounds": "_Sounds", "mouse": "_Mouse", "player": "Player", "panel": None, "text": None, "menu": None, "settings": None, "key_down": None,
           "at_start": None, "every_frame": None, "time": None, "frame_size": None, "shared": None, "LapixError": None, "Thing3D": "Thing3D", "Panel": "Panel",
-          "typed": None, "view": None, "see_far": None, "wet_ground": None, "draw_reach": None, "ray": None, "under_mouse": None, "gravity": None, "fog": None, "lines": None, "screenshot": None, "arguments": None, "quit": None, "letters": None,
+          "typed": None, "view": None, "see_far": None, "wet_ground": None, "draw_reach": None, "ray": None, "under_mouse": None, "gravity": None, "join": None, "when_touching": None, "fog": None, "lines": None, "screenshot": None, "arguments": None, "quit": None, "letters": None,
           "save": None, "load": None, "saves": None, "forget": None, "was_called": None, "translate": None, "crt": None, "any_key": None, "may_sound": None, "pad_down": None, "pad": "_Pad", "pads": "_Pads"}
 ITEMS = {"_Objects": "Things", "Things": "Thing3D", "_Sounds": "_Sound", "_Pads": "_Pad"}         # What [...] and loops give
 
@@ -61,7 +61,7 @@ def rules_classes():
         found[node.name] = members
     found["Things"] = {**found["Thing3D"], **found["Things"]}
     private = {"at_start": "_at_start", "every_frame": "_every_frame", "key_down": "_key_down", "panel": "_panel", "text": "_words", "menu": "_words", "settings": "_settings", 
-               "typed": "_typed", "view": "_view", "see_far": "_see_far", "wet_ground": "_wet_ground", "draw_reach": "_draw_reach", "ray": "_ray", "under_mouse": "_under_mouse", "gravity": "_gravity", "fog": "_fog", "lines": "_lines", "screenshot": "_screenshot",
+               "typed": "_typed", "view": "_view", "see_far": "_see_far", "wet_ground": "_wet_ground", "draw_reach": "_draw_reach", "ray": "_ray", "under_mouse": "_under_mouse", "gravity": "_gravity", "join": "_join", "when_touching": "_when_touching", "fog": "_fog", "lines": "_lines", "screenshot": "_screenshot",
                "arguments": "_arguments", "quit": "_quit", "letters": "_letters_of_the_font",
                "save": "_save", "load": "_load", "saves": "_saves", "forget": "_forget", "was_called": "_was_called", "crt": "_crt", "pad_down": "_pad_down", "any_key": "_any_key", "may_sound": "_may_sound"}
     found["lapix"] = {name: functions.get(private.get(name), ("property" if made or name == "shared" else "function", "" if made else "()", "")) for name, made in RULES.items()}

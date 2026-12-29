@@ -2,7 +2,6 @@
 
 ## 0.4
 - Several levels in one game
-- Joints between bodies
 
 ## 0.5
 - Windows and Mac

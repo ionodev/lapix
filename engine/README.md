@@ -82,6 +82,20 @@ lapix.gravity(0, -20, 0)                                                 # -80 i
 - A hidden body is out of the game until it is shown, except for `"touch"`.
 - A position that the rules give a falling body puts it there at once. Its speed stays.
 
+### Joints and touches
+
+```python
+world.add_joint("hinge", "Door", at=(-56, 10, 40), limits=(-100, 100), damping=20)     # With the world itself
+world.add_joint("ball", "Link#2", "Link#1", at=(0, 36, 0))                             # The second link hangs on the first
+rope = lapix.join(crate, hook, kind="rope", length=20)                                  # In the rules
+rope.release()
+
+@lapix.when_touching("Ball", "Goal")
+def scored(ball, goal): ...
+```
+
+A joint is `fixed`, `hinge`, `ball`, `rope` or `spring`. It ends when one of its things is destroyed.
+
 ## Saved games
 
 ```python
@@ -135,4 +149,4 @@ A browser only tells of a pad after one of its buttons was pressed, and still ne
 
 Playtests press them without a pad: `press("pad start")`, `hold("pad a", 1)`, `stick("left", 0, 1, 2)`, `unplug()`, and `"pad 2 a"` for a second one.
 
-Not there yet: skyboxes, joints between bodies, several levels in one game, pasting into a console, and exports to Windows and Mac. A game that uses one of them is not built and says which, except for pasting.
+Not there yet: skyboxes, several levels in one game, pasting into a console, and exports to Windows and Mac. A game that uses one of them is not built and says which, except for pasting.

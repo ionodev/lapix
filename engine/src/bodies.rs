@@ -34,6 +34,11 @@ pub struct Bodies {
     seen: (usize, i64),
     /// What moved in the last tick: where it was and where it is
     moving: Vec<(i64, (Vec3, Quat), (Vec3, Quat))>,
+    /// What the rules joined, by the numbers they know
+    joints: HashMap<i64, r::ImpulseJointHandle>,
+    made: i64,
+    /// Stands still, for joints with the world itself
+    anchor: Option<r::RigidBodyHandle>,
 }
 
 /// Units in a metre: a person is about 14 high. It only says how exact it has to be
@@ -57,7 +62,7 @@ pub fn new(world: &World) -> Result<Option<Box<Bodies>>, String> {
     inner.gravity = to(how.gravity.into());
     inner.integration_parameters.dt = TICK;
     inner.integration_parameters.length_unit = METRE;
-    Ok(Some(Box::new(Bodies { how: how.clone(), kinds, solids, all: HashMap::new(), world: inner, seen: (0, 0), moving: vec![] })))
+    Ok(Some(Box::new(Bodies { how: how.clone(), kinds, solids, all: HashMap::new(), world: inner, seen: (0, 0), moving: vec![], joints: HashMap::new(), made: 0, anchor: None })))
 }
 
 /// The shape of a body, and where its middle is beside the thing's place
@@ -218,6 +223,49 @@ impl Bodies {
         }
     }
 
+    fn join(&mut self, how: &str, a: i64, b: i64, n: &[f32]) -> Result<i64, &'static str> {
+        if n.len() < 14 || n.iter().any(|v| !v.is_finite()) { return Err("a joint needs places and numbers") }
+        let first = self.all.get(&a).ok_or("only bodies can be joined, see World.add_body()")?.body;
+        let other = if b == 0 {
+            *self.anchor.get_or_insert_with(|| self.world.insert_body(r::RigidBodyBuilder::fixed()))
+        } else {
+            self.all.get(&b).ok_or("only bodies can be joined, see World.add_body()")?.body
+        };
+        if first == other { return Err("a body can't be joined with itself") }
+        let (one, two) = (*self.world.bodies[first].position(), *self.world.bodies[other].position());
+        let (at, there) = (to(Vec3::new(n[0], n[1], n[2])), to(Vec3::new(n[3], n[4], n[5])));
+        let (here, there) = (one.inverse_transform_point(at), two.inverse_transform_point(there));
+        let axis = Vec3::new(n[6], n[7], n[8]).try_normalize();
+        let joint: r::GenericJoint = match how {
+            "fixed" => {
+                let turn = |p: &r::Pose, q: r::Vector| r::Pose::from_parts(q, p.rotation.inverse());
+                r::FixedJointBuilder::new().local_frame1(turn(&one, here)).local_frame2(turn(&two, there)).contacts_enabled(false).build().into()
+            }
+            "ball" => r::SphericalJointBuilder::new().local_anchor1(here).local_anchor2(there).contacts_enabled(false).build().into(),
+            "hinge" => {
+                let axis = axis.ok_or("a hinge needs an axis such as (0, 1, 0)")?;
+                // Its angle is 0 as the two stand now
+                let turn = |p: &r::Pose, q: r::Vector| r::Pose::from_parts(q, p.rotation.inverse() * r::Rotation::from_rotation_arc(r::Vector::X, to(axis)));
+                let mut made = r::GenericJointBuilder::new(r::JointAxesMask::LOCKED_REVOLUTE_AXES).local_frame1(turn(&two, there)).local_frame2(turn(&one, here)).contacts_enabled(false);
+                if n[9] <= n[10] { made = made.limits(r::JointAxis::AngX, [n[9].to_radians(), n[10].to_radians()]) }
+                if n[13] > 0.0 { made = made.motor_velocity(r::JointAxis::AngX, 0.0, n[13]) }
+                let made = self.world.insert_impulse_joint(other, first, made.build());
+                return Ok(self.keep(made));
+            }
+            "rope" => r::RopeJointBuilder::new(n[11].max(0.01)).local_anchor1(here).local_anchor2(there).build().into(),
+            "spring" => r::SpringJointBuilder::new(n[11].max(0.0), n[12].max(0.0), n[13].max(0.0)).local_anchor1(here).local_anchor2(there).build().into(),
+            _ => return Err("a joint can be fixed, hinge, ball, rope or spring"),
+        };
+        let made = self.world.insert_impulse_joint(first, other, joint);
+        Ok(self.keep(made))
+    }
+
+    fn keep(&mut self, joint: r::ImpulseJointHandle) -> i64 {
+        self.made += 1;
+        self.joints.insert(self.made, joint);
+        self.made
+    }
+
     /// What touches a body now. A zone always reaches into the floor, so it doesn't count the level
     fn touching(&self, one: &One) -> Vec<i64> {
         let other = |a: r::ColliderHandle, b: r::ColliderHandle| if a == one.collider { b } else { a };
@@ -278,6 +326,25 @@ pub fn act(world: &mut World, what: &str, id: i64, n: [f32; 6], at_place: bool) 
         _ => return Value::Nothing,
     }
     Value::Int(1)
+}
+
+/// Joins two bodies, or one with the world if the other is 0. n: a place on the first one and one on the other, both in the world, an axis, the lowest
+/// and the highest angle, a length, how stiff and how much it brakes. Gives the joint's number, or what is wrong
+pub fn join(world: &mut World, how: &str, a: i64, b: i64, n: &[f32]) -> Value {
+    let Some(mut bodies) = world.bodies.take() else { return Value::Text("this game has no bodies".into()) };
+    if [a, b].iter().any(|id| *id != 0 && !bodies.all.contains_key(id)) { bodies.look_again(world) }
+    let made = bodies.join(how, a, b, n);
+    world.bodies = Some(bodies);
+    made.map_or_else(|problem| Value::Text(problem.into()), Value::Int)
+}
+
+/// Whether a joint is still there. go: takes it away
+pub fn joined(world: &mut World, number: i64, go: bool) -> Value {
+    let Some(bodies) = &mut world.bodies else { return Value::Int(0) };
+    let there = bodies.joints.get(&number).copied().filter(|j| bodies.world.impulse_joints.get(*j).is_some());
+    if go || there.is_none() { bodies.joints.remove(&number); }
+    if let (true, Some(joint)) = (go, there) { bodies.world.remove_impulse_joint(joint); }
+    Value::Int(there.is_some() as i64)
 }
 
 pub fn gravity(world: &mut World, way: Vec3) -> Value {
@@ -369,6 +436,43 @@ mod tests {
         ticks(w, 20, |_, _| {});
         assert_eq!(w.things[&new].at, still);
         assert_eq!(act(w, "body touching", ball, [0.0; 6], false), Value::Nothing);
+    }
+
+    #[test]
+    fn joints_hold() {
+        let w = &mut world(ALL);
+        let (crate_, ball) = (named(w, "Crate"), named(w, "Ball"));
+        let numbers = |at: [f32; 3], to: [f32; 3], axis: [f32; 3], more: [f32; 5]| [&at[..], &to[..], &axis[..], &more[..]].concat();
+        let put = |w: &mut World, id: i64, at: Vec3| { let t = w.things.get_mut(&id).unwrap(); t.at = at; t.turned = Vec3::ZERO };
+        // A rope from the world, with a ball on it
+        put(w, ball, Vec3::new(30.0, 30.0, 0.0));
+        put(w, crate_, Vec3::new(0.0, 30.0, 0.0));
+        ticks(w, 1, |_, _| {});
+        let Value::Int(rope) = join(w, "rope", ball, 0, &numbers([30.0, 30.0, 0.0], [30.0, 40.0, 0.0], [0.0; 3], [1.0, 0.0, 12.0, 0.0, 0.0])) else { panic!() };
+        // A door that opens up to 90 degrees around its edge
+        let at = w.things[&crate_].at;
+        let edge = [at.x - 4.0, at.y, at.z];
+        let Value::Int(hinge) = join(w, "hinge", crate_, 0, &numbers(edge, edge, [0.0, 1.0, 0.0], [0.0, 90.0, 0.0, 0.0, 0.0])) else { panic!() };
+        ticks(w, 180, |_, _| {});
+        let away = w.things[&ball].at.distance(Vec3::new(30.0, 40.0, 0.0));
+        assert!(away < 12.5 && w.things[&ball].at.y > 27.0, "the ball hangs {away} below at {}", w.things[&ball].at);
+        assert!((w.things[&crate_].at - at).length() < 0.6, "the door doesn't fall: {}", w.things[&crate_].at);
+        act(w, "body push", crate_, [0.0, 0.0, -400.0, 0.0, 0.0, 0.0], false);
+        ticks(w, 240, |w, _| { act(w, "body push", crate_, [0.0, 0.0, -10.0, 0.0, 0.0, 0.0], false); });
+        let now = w.things[&crate_].at - Vec3::from(edge);
+        assert!((now.length() - 4.0).abs() < 0.4 && now.z < -3.0 && now.x > -1.0, "it opened: {now}");
+        // Let go, they fall
+        assert_eq!((joined(w, rope, false), joined(w, rope, true), joined(w, rope, false)), (Value::Int(1), Value::Int(1), Value::Int(0)));
+        joined(w, hinge, true);
+        ticks(w, 180, |_, _| {});
+        assert!(w.things[&ball].at.y < 15.0 && w.things[&crate_].at.y < 6.0, "{} {}", w.things[&ball].at, w.things[&crate_].at);
+        // A joint ends with one of its things
+        let at = w.things[&ball].at.to_array();
+        let Value::Int(two) = join(w, "ball", ball, crate_, &numbers(at, at, [0.0; 3], [1.0, 0.0, 0.0, 0.0, 0.0])) else { panic!() };
+        w.things.remove(&ball);
+        ticks(w, 2, |_, _| {});
+        assert_eq!(joined(w, two, false), Value::Int(0));
+        assert!(matches!(join(w, "glue", crate_, 0, &[0.0; 14]), Value::Text(_)) && matches!(join(w, "ball", 9999, 0, &[0.0; 14]), Value::Text(_)));
     }
 
     #[test]

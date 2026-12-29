@@ -115,7 +115,7 @@ class World:
         self.camera, self.things, self.materials, self.sky = Camera("Camera"), [], {}, None
         self.things.append(self.camera)
         frame.objects.append(self.camera)
-        self._walk, self._panels, self._light = None, [], set()
+        self._walk, self._panels, self._light, self._joints = None, [], set(), []
         self.scenery, self.bodies, self.ghosts, self.unfinished = [], {}, False, False
         self.falling, self.gravity = {}, (0, -80, 0)
         game = frame.project
@@ -353,6 +353,28 @@ class World:
         self.falling[name] = dict(things=name, kind=kind, shape=shape, size=size, weight=weight, bounce=bounce, grip=grip)
         return thing
 
+    JOINTS = "fixed", "hinge", "ball", "rope", "spring"
+
+    def add_joint(self, kind, thing, other=None, at=None, to=None, axis=(0, 1, 0), limits=None, length=None, stiffness=200, damping=None):
+        """Holds a body to another one, or to the world without other. thing and other are names; "Plank#2" is the second plank.
+
+        kind: "fixed"; "hinge", such as a door; "ball", which turns every way, such as the links of a chain; "rope", which only holds when it is
+        tight; or "spring". at: the place where it is held, usually the body's own. to: the place on the other one, for a rope or a spring.
+        axis: what a hinge turns around. limits: (lowest, highest) in degrees, from how it stands. length: of a rope or spring, usually as
+        far as it is. stiffness: of a spring. damping: how much a spring or hinge brakes. lapix.join() does the same in the rules."""
+        if kind not in self.JOINTS:
+            raise ValueError("a joint can be %s, not %s" % (", ".join(self.JOINTS), kind))
+        for name in (thing, other) if other else (thing,):
+            plain, _, which = name.partition("#")
+            if plain not in self.falling:
+                raise ValueError("%s is no body: use add_body() first" % plain)
+            if not 1 <= int(which or 1) <= len(self[plain].places):
+                raise ValueError("there is no %s" % name)
+        if thing == other:
+            raise ValueError("%s can't be joined with itself" % thing)
+        how = dict(kind=kind, at=at, to=to, axis=tuple(axis), limits=limits, length=length, stiffness=stiffness, damping=damping)
+        self._joints.append("lapix._start_joint(%r, %r, %r)" % (thing, other, {k: v for k, v in how.items() if v is not None}))
+
     def set_gravity(self, x=0, y=-80, z=0):
         """How much faster bodies fall each second. A person is 14 units high, so -80 is about as on earth. lapix.gravity() changes it later."""
         self.gravity = (x, y, z)
@@ -569,7 +591,7 @@ class World:
         tumbling = sorted(name for name, body in self.falling.items() if body["kind"] == "falls")
         if tumbling and self._walk:
             walk.append("lapix.player.tumbling = %r" % tumbling)
-        rules = Python(name, script.replace("\r\n", "\n") + "\n".join(["", *self._panels, *walk, ""]) + frame.full_screen + ("\n# lapix: %d %s" % origin if origin else ""))
+        rules = Python(name, script.replace("\r\n", "\n") + "\n".join(["", *self._panels, *walk, *self._joints, ""]) + frame.full_screen + ("\n# lapix: %d %s" % origin if origin else ""))
         if frame.scripts:
             raise NotYet("a game has one add_python(): give it all the rules together")
         frame.scripts.append((rules, script, origin))
