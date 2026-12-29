@@ -37,6 +37,7 @@ def say(*words):
 # --- Lapix, the engine in engine/ ------------------------------------------
 
 ENGINE = os.path.join(ROOT, "engine")
+READY = os.path.join(ROOT, "ready")                          # In a download: what others have to compile, see tools/package.py
 OURS = {"lapix", "lapix-debug", "play.sh", "build.txt", ".lapix", "index.html", "play.js", "lapix.js", "lapix_bg.wasm"}                    # What build.py puts beside a game
 
 
@@ -73,6 +74,13 @@ def _fresh(program):
     return os.path.exists(program) and os.path.getmtime(program) >= max(os.path.getmtime(s) for s in sources if os.path.exists(s))
 
 
+def private():
+    """Words for cargo: error messages in the programs name files, and nobody shall read there what somebody's home folder is called."""
+    home, crates = os.path.expanduser("~"), os.path.join(os.environ.get("CARGO_HOME") or os.path.expanduser("~/.cargo"), "registry", "src")
+    flags = json.dumps(["--remap-path-prefix=%s=%s" % one for one in ((home, "~"), (crates, "crates"), (ROOT, "lapix"))])         # The last one that fits counts
+    return [word for target in ("x86_64-unknown-linux-gnu", "wasm32-unknown-unknown") for word in ("--config", "target.%s.rustflags=%s" % (target, flags))]
+
+
 def _compile(program, *words, into=None):
     """Runs cargo if the engine's code is newer than what was made from it. into: a copy that says how old it is, if several are made in the same place."""
     if _fresh(into or program):
@@ -80,7 +88,7 @@ def _compile(program, *words, into=None):
     if not shutil.which("cargo"):
         raise BuildError("Lapix has to be compiled once, which needs Rust: https://rustup.rs")
     say("Lapix is compiled. That is only needed when the engine itself changed")
-    done = subprocess.run(["cargo", "build", "--release", "-j", str(max(2, (os.cpu_count() or 4) // 2)), *words], cwd=ENGINE, capture_output=True, text=True)
+    done = subprocess.run(["cargo", "build", "--release", "-j", str(max(2, (os.cpu_count() or 4) // 2)), *private(), *words], cwd=ENGINE, capture_output=True, text=True)
     if done.returncode:
         raise BuildError("Lapix couldn't be compiled:\n" + done.stderr[-3000:])
     os.utime(program)
@@ -89,6 +97,8 @@ def _compile(program, *words, into=None):
 
 def engine(debug=False):
     """The engine's program for this computer. debug: with the debugger in it."""
+    if os.path.isdir(READY):
+        return os.path.join(READY, "lapix" + "-debug" * debug)
     program = os.path.join(ENGINE, "target", "release", "lapix" + "-debug" * debug)
     _compile(program, "--bin", "lapix" + "-debug" * debug, *["--features", "debugger"] * debug)
     return program
@@ -101,8 +111,9 @@ def own_shaders(game):
 
 def shader_mistakes(game):
     """The same for  lapix check,  which doesn't build the game: what is wrong, a text for each mistake. Nothing if the engine isn't compiled."""
-    program, files = os.path.join(ENGINE, "target", "release", "lapix"), own_shaders(game)
-    if not files or not _fresh(program):
+    ready = os.path.isdir(READY)
+    program, files = os.path.join(READY, "lapix") if ready else os.path.join(ENGINE, "target", "release", "lapix"), own_shaders(game)
+    if not files or not ready and not _fresh(program):
         return []
     with tempfile.TemporaryDirectory() as folder:
         for name in files:
@@ -130,6 +141,8 @@ def shaders(game, folder, program=None):
 
 def web_engine(falling=False):
     """The folder with the engine for browsers: lapix.js and lapix_bg.wasm. falling: with bodies that fall, which makes it larger to load."""
+    if os.path.isdir(READY):
+        return os.path.join(READY, "web" + "-bodies" * falling)
     made, out = os.path.join(ENGINE, "target", "wasm32-unknown-unknown", "release", "lapix.wasm"), os.path.join(ENGINE, "target", "web" + "-bodies" * falling)
     if _compile(made, "--lib", "--target", "wasm32-unknown-unknown", "--no-default-features", *["--features", "bodies"] * falling, into=os.path.join(out, "lapix_bg.wasm")):
         tool = shutil.which("wasm-bindgen") or os.path.expanduser("~/.cargo/bin/wasm-bindgen")
@@ -201,6 +214,8 @@ def make(game, target, to=None, debug=False):
             shutil.copytree(brings, os.path.join(to, "python"), dirs_exist_ok=True)
         elif not own:                                         # A finished game brings its own Python
             shutil.copytree(brings, os.path.join(to, "python"), dirs_exist_ok=True)
+        elif os.path.isdir(READY) and not os.path.lexists(os.path.join(to, "python")):
+            os.symlink(os.path.join(READY, "python-linux"), os.path.join(to, "python"))
         if not own:                                           # And the licences of all that is in it, see tools/licences.py
             with open(os.path.join(ROOT, "LICENSE"), "rb") as ours, open(os.path.join(ENGINE, "licences", target + ".txt"), "rb") as others:
                 replace(os.path.join(to, "licences.txt"), ours.read() + b"\n" + b"=" * 100 + b"\n\n" + others.read())

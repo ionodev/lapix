@@ -19,12 +19,18 @@ CHECK = "ff3e5f9d9bc8e98ff30b99515535fc24d375994f47a978c61975d653e162ca37"      
 FOLDER = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "lapix", "python")
 WEB = "pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm", "python_stdlib.zip", "pyodide-lock.json"
 MODULES = "_json", "_asyncio", "_contextvars", "_decimal", "_queue", "_zoneinfo", "_bz2", "_lzma", "_ctypes", "_multiprocessing", "mmap"
+# Built into some Pythons and separate in others
+MODULES += ("array", "binascii", "_bisect", "_blake2", "cmath", "_codecs_cn", "_codecs_hk", "_codecs_iso2022", "_codecs_jp", "_codecs_kr", "_codecs_tw", "_csv", "_datetime", "_elementtree", "fcntl", "_heapq", "math",
+            "_md5", "_multibytecodec", "_opcode", "_pickle", "_posixshmem", "_posixsubprocess", "pyexpat", "_random", "select", "_sha1", "_sha2", "_sha3", "_socket", "_statistics", "_struct", "unicodedata", "zlib")
 LIBRARIES = "libbz2.so.1.0", "libexpat.so.1", "libffi.so.8", "liblzma.so.5", "libz.so.1"
 LEFT_OUT = {"test", "tests", "tkinter", "turtle.py", "idlelib", "ensurepip", "venv", "curses", "dbm", "sqlite3", "lib-dynload", "site-packages", "dist-packages", "__pycache__", "pydoc_data", "sitecustomize.py", "lib2to3"}
 
 
 def folder(target):
     """Where the Python for "linux" or "web" is. The one for Linux is collected the first time a game is exported."""
+    ready = os.path.join(build.READY, "python-" + target)
+    if os.path.isdir(ready):
+        return ready
     there = os.path.join(FOLDER, target)
     if not os.path.isdir(there):
         if target == "web":
@@ -56,7 +62,7 @@ def _licence():
 
 def _linux(to):
     known, library = sysconfig.get_config_vars(), sysconfig.get_paths()["stdlib"]
-    places = [os.path.join(known["LIBDIR"], known.get("MULTIARCH") or ""), known["LIBDIR"]]
+    places = [os.path.join(known["LIBDIR"], known.get("MULTIARCH") or ""), known["LIBDIR"], os.path.join(sys.base_prefix, "lib")]
 
     def there(name, needed=True):
         found = next((os.path.join(place, name) for place in places if os.path.exists(os.path.join(place, name))), None)

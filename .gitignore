@@ -3,3 +3,4 @@ __pycache__/
 /examples/*/export/
 /examples/*/reports/
 /examples/*/pictures/
+/dist/

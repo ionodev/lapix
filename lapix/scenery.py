@@ -46,7 +46,13 @@ class _Result(ctypes.Structure):
 @functools.lru_cache(None)
 def _library():
     """scenery.c, compiled when it is new or was changed."""
-    source = os.path.join(os.path.dirname(os.path.abspath(__file__)), "scenery.c")
+    here = os.path.dirname(os.path.abspath(__file__))
+    ready = os.path.join(os.path.dirname(here), "ready", "scenery.so")     # In a download
+    if os.path.exists(ready):
+        made = ctypes.CDLL(ready)
+        made.look.restype = _Result
+        return made
+    source = os.path.join(here, "scenery.c")
     with open(source, "rb") as file:
         mark = hashlib.sha1(file.read()).hexdigest()[:12]
     folder = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "lapix")
