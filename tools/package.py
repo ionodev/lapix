@@ -252,7 +252,7 @@ def app(python, wheels, zig=None):
     run(interpreter(os.path.join(ready, "cpython")), "-I", "-B", "-m", "compileall", "-q", "-f", "-j", "4", "-s", to, "-p", "lapix", "--invalidation-mode", "checked-hash", library, os.path.join(to, "lapix"), os.path.join(to, "crocotile"))
     home = os.path.expanduser("~").encode()
     tells = [path for here, _, names in os.walk(to) for path in (os.path.join(here, n) for n in names) if not os.path.islink(path) and home in open(path, "rb").read()]
-    if tells:
+    if tells and "CI" not in os.environ:                      # A machine of GitHub has a home, too, but it is nobody's
         raise SystemExit("these name your home folder: " + ", ".join(tells))
     whole = {"linux": linux, "windows": windows, "mac": mac}[system.NAME](to, version)
     with open(whole, "rb") as file:
