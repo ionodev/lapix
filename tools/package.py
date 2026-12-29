@@ -1,7 +1,12 @@
-"""python3 tools/package.py PYTHON ZIG [WHEELS]: makes dist/lapix-linux.run, one file that installs a Lapix which needs neither Rust nor a Python on the computer:  sh lapix-linux.run
+"""Makes the downloads of Lapix, which need neither Rust nor a Python on the computer. Each system makes its own engine, and then one of each kind is put
+into all of them, so that everybody can make games for all systems. GitHub does it all: .github/workflows/downloads.yml.
 
-PYTHON: the folder of a standalone CPython (python-build-standalone, install_only). ZIG: the folder with zig, and cargo-zigbuild on the PATH.
-WHEELS: a folder with the wheels of numpy and Pillow for that Python. The browser engines have to be compiled before: any export for web does it."""
+python3 tools/package.py web                           dist/parts/web, web-bodies and python-web
+python3 tools/package.py engine PYTHON [ZIG]           dist/parts/SYSTEM: the engine for this computer's system, and the Python that games bring along
+python3 tools/package.py app PYTHON WHEELS [ZIG]       dist/lapix-linux.run, lapix-windows.exe or lapix-mac-....dmg, with all parts that are there
+
+PYTHON: the folder of a standalone CPython (python-build-standalone, install_only). WHEELS: a folder with the wheels of numpy and Pillow for it.
+ZIG: the folder with zig, and cargo-zigbuild on the PATH: then the engine for Linux runs on every one since 2018."""
 import glob
 import hashlib
 import os
@@ -15,18 +20,19 @@ import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-from lapix import build, monaco, pythons  # noqa: E402
+from lapix import build, monaco, pythons, scenery, system  # noqa: E402
 
-ENGINE, GLIBC, TARGET = os.path.join(ROOT, "engine"), "2.28", "x86_64-unknown-linux-gnu"
+ENGINE, DIST = os.path.join(ROOT, "engine"), os.path.join(ROOT, "dist")
+PARTS, GLIBC, TARGET = os.path.join(DIST, "parts"), "2.28", "x86_64-unknown-linux-gnu"
 LEFT_OUT = {"test", "tests", "idlelib", "tkinter", "turtledemo", "turtle.py", "ensurepip", "lib2to3", "pydoc_data", "__pycache__", "site-packages"}
 # Linked into the standalone Python. Their licences are on every Debian and Ubuntu
 INSIDE = "libssl3", "libssl3t64", "libsqlite3-0", "libbz2-1.0", "liblzma5", "libffi8", "zlib1g", "libexpat1", "libuuid1"
 
 LAUNCHER = """#!/bin/sh
-here="$(dirname "$(dirname "$(readlink -f "$0")")")"
+here="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1 exec "$here/ready/cpython/bin/python3" "$here/bin/lapix.py" "$@"
 """
-
+LAUNCHER_WINDOWS = '@set PYTHONNOUSERSITE=1\r\n@set PYTHONDONTWRITEBYTECODE=1\r\n@"%~dp0..\\ready\\cpython\\python.exe" "%~dp0lapix.py" %*\r\n'
 
 INSTALLER = """#!/bin/sh
 # Installs Lapix for you alone. Look inside first:  sh FILE --unpack FOLDER
@@ -57,22 +63,126 @@ exec "$app/bin/lapix" install
 """
 
 
+# One step: it asks nothing, needs no administrator, and can be removed like every program
+SETUP = r"""Unicode true
+Name "Lapix"
+OutFile "{to}"
+RequestExecutionLevel user
+InstallDir "$LOCALAPPDATA\Programs\Lapix"
+SetCompressor /SOLID lzma
+Icon "{icon}"
+UninstallIcon "{icon}"
+Page instfiles
+UninstPage uninstConfirm
+UninstPage instfiles
+AutoCloseWindow true
+Section
+  SetOutPath "$INSTDIR"
+  RMDir /r "$INSTDIR\ready"
+  RMDir /r "$INSTDIR\lapix"
+  File /r "{folder}\*"
+  WriteUninstaller "$INSTDIR\uninstall.exe"
+  CreateShortcut "$SMPROGRAMS\Lapix.lnk" "$INSTDIR\ready\cpython\pythonw.exe" '"$INSTDIR\bin\lapix.py"' "$INSTDIR\lapix.ico"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Lapix" "DisplayName" "Lapix"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Lapix" "DisplayVersion" "{version}"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Lapix" "Publisher" "Varden Games"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Lapix" "DisplayIcon" "$INSTDIR\lapix.ico"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Lapix" "UninstallString" '"$INSTDIR\uninstall.exe"'
+  nsExec::ExecToLog '"$INSTDIR\ready\cpython\python.exe" "$INSTDIR\bin\lapix.py" install'
+SectionEnd
+Function .onInstSuccess
+  IfSilent done
+  Exec '"$INSTDIR\ready\cpython\pythonw.exe" "$INSTDIR\bin\lapix.py"'
+  done:
+FunctionEnd
+Section "Uninstall"
+  nsExec::ExecToLog '"$INSTDIR\ready\cpython\python.exe" "$INSTDIR\bin\lapix.py" uninstall'
+  Delete "$SMPROGRAMS\Lapix.lnk"
+  DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Lapix"
+  RMDir /r "$INSTDIR"
+SectionEnd
+"""
+
+MAC_START = """#!/bin/sh
+app="$(cd "$(dirname "$0")/../Resources/app" && pwd)"
+export PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1
+exec "$app/ready/cpython/bin/python3" "$app/bin/lapix.py" edit
+"""
+
+
 def run(*words, **more):
+    print("+", *words[:6], flush=True)
     subprocess.run(words, check=True, **more)
 
 
+def fresh(folder):
+    shutil.rmtree(folder, ignore_errors=True)
+    os.makedirs(folder)
+    return folder
+
+
+def interpreter(python): return os.path.join(python, "python.exe") if system.WINDOWS else os.path.join(python, "bin", "python3")
+
+
+def web():
+    for part, falling in (("web", False), ("web-bodies", True)):
+        made, to = build.web_engine(falling), fresh(os.path.join(PARTS, part))
+        for file in "lapix.js", "lapix_bg.wasm":
+            shutil.copy2(os.path.join(made, file), to)
+    shutil.rmtree(os.path.join(PARTS, "python-web"), ignore_errors=True)
+    shutil.copytree(pythons.fetch(), os.path.join(PARTS, "python-web"))
+
+
 def compiled(python, zig):
-    """The programs, for every Linux that has at least this glibc."""
+    """The folder with lapix and lapix-debug."""
     out = os.environ.get("CARGO_TARGET_DIR") or os.path.join(ENGINE, "target", "portable")
-    env = {**os.environ, "PATH": zig + os.pathsep + os.environ["PATH"], "PYO3_PYTHON": os.path.join(python, "bin", "python3"), "CARGO_TARGET_DIR": out, "LAPIX_PORTABLE": "1"}
-    made = os.path.join(out, TARGET, "release")
+    env = {**os.environ, "PYO3_PYTHON": interpreter(python), "CARGO_TARGET_DIR": out}
+    made, words = os.path.join(out, "release"), ["cargo", "build"]
+    if zig:
+        env.update(PATH=zig + os.pathsep + os.environ["PATH"], LAPIX_PORTABLE="1")
+        made, words = os.path.join(out, TARGET, "release"), ["cargo", "zigbuild", "--target", TARGET + "." + GLIBC]
+    if system.WINDOWS:                                        # Its build looks for Python's library
+        env["PATH"] = python + os.pathsep + env["PATH"]
+    programs = [os.path.join(made, system.engine_name(system.HERE, debug)) for debug in (False, True)]
     source = [os.path.join(ENGINE, n) for n in ("Cargo.toml", "Cargo.lock", "build.rs")] + [n for part in ("src", "python") for n in glob.glob(os.path.join(ENGINE, part, "**", "*.*"), recursive=True)]
-    programs = [os.path.join(made, n) for n in ("lapix", "lapix-debug")]
-    if all(map(os.path.exists, programs)) and min(map(os.path.getmtime, programs)) > max(map(os.path.getmtime, source)):
-        return made
-    for words in ["--bin", "lapix"], ["--bin", "lapix-debug", "--features", "debugger"]:
-        run("cargo", "zigbuild", "--offline", "--release", "-j", "4", "--target", TARGET + "." + GLIBC, *build.private(), *words, cwd=ENGINE, env=env)
-    return made
+    if not all(map(os.path.exists, programs)) or min(map(os.path.getmtime, programs)) < max(map(os.path.getmtime, source)):
+        for more in ["--bin", "lapix"], ["--bin", "lapix-debug", "--features", "debugger"]:
+            run(*words, "--release", *(["--offline", "-j", "4"] if zig and "CI" not in os.environ else []), *build.private(), *more, cwd=ENGINE, env=env)
+    return programs
+
+
+def engine(python, zig=None):
+    python, to = os.path.abspath(python), fresh(os.path.join(PARTS, system.HERE))
+    for path in compiled(python, zig and os.path.abspath(zig)):
+        shutil.copy2(path, to)
+        if not system.WINDOWS:
+            run("strip", *["-x"] * system.MAC, os.path.join(to, os.path.basename(path)))
+    own = os.path.join(to, "python")
+    os.mkdir(own)
+    # Made by the Python that goes into the games, so that it fits. Without lapix/__init__.py, which wants numpy
+    code = ("import os, sys, types, shutil; sys.modules['lapix'] = here = types.ModuleType('lapix'); here.__path__ = [%r]; from lapix import pythons; pythons.collect(sys.argv[1]); "
+            "[shutil.copy(path, sys.argv[2]) for path in pythons.beside()]" % os.path.join(ROOT, "lapix"))
+    run(interpreter(python), "-I", "-c", code, own, to)
+    library = os.path.join(to, system.library("scenery"))
+    if zig:
+        run(os.path.join(os.path.abspath(zig), "zig"), "cc", "-target", "x86_64-linux-gnu." + GLIBC, "-O3", "-shared", "-fPIC", "-s", os.path.join(ROOT, "lapix", "scenery.c"), "-o", library, "-lm")
+    else:
+        scenery.compile_c(os.path.join(ROOT, "lapix", "scenery.c"), library)
+    if system.WINDOWS:                                        # Python looks here for everything else, and nowhere else on the computer
+        with open(os.path.join(to, "python312._pth"), "w") as file:
+            file.write("python\\python312.zip\npython\n")
+    if system.MAC:
+        run("swiftc", "-O", os.path.join(ROOT, "tools", "window.swift"), "-o", os.path.join(to, "window"))
+        for name in "lapix", "lapix-debug":
+            path = os.path.join(to, name)
+            for line in subprocess.run(["otool", "-L", path], capture_output=True, text=True, check=True).stdout.splitlines()[1:]:
+                there = line.split()[0]
+                if "libpython" in there and not there.startswith("@rpath/"):
+                    run("install_name_tool", "-change", there, "@rpath/" + os.path.basename(there), path)
+        for path in glob.glob(os.path.join(to, "**", "*"), recursive=True):
+            if os.path.isfile(path) and (path.endswith((".dylib", ".so")) or os.path.basename(path) in ("lapix", "lapix-debug", "window")):
+                run("codesign", "--force", "--sign", "-", path)            # A Mac with Apple's own chips starts nothing without
+    print("made", to, os.listdir(to))
 
 
 def tracked():
@@ -82,16 +192,21 @@ def tracked():
 
 
 def python_into(python, to, wheels):
-    version = os.path.basename(glob.glob(os.path.join(python, "lib", "python3.*"))[0])
-    os.makedirs(os.path.join(to, "bin"))
-    shutil.copy2(os.path.join(python, "bin", version), os.path.join(to, "bin", "python3"))
-    library = os.path.join(to, "lib", version)
-    shutil.copytree(os.path.join(python, "lib", version), library, symlinks=True, ignore=lambda _, names: [n for n in names if n in LEFT_OUT or n.startswith("config-") or n.startswith("_tkinter")])
-    for name in glob.glob(os.path.join(python, "lib", "libpython%s.so.1.0" % version[6:])):
-        shutil.copy2(name, os.path.join(to, "lib"))
+    if system.WINDOWS:
+        shutil.copytree(python, to, ignore=lambda here, names: [n for n in names if n in LEFT_OUT | {"tcl", "include", "libs", "Scripts"} or n.startswith(("_tkinter", "tcl", "tk", "_test"))])
+        library = os.path.join(to, "Lib")
+    else:
+        version = os.path.basename(glob.glob(os.path.join(python, "lib", "python3.*"))[0])
+        os.makedirs(os.path.join(to, "bin"))
+        shutil.copy2(os.path.join(python, "bin", version), os.path.join(to, "bin", "python3"))
+        library = os.path.join(to, "lib", version)
+        shutil.copytree(os.path.join(python, "lib", version), library, symlinks=True, ignore=lambda _, names: [n for n in names if n in LEFT_OUT or n.startswith("config-") or n.startswith("_tkinter")])
+        for name in glob.glob(os.path.join(python, "lib", "libpython%s.*" % version[6:])):
+            if name.endswith((".so.1.0", ".dylib")):
+                shutil.copy2(name, os.path.join(to, "lib"))
     packages = os.path.join(library, "site-packages")
-    os.makedirs(packages)
-    for wheel in sorted(glob.glob(os.path.join(wheels, "*.whl"))) if wheels else []:
+    os.makedirs(packages, exist_ok=True)
+    for wheel in sorted(glob.glob(os.path.join(wheels, "*.whl"))):
         with zipfile.ZipFile(wheel) as opened:
             opened.extractall(packages)
     for here, folders, _ in os.walk(packages):
@@ -99,55 +214,56 @@ def python_into(python, to, wheels):
             shutil.rmtree(os.path.join(here, name))
             folders.remove(name)
     with open(os.path.join(to, "licences.txt"), "w", encoding="utf-8") as file:
-        file.write(open(os.path.join(library, "LICENSE.txt"), encoding="utf-8").read())
+        with open(next(path for path in (os.path.join(library, "LICENSE.txt"), os.path.join(python, "LICENSE.txt")) if os.path.exists(path)), encoding="utf-8") as own:
+            file.write(own.read())
         for name in INSIDE:
             path = "/usr/share/doc/%s/copyright" % name
             if os.path.exists(path):
                 file.write("\n%s\n%s\n\n%s" % ("=" * 100, name, open(path, encoding="utf-8").read()))
+    return library
 
 
-def main(python, zig, wheels=None):
-    python, zig = os.path.abspath(python), os.path.abspath(zig)
-    version = re.search(r'^version = "(.+?)\.0"', open(os.path.join(ENGINE, "Cargo.toml")).read(), re.M).group(1)
-    name = "lapix-%s-linux" % version
-    to = os.path.join(ROOT, "dist", name)
+def app(python, wheels, zig=None):
     changed = subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
     if changed:                                               # Otherwise a new file could be missing in it
         raise SystemExit("commit this first:\n" + changed)
-    programs = compiled(python, zig)
-    shutil.rmtree(to, ignore_errors=True)
+    with open(os.path.join(ENGINE, "Cargo.toml"), encoding="utf-8") as file:
+        version = re.search(r'^version = "(.+?)"', file.read(), re.M).group(1)
+    python, to = os.path.abspath(python), fresh(os.path.join(DIST, "lapix-" + version))
     for path in tracked():
         os.makedirs(os.path.dirname(os.path.join(to, path)), exist_ok=True)
         shutil.copy2(os.path.join(ROOT, path), os.path.join(to, path))
     ready = os.path.join(to, "ready")
-    os.makedirs(ready)
-    for program in "lapix", "lapix-debug":
-        shutil.copy2(os.path.join(programs, program), ready)
-        run("strip", os.path.join(ready, program))
-    for part in "web", "web-bodies":
-        os.makedirs(os.path.join(ready, part))
-        for file in "lapix.js", "lapix_bg.wasm":
-            shutil.copy2(os.path.join(ENGINE, "target", part, file), os.path.join(ready, part))
-    run(os.path.join(zig, "zig"), "cc", "-target", "x86_64-linux-gnu." + GLIBC, "-O3", "-shared", "-fPIC", "-s", os.path.join(ROOT, "lapix", "scenery.c"), "-o", os.path.join(ready, "scenery.so"), "-lm")
-    python_into(python, os.path.join(ready, "cpython"), wheels)
-    # The Pythons that finished games bring along: made by the one in the package, so that they fit the programs
-    # Without lapix/__init__.py, which wants numpy
-    code = "import os, sys, types; sys.modules['lapix'] = here = types.ModuleType('lapix'); here.__path__ = [%r]; from lapix import pythons; os.mkdir(sys.argv[1]); pythons._linux(sys.argv[1])" % os.path.join(ROOT, "lapix")
-    run(os.path.join(python, "bin", "python3"), "-I", "-c", code, os.path.join(ready, "python-linux"))
-    os.symlink("python-linux", os.path.join(ready, "python"))
-    shutil.copytree(pythons.fetch(), os.path.join(ready, "python-web"))
+    for path in glob.glob(os.path.join(PARTS, "licences", "*.txt")):
+        shutil.copy2(path, os.path.join(to, "engine", "licences"))
+    for part in sorted(set(os.listdir(PARTS)) - {"licences"}):
+        # The debugger and the scenery are only for the system where games are made
+        shutil.copytree(os.path.join(PARTS, part), os.path.join(ready, part), ignore=lambda _, names, part=part: [] if part in (system.HERE, "web", "web-bodies", "python-web") else [n for n in names if n.startswith(("lapix-debug", "scenery")) or n == "window"])
+        for name in "lapix", "lapix-debug", "window":         # What GitHub keeps between two machines forgets that these are programs
+            if os.path.isfile(os.path.join(ready, part, name)):
+                os.chmod(os.path.join(ready, part, name), 0o755)
     shutil.copytree(monaco.fetch(), os.path.join(ready, "monaco"))
+    library = python_into(python, os.path.join(ready, "cpython"), wheels)
     os.rename(os.path.join(to, "bin", "lapix"), os.path.join(to, "bin", "lapix.py"))
-    with open(os.path.join(to, "bin", "lapix"), "w") as file:
-        file.write(LAUNCHER)
+    with open(os.path.join(to, "bin", "lapix.cmd" if system.WINDOWS else "lapix"), "w", newline="") as file:
+        file.write(LAUNCHER_WINDOWS if system.WINDOWS else LAUNCHER)
     os.chmod(file.name, 0o755)
     # Compiled in advance, or every command would take two seconds in a folder that can't be written to. What somebody changes is still noticed
-    run(os.path.join(ready, "cpython", "bin", "python3"), "-I", "-B", "-m", "compileall", "-q", "-f", "-j", "4", "-s", to, "-p", name, "--invalidation-mode", "checked-hash", os.path.join(ready, "cpython", "lib"), os.path.join(to, "lapix"), os.path.join(to, "crocotile"))
+    run(interpreter(os.path.join(ready, "cpython")), "-I", "-B", "-m", "compileall", "-q", "-f", "-j", "4", "-s", to, "-p", "lapix", "--invalidation-mode", "checked-hash", library, os.path.join(to, "lapix"), os.path.join(to, "crocotile"))
     home = os.path.expanduser("~").encode()
     tells = [path for here, _, names in os.walk(to) for path in (os.path.join(here, n) for n in names) if not os.path.islink(path) and home in open(path, "rb").read()]
     if tells:
         raise SystemExit("these name your home folder: " + ", ".join(tells))
-    whole = os.path.join(ROOT, "dist", "lapix-linux.run")                      # Without its number: the address of the newest one stays the same
+    whole = {"linux": linux, "windows": windows, "mac": mac}[system.NAME](to, version)
+    with open(whole, "rb") as file:
+        mark = hashlib.sha256(file.read()).hexdigest()
+    with open(whole + ".sha256", "w") as file:
+        file.write("%s  %s\n" % (mark, os.path.basename(whole)))
+    print("%s: %.0f MB, unpacked %.0f MB" % (whole, os.path.getsize(whole) / 1e6, sum(os.lstat(os.path.join(h, f)).st_size for h, _, fs in os.walk(to) for f in fs) / 1e6))
+
+
+def linux(to, version):
+    whole = os.path.join(DIST, "lapix-linux.run")             # Without its number: the address of the newest one stays the same
     neat = lambda one: one.replace(uname="", gname="", uid=0, gid=0, deep=False)
     own = lambda one: one.name.startswith("./ready/cpython") and "site-packages" not in one.name
     with tempfile.TemporaryFile() as small, tempfile.TemporaryFile() as large:
@@ -172,12 +288,46 @@ def main(python, zig, wheels=None):
                 shutil.copyfileobj(part, file)
     os.chmod(whole + ".new", 0o755)
     os.replace(whole + ".new", whole)
-    with open(whole, "rb") as file:
-        mark = hashlib.sha256(file.read()).hexdigest()
-    with open(whole + ".sha256", "w") as file:
-        file.write("%s  %s\n" % (mark, os.path.basename(whole)))
-    print("%s: %.0f MB, unpacked %.0f MB" % (whole, os.path.getsize(whole) / 1e6, sum(os.lstat(os.path.join(h, f)).st_size for h, _, fs in os.walk(to) for f in fs) / 1e6))
+    return whole
+
+
+def windows(to, version):
+    from PIL import Image
+    whole, icon, script = os.path.join(DIST, "lapix-windows.exe"), os.path.join(to, "lapix.ico"), os.path.join(DIST, "setup.nsi")
+    with Image.open(os.path.join(ROOT, "lapix", "editor", "static", "icon.png")) as picture:
+        picture.resize((256, 256), Image.NEAREST).save(icon, sizes=[(16, 16), (32, 32), (48, 48), (256, 256)])
+    text = SETUP
+    for word, value in {"to": whole, "icon": icon, "folder": to, "version": version}.items():
+        text = text.replace("{%s}" % word, value)
+    with open(script, "w", encoding="utf-8-sig") as file:
+        file.write(text)
+    maker = shutil.which("makensis") or os.path.join(os.environ.get("PROGRAMFILES(X86)", ""), "NSIS", "makensis.exe")
+    run(maker, "/V2", script)
+    return whole
+
+
+def mac(to, version):
+    from PIL import Image
+    folder = fresh(os.path.join(DIST, "mac"))
+    inside = os.path.join(folder, "Lapix.app", "Contents")
+    os.makedirs(os.path.join(inside, "MacOS"))
+    os.makedirs(os.path.join(inside, "Resources"))
+    shutil.copytree(to, os.path.join(inside, "Resources", "app"), symlinks=True)
+    with Image.open(os.path.join(ROOT, "lapix", "editor", "static", "icon.png")) as picture:
+        picture.resize((512, 512), Image.NEAREST).save(os.path.join(inside, "Resources", "lapix.icns"))
+    with open(os.path.join(inside, "MacOS", "start"), "w") as file:
+        file.write(MAC_START)
+    os.chmod(file.name, 0o755)
+    with open(os.path.join(inside, "Info.plist"), "w") as file:
+        file.write((build.MAC_ABOUT % {"name": "Lapix", "mark": "editor"}).replace("<key>CFBundlePackageType", "<key>CFBundleIconFile</key><string>lapix</string>\n<key>CFBundlePackageType"))
+    os.symlink("/Applications", os.path.join(folder, "Applications"))
+    run("codesign", "--force", "--deep", "--sign", "-", os.path.join(folder, "Lapix.app"))
+    whole = os.path.join(DIST, "lapix-%s.dmg" % system.HERE)
+    if os.path.exists(whole):
+        os.remove(whole)
+    run("hdiutil", "create", "-volname", "Lapix", "-srcfolder", folder, "-format", "UDZO", "-ov", whole)
+    return whole
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:])
+    {"web": web, "engine": engine, "app": app}[sys.argv[1]](*sys.argv[2:])

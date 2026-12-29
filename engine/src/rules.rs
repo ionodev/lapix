@@ -57,6 +57,18 @@ pub mod desktop {
         })
     }
 
+    /// Python on Windows reads its own copy of these, which only the C library can change
+    fn set(name: &str, value: impl AsRef<std::ffi::OsStr>) {
+        std::env::set_var(name, &value);
+        #[cfg(windows)]
+        {
+            use std::os::windows::ffi::OsStrExt;
+            extern "C" { fn _wputenv_s(name: *const u16, value: *const u16) -> i32; }
+            let wide = |text: &std::ffi::OsStr| text.encode_wide().chain([0]).collect::<Vec<u16>>();
+            unsafe { _wputenv_s(wide(name.as_ref()).as_ptr(), wide(value.as_ref()).as_ptr()); }
+        }
+    }
+
     pub struct Python3 {
         dispatch: Py<PyAny>,
         iid: i64,
@@ -70,11 +82,12 @@ pub mod desktop {
                 all.find_map(|one| one.ok().filter(|one| matches!(one.file_name().to_str(), Some(name) if name.starts_with("python3") && name.ends_with(".zip"))).map(|one| one.path()))
             });
             if let (Some(own), Some(zip)) = (own, zip) {
-                std::env::set_var("PYTHONHOME", &own);
-                std::env::set_var("PYTHONPATH", std::env::join_paths([zip, own]).unwrap_or_default());
-                std::env::set_var("PYTHONNOUSERSITE", "1");
+                set("PYTHONHOME", &own);
+                set("PYTHONPATH", std::env::join_paths([zip, own]).unwrap_or_default());
+                set("PYTHONNOUSERSITE", "1");
             }
-            std::env::set_var("PYTHONDONTWRITEBYTECODE", "1");
+            set("PYTHONDONTWRITEBYTECODE", "1");
+            if let Some(saves) = std::env::var_os("LAPIX_SAVES") { set("LAPIX_SAVES", saves) }
             Python::initialize();
             Python::attach(|py| {
                 let names = PyDict::new(py);

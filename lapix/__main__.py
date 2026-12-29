@@ -7,7 +7,7 @@ lapix check GAME.py          finds mistakes in a second, without building
 lapix play GAME.py TEST.py   builds the game and plays it as the test says, without a window (see lapix/play.py). TEST.py can be -
 lapix events LIST.events     shows the Python that an event list becomes
 lapix features [WORDS]       searches everything a game can do. --rules: only inside the game, --making: only outside, --all: no limit
-lapix export GAME.py [linux] [web]
+lapix export GAME.py [linux] [windows] [mac] [web]
 lapix assets find WORDS      free pictures, with previews. Then: assets get NUMBER, add, check, credits (see lapix/library.py)
 lapix get-python [FILE]      the Python for browser games (7 MB, once). FILE: if you downloaded it yourself
 lapix get-monaco             the code editor that the Code page uses (15 MB, once)
@@ -95,6 +95,8 @@ def main(words):
 
 
 def command():
+    if sys.stdout is None:                                    # Started from the menu on Windows: nobody reads what it says
+        sys.stdout = sys.stderr = open(os.devnull, "w")
     try:
         sys.exit(main(sys.argv[1:]))
     except (build.BuildError, FileExistsError, FileNotFoundError, ValueError) as problem:

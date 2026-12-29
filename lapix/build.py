@@ -1,6 +1,5 @@
 """Builds games: puts the engine, compiled once, beside what game.py makes. Finished games bring their own Python along."""
 import contextlib
-import fcntl
 import gzip
 import hashlib
 import json
@@ -11,11 +10,14 @@ import subprocess
 import tempfile
 import sys
 import time
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
 
-TARGETS = ("linux", "web")
+from . import system
+
+TARGETS = ("linux", "windows", "mac", "web")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "lapix")
+CACHE = system.CACHE
 
 
 class BuildError(Exception):
@@ -25,8 +27,7 @@ class BuildError(Exception):
 @contextlib.contextmanager
 def _lock(name):
     os.makedirs(CACHE, exist_ok=True)
-    with open(os.path.join(CACHE, name + ".lock"), "w") as file:
-        fcntl.flock(file, fcntl.LOCK_EX)
+    with system.locked(os.path.join(CACHE, name + ".lock")):
         yield
 
 
@@ -38,7 +39,7 @@ def say(*words):
 
 ENGINE = os.path.join(ROOT, "engine")
 READY = os.path.join(ROOT, "ready")                          # In a download: what others have to compile, see tools/package.py
-OURS = {"lapix", "lapix-debug", "play.sh", "build.txt", ".lapix", "live.txt", "index.html", "play.js", "lapix.js", "lapix_bg.wasm"}                    # What build.py puts beside a game
+OURS = {"lapix", "lapix-debug", "lapix.exe", "lapix-debug.exe", "python312.dll", "python3.dll", "python312._pth", "vcruntime140.dll", "vcruntime140_1.dll", "play.sh", "play.bat", "build.txt", ".lapix", "live.txt", "index.html", "play.js", "lapix.js", "lapix_bg.wasm"}                    # What build.py puts beside a game
 
 
 def replace(path, content):
@@ -78,7 +79,7 @@ def private():
     """Words for cargo: error messages in the programs name files, and nobody shall read there what somebody's home folder is called."""
     home, crates = os.path.expanduser("~"), os.path.join(os.environ.get("CARGO_HOME") or os.path.expanduser("~/.cargo"), "registry", "src")
     flags = json.dumps(["--remap-path-prefix=%s=%s" % one for one in ((home, "~"), (crates, "crates"), (ROOT, "lapix"))])         # The last one that fits counts
-    return [word for target in ("x86_64-unknown-linux-gnu", "wasm32-unknown-unknown") for word in ("--config", "target.%s.rustflags=%s" % (target, flags))]
+    return [word for target in ("x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc", "aarch64-apple-darwin", "x86_64-apple-darwin", "wasm32-unknown-unknown") for word in ("--config", "target.%s.rustflags=%s" % (target, flags))]
 
 
 def _compile(program, *words, into=None):
@@ -98,8 +99,8 @@ def _compile(program, *words, into=None):
 def engine(debug=False):
     """The engine's program for this computer. debug: with the debugger in it."""
     if os.path.isdir(READY):
-        return os.path.join(READY, "lapix" + "-debug" * debug)
-    program = os.path.join(ENGINE, "target", "release", "lapix" + "-debug" * debug)
+        return os.path.join(READY, system.HERE, system.engine_name(system.HERE, debug))
+    program = os.path.join(ENGINE, "target", "release", system.engine_name(system.HERE, debug))
     _compile(program, "--bin", "lapix" + "-debug" * debug, *["--features", "debugger"] * debug)
     return program
 
@@ -112,7 +113,7 @@ def own_shaders(game):
 def shader_mistakes(game):
     """The same for  lapix check,  which doesn't build the game: what is wrong, a text for each mistake. Nothing if the engine isn't compiled."""
     ready = os.path.isdir(READY)
-    program, files = os.path.join(READY, "lapix") if ready else os.path.join(ENGINE, "target", "release", "lapix"), own_shaders(game)
+    program, files = os.path.join(READY, system.HERE, system.engine_name(system.HERE)) if ready else os.path.join(ENGINE, "target", "release", system.engine_name(system.HERE)), own_shaders(game)
     if not files or not ready and not _fresh(program):
         return []
     with tempfile.TemporaryDirectory() as folder:
@@ -157,9 +158,10 @@ def web_engine(falling=False):
 SERVE = b"""#!/bin/bash
 # Browsers don't load games straight from the disk, so this serves the folder to this computer only. Ctrl+C stops it.
 cd "$(dirname "$(realpath "$0")")"
-(sleep 1; xdg-open http://127.0.0.1:8765/) &
+(sleep 1; $(command -v xdg-open || echo open) http://127.0.0.1:8765/) &
 exec python3 -m http.server 8765 --bind 127.0.0.1
 """
+SERVE_WINDOWS = b"""@echo off\r\ncd /d "%~dp0"\r\nstart http://127.0.0.1:8765/\r\npy -m http.server 8765 --bind 127.0.0.1\r\n"""
 
 
 PACKED = ".ply", ".solid", ".b3d"                            # Models for browsers are .gz files, see web/play.js
@@ -185,47 +187,169 @@ def _packed(folder):
         list(pool.map(pack, paths))
 
 
+def can_make(target):
+    """Whether everything for games of this kind is here."""
+    if target == "web":
+        return pythons.ready("web")
+    return target == system.NAME or all(os.path.isdir(os.path.join(READY, one)) for one in system.ENGINES.get(target, ("nothing",)))
+
+
 def make(game, target, to=None, debug=False):
     """Builds a game and returns its folder. to: for a finished game. debug: with the debugger in it (lapix/debug.py)."""
-    if debug and (target != "linux" or to):
+    if debug and (target != system.NAME or to):
         raise ValueError("only games for this computer can be debugged, and finished games never have the debugger")
-    if target not in ("linux", "web"):
-        raise BuildError("Lapix can't make games for %s yet, only for linux and web" % target)
-    since, own = time.monotonic(), not to
-    brings = None if target == "linux" and own else pythons.folder(target)       # Told before the engine is compiled
-    to = to or os.environ.get("LAPIX_AGAIN") or os.path.join(CACHE, "games", re.sub(r"\W+", "_", game.name) + "-" + hashlib.sha1(game.script.encode()).hexdigest()[:8], "lapix" + "-web" * (target == "web") + "-debug" * debug)
+    if target not in TARGETS:
+        raise BuildError("Lapix makes games for %s, not for %s" % (", ".join(TARGETS), target))
+    if target not in (system.NAME, "web") and not can_make(target):
+        raise BuildError("games for %s need the Lapix that is installed from its download, not the one from the source" % target)
+    since, own, web = time.monotonic(), not to, target == "web"
+    if web or not own and not os.path.isdir(READY):
+        pythons.folder(target)                                # Told before the engine is compiled
+    to = to or os.environ.get("LAPIX_AGAIN") or os.path.join(CACHE, "games", re.sub(r"\W+", "_", game.name) + "-" + hashlib.sha1(game.script.encode()).hexdigest()[:8], "lapix" + "-web" * web + "-debug" * debug)
     if os.path.isdir(to) and os.listdir(to) and not os.path.exists(os.path.join(to, ".lapix")):
         raise BuildError("%s has files that Lapix didn't make: choose another folder" % to)
     os.makedirs(to, exist_ok=True)
     replace(os.path.join(to, ".lapix"), b"lapix\n")
     with _lock("build"):
-        if target == "web":
+        if web:
             made = web_engine(any(world.falling for world in game.worlds))
-            parts = [os.path.join(made, n) for n in ("lapix.js", "lapix_bg.wasm")] + [os.path.join(ENGINE, "web", n) for n in ("index.html", "play.js")]
-        else:
-            parts = [engine(debug)]
-        game.write(to, copy=not own, web=target == "web")
-        shaders(game, to, parts[0] if target != "web" and not debug else None)
-        if target == "web":
+            _fill(game, target, to, own)
             _packed(to)
-        for part in parts:
-            (shutil.copy2 if not own else link)(part, os.path.join(to, os.path.basename(part)))
-        if target == "web":
-            shutil.copytree(brings, os.path.join(to, "python"), dirs_exist_ok=True)
-        elif not own:                                         # A finished game brings its own Python
-            shutil.copytree(brings, os.path.join(to, "python"), dirs_exist_ok=True)
-        elif os.path.isdir(READY) and not os.path.lexists(os.path.join(to, "python")):
-            os.symlink(os.path.join(READY, "python-linux"), os.path.join(to, "python"))
-        if not own:                                           # And the licences of all that is in it, see tools/licences.py
-            with open(os.path.join(ROOT, "LICENSE"), "rb") as ours, open(os.path.join(ENGINE, "licences", target + ".txt"), "rb") as others:
-                replace(os.path.join(to, "licences.txt"), ours.read() + b"\n" + b"=" * 100 + b"\n\n" + others.read())
-        if target == "web":                                   # Last: see index.html
-            replace(os.path.join(to, "build.txt"), b"%x\n" % time.time_ns())
-        replace(os.path.join(to, "play.sh"), SERVE if target == "web" else b'#!/bin/bash\ncd "$(dirname "$(realpath "$0")")"\nexec ./lapix%s . "$@"\n' % (b"-debug" * debug))
-        os.chmod(os.path.join(to, "play.sh"), 0o755)
+            for part in [os.path.join(made, n) for n in ("lapix.js", "lapix_bg.wasm")] + [os.path.join(ENGINE, "web", n) for n in ("index.html", "play.js")]:
+                (link if own else shutil.copy2)(part, os.path.join(to, os.path.basename(part)))
+            shutil.copytree(pythons.folder("web"), os.path.join(to, "python"), dirs_exist_ok=True)
+            replace(os.path.join(to, "play.sh"), SERVE)
+            os.chmod(os.path.join(to, "play.sh"), 0o755)
+            replace(os.path.join(to, "play.bat"), SERVE_WINDOWS)
+            replace(os.path.join(to, "build.txt"), b"%x\n" % time.time_ns())                # Last: see index.html
+        elif own:
+            _fill(game, target, to, own)
+            program = engine(debug)
+            link(program, os.path.join(to, os.path.basename(program)))
+            _own_python(to)
+        else:
+            {"linux": _linux, "windows": _windows, "mac": _mac}[target](game, to)
     if "LAPIX_AGAIN" not in os.environ:
         say("%s: ready for %s in %.1f seconds" % (game.name, target, time.monotonic() - since))
     return to
+
+
+def _fill(game, target, to, own):
+    """Everything of the game itself, and the licences of what comes with it, see tools/licences.py."""
+    game.write(to, copy=not own, web=target == "web")
+    shaders(game, to)
+    if not own:
+        with open(os.path.join(ROOT, "LICENSE"), "rb") as ours:
+            text = ours.read()
+        others = os.path.join(ENGINE, "licences", target + ".txt")
+        with open(others if os.path.exists(others) else os.path.join(ENGINE, "licences", "linux.txt"), "rb") as file:
+            replace(os.path.join(to, "licences.txt"), text + b"\n" + b"=" * 100 + b"\n\n" + file.read())
+
+
+def _own_python(to):
+    """A game that is tried out uses Python where it is."""
+    beside = pythons.beside()
+    for path in beside:
+        link(path, os.path.join(to, os.path.basename(path)))
+    ready, python = os.path.join(READY, system.HERE, "python"), os.path.join(to, "python")
+    if not os.path.isdir(ready):
+        return
+    if system.WINDOWS:                                        # Links need special rights there
+        shutil.copytree(ready, python, dirs_exist_ok=True, copy_function=link)
+    elif not os.path.lexists(python):
+        os.symlink(ready, python)
+
+
+def _engine_into(where, to):
+    """The engine and its Python for a system, as a finished game brings them along."""
+    ready = os.path.join(READY, where)
+    if os.path.isdir(ready):
+        for name in os.listdir(ready):
+            if name not in ("python", "window") and not name.startswith(("lapix-debug", "scenery")):
+                shutil.copy2(os.path.join(ready, name), os.path.join(to, name))
+        shutil.copytree(os.path.join(ready, "python"), os.path.join(to, "python"), dirs_exist_ok=True)
+    else:
+        shutil.copy2(engine(), to)
+        for path in pythons.beside():
+            shutil.copy2(path, to)
+        shutil.copytree(pythons.folder(system.NAME), os.path.join(to, "python"), dirs_exist_ok=True)
+
+
+def _linux(game, to):
+    _fill(game, "linux", to, False)
+    _engine_into("linux", to)
+    replace(os.path.join(to, "play.sh"), b'#!/bin/bash\ncd "$(dirname "$(realpath "$0")")"\nexec ./lapix . "$@"\n')
+    for name in "lapix", "play.sh":
+        os.chmod(os.path.join(to, name), 0o755)
+
+
+def file_name(game):
+    """The game's name, as a file can have it on every system."""
+    return re.sub(r'[<>:"/\\|?*\x00-\x1f]+', "_", game.name).strip(" .") or "Game"
+
+
+def _windows(game, to):
+    """Its program has the name of the game, and plays what is beside it."""
+    _fill(game, "windows", to, False)
+    _engine_into("windows", to)
+    program = os.path.join(to, file_name(game) + ".exe")
+    if os.path.exists(program):
+        os.remove(program)
+    os.rename(os.path.join(to, "lapix.exe"), program)
+
+
+MAC_START = """#!/bin/sh
+here="$(cd "$(dirname "$0")" && pwd)"
+machine="$(uname -m)"; [ -d "$here/$machine" ] || machine="$(ls "$here" | grep -m 1 -E '^(arm64|x86_64)$')"
+exec "$here/$machine/lapix" "$here/../Resources/game" "$@"
+"""
+MAC_ABOUT = """<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>%(name)s</string>
+<key>CFBundleDisplayName</key><string>%(name)s</string>
+<key>CFBundleIdentifier</key><string>lapix.%(mark)s</string>
+<key>CFBundleExecutable</key><string>start</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>1.0</string>
+<key>LSMinimumSystemVersion</key><string>11.0</string>
+<key>NSHighResolutionCapable</key><true/>
+</dict></plist>
+"""
+
+
+def _mac(game, to):
+    """GAME.app for both kinds of Macs, and the same as a .zip, which keeps what may be started when it is sent."""
+    from xml.sax.saxutils import escape
+    name = file_name(game)
+    whole = os.path.join(to, name + ".app")
+    shutil.rmtree(whole, ignore_errors=True)
+    programs, files = os.path.join(whole, "Contents", "MacOS"), os.path.join(whole, "Contents", "Resources", "game")
+    os.makedirs(files)
+    _fill(game, "mac", files, False)
+    for where in system.ENGINES["mac"] if os.path.isdir(READY) else [system.HERE]:
+        there = os.path.join(programs, where[4:])
+        os.makedirs(there)
+        _engine_into(where, there)
+        os.chmod(os.path.join(there, "lapix"), 0o755)
+    replace(os.path.join(programs, "start"), MAC_START.encode())
+    os.chmod(os.path.join(programs, "start"), 0o755)
+    replace(os.path.join(whole, "Contents", "Info.plist"), (MAC_ABOUT % {"name": escape(game.name), "mark": re.sub(r"[^a-z0-9]+", "-", game.name.lower()).strip("-") or "game"}).encode())
+    zipped(whole, os.path.join(to, name + "-mac.zip"), lambda path: os.path.basename(path) in ("start", "lapix"))
+
+
+def zipped(folder, to, starts):
+    """A folder as a .zip. starts: which files are programs. Windows doesn't know that, and a Mac wants to be told."""
+    above = os.path.dirname(folder)
+    with zipfile.ZipFile(to, "w", zipfile.ZIP_DEFLATED) as out:
+        for here, folders, names in os.walk(folder):
+            folders.sort()
+            for name in sorted(names):
+                path = os.path.join(here, name)
+                about = zipfile.ZipInfo(os.path.relpath(path, above).replace(os.sep, "/"), time.localtime(os.path.getmtime(path))[:6])
+                about.create_system, about.external_attr, about.compress_type = 3, (0o100755 if starts(path) else 0o100644) << 16, zipfile.ZIP_DEFLATED
+                with open(path, "rb") as file:
+                    out.writestr(about, file.read())
 
 
 from . import pythons  # noqa: E402  (it uses what is above)

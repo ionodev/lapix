@@ -48,7 +48,8 @@ class _Disk:
     def __init__(self, game):
         home = os.environ.get("XDG_DATA_HOME") or ""
         if not os.path.isabs(home):
-            home = os.path.expanduser("~/.local/share")
+            home = {"win32": os.environ.get("APPDATA") or "~", "darwin": "~/Library/Application Support"}.get(sys.platform, "~/.local/share")
+            home = os.path.expanduser(home)
         self.folder = os.environ.get("LAPIX_SAVES") or os.path.join(home, game, "saves")
 
     def _path(self, file):
@@ -162,7 +163,7 @@ def _shelf():
     """Where the saves are. None in a run that nobody plays, such as lapix FOLDER --speed: it only remembers them until it ends."""
     if not _shelf_made:
         game = _place_of(_access(_owner().iid, "game"))
-        _shelf_made.append(None if _tester or os.environ.get("LAPIX_SAVES") == "" else (_Browser if "_web_write" in globals() else _Disk)(game))
+        _shelf_made.append(None if _tester or os.environ.get("LAPIX_SAVES") in ("", "none") else (_Browser if "_web_write" in globals() else _Disk)(game))
     return _shelf_made[0]
 
 
@@ -282,7 +283,7 @@ def _was_called(*names):
                 if not isinstance(kept.getItem(new), str) and isinstance(kept.getItem(old), str):
                     kept.setItem(new, kept.getItem(old))
             else:
-                home = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+                home = os.environ.get("APPDATA") or os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
                 there, here = (os.path.join(home, place, "settings.json") for place in (old, new))
                 if os.path.exists(there) and not os.path.exists(here):
                     os.makedirs(os.path.dirname(here), exist_ok=True)

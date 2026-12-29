@@ -15,11 +15,12 @@ import math
 import os
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
-from multiprocessing import get_context
 
 for _name in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS"):    # The views already run at the same time
     os.environ.setdefault(_name, "1")
 import numpy as np  # noqa: E402
+
+from . import system  # noqa: E402
 
 SIZE = 6.0                                                  # Surfaces next to the player are at most this big
 CLOSE = 18.0                                                # Up to here. Twice as far away they may be twice as big
@@ -43,11 +44,16 @@ class _Result(ctypes.Structure):
     _fields_ = [(name, ctypes.c_double) for name in ("wrong", "bent", "holes", "drawn", "ties")]
 
 
+def compile_c(source, to):
+    """gcc and clang understand the same words on all three systems."""
+    subprocess.run([os.environ.get("CC") or ("gcc" if system.WINDOWS else "cc"), "-O3", "-shared", *([] if system.WINDOWS else ["-fPIC"]), *(["-static-libgcc"] if system.WINDOWS else []), source, "-o", to, "-lm"], check=True)
+
+
 @functools.lru_cache(None)
 def _library():
     """scenery.c, compiled when it is new or was changed."""
     here = os.path.dirname(os.path.abspath(__file__))
-    ready = os.path.join(os.path.dirname(here), "ready", "scenery.so")     # In a download
+    ready = os.path.join(os.path.dirname(here), "ready", system.HERE, system.library("scenery"))     # In a download
     if os.path.exists(ready):
         made = ctypes.CDLL(ready)
         made.look.restype = _Result
@@ -55,12 +61,12 @@ def _library():
     source = os.path.join(here, "scenery.c")
     with open(source, "rb") as file:
         mark = hashlib.sha1(file.read()).hexdigest()[:12]
-    folder = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "lapix")
-    library = os.path.join(folder, "scenery-%s.so" % mark)
+    folder = system.CACHE
+    library = os.path.join(folder, system.library("scenery-" + mark))
     if not os.path.exists(library):
         os.makedirs(folder, exist_ok=True)
         new = "%s.%d" % (library, os.getpid())
-        subprocess.run([os.environ.get("CC", "cc"), "-O3", "-shared", "-fPIC", source, "-o", new, "-lm"], check=True)
+        compile_c(source, new)
         os.replace(new, library)
     made = ctypes.CDLL(library)
     made.look.restype = _Result
@@ -415,7 +421,7 @@ def look_around(s, places, see=None, wide=320, high=240, view=72, workers=None):
         raise ValueError("see has to be (pictures, high, wide), with one for each layer")
     workers = workers or max(1, min(6, (os.cpu_count() or 2) // 2))
     _library()                                              # Compiled once, before the others start
-    with get_context("fork").Pool(workers, _start, (s, see, wide, high, view)) as pool:
+    with system.pool(workers, _start, (s, see, wide, high, view)) as pool:
         found = pool.map(_view, places, 2)
     worst = max(found, key=lambda f: f[1])
     blame = sum((f[4] for f in found), collections.Counter())
@@ -445,7 +451,6 @@ def _cut_one(job):
 
 def draft(s, eyes, starts, places, kept):
     """The files of all models, cut but not looked at. starts: where the surfaces of each model begin in s, and its end. kept: a folder."""
-    from multiprocessing import get_context
     size, low, high, jobs = sizes(s, eyes), s.place.min(1) - 0.05, s.place.max(1) + 0.05, []
     with open(__file__, "rb") as one, open(__file__[:-2] + "c", "rb") as two:
         code = hashlib.sha1(one.read() + two.read()).digest()
@@ -464,7 +469,7 @@ def draft(s, eyes, starts, places, kept):
     _library()                                              # Compiled once, before the others start
     if left:
         left.sort(key=lambda job: -len(job[1]))
-        with get_context("fork").Pool(max(1, min(6, (os.cpu_count() or 2) // 2, len(left)))) as pool:
+        with system.pool(max(1, min(6, (os.cpu_count() or 2) // 2, len(left)))) as pool:
             for _ in pool.imap_unordered(_cut_one, left, 1):
                 pass
     return [job[5] for job in jobs], len(left)

@@ -12,6 +12,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ENGINE, OUT = os.path.join(ROOT, "engine"), os.path.join(ROOT, "engine", "licences")
 TARGETS = {"linux": "x86_64-unknown-linux-gnu", "web": "wasm32-unknown-unknown"}
+OTHERS = {"windows": "x86_64-pc-windows-msvc", "mac-arm64": "aarch64-apple-darwin", "mac-x86_64": "x86_64-apple-darwin"}      # Only where their engine is made: the sources of their parts are there
 ALLOWED = {"MIT", "Apache-2.0", "Zlib", "ISC", "0BSD", "BSD-2-Clause", "BSD-3-Clause", "Unlicense", "CC0-1.0", "Unicode-3.0", "MPL-2.0"}        # All of them let a game be sold
 FILES = re.compile(r"(?i)^(licen[cs]e|copying|unlicense|notice)")
 BESIDES = {"Python": "PSF-2.0, in python/python-license.txt or python/LICENSE", "Fusion Pixel": "SIL Open Font License 1.1, in \"pixel12 licence.txt\"", "Pyodide (browser)": "MPL-2.0, source: https://github.com/pyodide/pyodide"}
@@ -20,7 +21,7 @@ BESIDES = {"Python": "PSF-2.0, in python/python-license.txt or python/LICENSE", 
 def packages(target):
     """What is compiled into the engine: [(name, version, licence, where its source is, folder)]"""
     cargo = os.path.expanduser("~/.cargo/bin/cargo")
-    made = json.loads(subprocess.run([cargo if os.path.exists(cargo) else "cargo", "metadata", "--offline", "--filter-platform", TARGETS[target], "--format-version", "1"], cwd=ENGINE, capture_output=True, check=True).stdout)
+    made = json.loads(subprocess.run([cargo if os.path.exists(cargo) else "cargo", "metadata", "--offline", "--filter-platform", {**TARGETS, **OTHERS}[target], "--format-version", "1"], cwd=ENGINE, capture_output=True, check=True).stdout)
     nodes, about, root = {n["id"]: n for n in made["resolve"]["nodes"]}, {p["id"]: p for p in made["packages"]}, made["resolve"]["root"]
     seen, todo = set(), [root]
     while todo:
@@ -59,6 +60,13 @@ def collect(target):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) == 3:                                    # One system, into a folder
+        os.makedirs(sys.argv[2], exist_ok=True)
+        all_, text = collect(sys.argv[1])
+        wrong = [(name, licence) for name, _, licence, _, _ in all_ if not fine(licence)]
+        with open(os.path.join(sys.argv[2], sys.argv[1].split("-")[0] + ".txt"), "w", encoding="utf-8") as file:
+            file.write(text)
+        sys.exit("a game couldn't be sold with these: %s" % wrong if wrong else 0)
     os.makedirs(OUT, exist_ok=True)
     table, bad = {}, []
     for target in TARGETS:

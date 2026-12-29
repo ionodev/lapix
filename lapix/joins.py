@@ -8,11 +8,10 @@ import json
 import math
 import os
 from concurrent.futures import ThreadPoolExecutor
-from multiprocessing import get_context
 
 import numpy as np
 
-from . import scenery
+from . import scenery, system
 
 GAP = 0.8                                                   # Things this close to each other, or up to twice as far, hold each other
 SQUARE = 320                                                # Cubes on a side that are looked at together
@@ -71,7 +70,7 @@ def backs(s, eyes, places=PLACES, wide=240, high=180, view=80, far=None):
     found, best, middle = collections.Counter(), {}, three.mean(1)
     reach = np.linalg.norm(three - middle[:, None], axis=2).max(1)
     scenery._library()                                      # Compiled once, before the others start
-    with get_context("fork").Pool(max(1, min(6, (os.cpu_count() or 2) // 2)), _start, (three[whole], number[whole], wide, high, view, far, middle[whole], reach[whole])) as pool:
+    with system.pool(max(1, min(6, (os.cpu_count() or 2) // 2)), _start, (three[whole], number[whole], wide, high, view, far, middle[whole], reach[whole])) as pool:
         for eye, one in pool.imap_unordered(_behind, scenery.views(eyes, places)[:places * 6], 8):
             for n, much in one.items():
                 if much > found[n]:

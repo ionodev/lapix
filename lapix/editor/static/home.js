@@ -63,13 +63,13 @@ function find_file() {
   input.oninput = look; box.replaceChildren(el("form", {onsubmit(e) { e.preventDefault(); list.querySelector("button")?.click(); }}, el("label", {}, input), list)); look(); box.showModal(); input.focus();
 }
 function export_game() {
-  const script = here()?.script || games.games[0]; if (!script) return; const tick = name => el("input", {type: "checkbox", checked: true, "aria-label": name}), linux = tick("Linux"), web = tick("Browser");
-  const label = (input, name) => el("label", {className: "tick"}, input, name), name = () => web.checked && !games.web ? "Download Python for browsers (7 MB)" : "Export";
-  const {go} = dialog("Export", [label(linux, "Linux"), label(web, "Browser")], name(), async () => {
-    if (web.checked && !games.web) { await send("fetch", {what: "python"}); games.web = true; go.textContent = name(); throw new Error(""); }
-    const targets = [...linux.checked ? ["linux"] : [], ...web.checked ? ["web"] : []]; if (!targets.length) throw new Error("Choose one"); if (!await save_all()) throw new Error("Not everything is saved");
+  const script = here()?.script || games.games[0]; if (!script) return; const names = {linux: "Linux", windows: "Windows", mac: "Mac", web: "Browser"}, ticks = Object.fromEntries(games.targets.map(t => [t, el("input", {type: "checkbox", checked: true, "aria-label": names[t]})]));
+  const name = () => ticks.web?.checked && !games.web ? "Download Python for browsers (7 MB)" : "Export";
+  const {go} = dialog("Export", Object.entries(ticks).map(([t, input]) => el("label", {className: "tick"}, input, names[t])), name(), async () => {
+    if (ticks.web?.checked && !games.web) { await send("fetch", {what: "python"}); games.web = true; go.textContent = name(); throw new Error(""); }
+    const targets = Object.keys(ticks).filter(t => ticks[t].checked); if (!targets.length) throw new Error("Choose one"); if (!await save_all()) throw new Error("Not everything is saved");
     await playing.begin(() => send("export", {script, targets}), () => playing.link("Show folder", () => send("show_folder", {folder: "export"}))); playing.open();
-  }); web.onchange = () => go.textContent = name();
+  }); if (ticks.web) ticks.web.onchange = () => go.textContent = name();
 }
 
 // --- Which game: recent ones, a new one, any folder -----------------------------------------------

@@ -92,7 +92,7 @@ def main(pictures):
             browser.press("Export")
             until("document.querySelector('dialog[open]')")
             shot("export")
-            run("document.querySelectorAll('dialog input')[1].checked = false; document.querySelectorAll('dialog input')[1].onchange()")
+            run("const web = document.querySelector('dialog input[aria-label=Browser]'); web.checked = false; web.onchange()")
             dialog("Export")
             until("shell.now().text.includes('Show folder')")
             assert os.path.exists(os.path.join(folder, "export", "linux", "play.sh")), said()

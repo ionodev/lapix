@@ -7,7 +7,7 @@ import sys
 import threading
 import time
 
-from . import build
+from . import build, system
 
 LEFT_OUT = {"export", "reports", "pictures", "saved", "__pycache__", "node_modules"}
 WRITTEN = ".py", ".frame3d", ".wgsl"                          # Only people write these. Building may write others
@@ -84,13 +84,25 @@ def again(game, debug=False):
             compile("\n" * (line - 1) + script, name, "exec")
         except SyntaxError as problem:
             raise build.BuildError("%s:%d: %s" % (name, problem.lineno or 1, problem.msg)) from None
-    build.make(game, "linux", debug=debug)
+    build.make(game, system.NAME, debug=debug)
     raise SystemExit(0)
+
+
+def _repeat(said):
+    for line in said:
+        sys.stdout.buffer.write(line)
+        sys.stdout.flush()
 
 
 def start(game, folder, **how):
     """Starts a game that was built, and follows what is changed."""
     how["env"] = {**(how.get("env") or os.environ), "LAPIX_LIVE": "1"}
-    program = subprocess.Popen(["bash", os.path.join(folder, "play.sh")], **how)
+    words = [os.path.join(folder, system.engine_name(system.HERE, "LAPIX_DEBUG" in how["env"])), folder]
+    heard = system.WINDOWS and "stdout" not in how                                 # A game has no terminal of its own there
+    if heard:
+        how.update(stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    program = subprocess.Popen(words, **how)
+    if heard:
+        threading.Thread(target=_repeat, args=(program.stdout,), daemon=True).start()
     threading.Thread(target=follow, args=(game, folder, program), daemon=True).start()
     return program

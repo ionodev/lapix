@@ -5,3 +5,5 @@ __pycache__/
 /examples/*/pictures/
 /dist/
 /tests/pictures/
+/standalone/
+/tools-of-ci/

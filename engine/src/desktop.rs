@@ -17,7 +17,7 @@ struct Hidden {
 impl Hidden {
     fn new() -> Result<Hidden, String> {
         // Nobody plays: saved games are only remembered, unless a playtest gives them a folder. See python/saves.py
-        if std::env::var_os("LAPIX_SAVES").is_none() { std::env::set_var("LAPIX_SAVES", "") }
+        if std::env::var_os("LAPIX_SAVES").is_none() { std::env::set_var("LAPIX_SAVES", "none") }
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
         let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions { power_preference: if std::env::var_os("LAPIX_FAST").is_some() { wgpu::PowerPreference::HighPerformance } else { wgpu::PowerPreference::LowPower }, ..Default::default() })).map_err(|p| p.to_string())?;
         println!("on {}", adapter.get_info().name);
@@ -98,14 +98,15 @@ impl Hidden {
     }
 }
 
-#[cfg(unix)]
+/// to: PORT:KEY of this computer, where somebody waits for the answers
 fn drive(to: &str) -> Result<(), String> {
     use std::io::{BufRead, Write};
-    use std::os::fd::FromRawFd;
-    let fd: i32 = to.parse().map_err(|_| "--drive needs the number of a file")?;
-    let mut answers = unsafe { std::fs::File::from_raw_fd(fd) };
+    let (port, key) = to.split_once(':').ok_or("--drive needs PORT:KEY")?;
+    let mut answers = std::net::TcpStream::connect(("127.0.0.1", port.parse::<u16>().map_err(|p| p.to_string())?)).map_err(|p| p.to_string())?;
+    let _ = answers.set_nodelay(true);
+    writeln!(answers, "{key}").map_err(|p| p.to_string())?;
     let mut game = Hidden::new()?;
-    let mut tell = |what: serde_json::Value| writeln!(answers, "{what}").map_err(|p| p.to_string());
+    let mut tell = |what: serde_json::Value| answers.write_all(format!("{what}\n").as_bytes()).map_err(|p| p.to_string());
     tell(serde_json::json!({"answer": "ready"}))?;
     for line in std::io::stdin().lock().lines() {
         let order = serde_json::from_str(&line.map_err(|p| p.to_string())?).map_err(|p| p.to_string())?;
@@ -182,12 +183,16 @@ fn play() -> Result<(), String> {
 
 fn main() {
     env_logger::init();
-    let words: Vec<String> = std::env::args().skip(1).collect();
+    let mut words: Vec<String> = std::env::args().skip(1).collect();
+    // A finished game that somebody opens: it lies beside its program
+    if words.first().is_none_or(|w| w.starts_with('-')) {
+        let beside = std::env::current_exe().ok().and_then(|p| p.parent().map(|p| p.to_path_buf())).filter(|p| p.join("game.json").is_file());
+        if let Some(folder) = beside { words.insert(0, folder.to_string_lossy().into_owned()) }
+    }
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
     let here = std::env::current_dir().unwrap_or_default();
     let done = match words[..] {
         [folder, ..] => std::env::set_current_dir(folder).map_err(|p| format!("{folder}: {p}")).and_then(|_| match words[1..] {
-            #[cfg(unix)]
             ["--drive", to] => drive(to),
             ["--speed", ref ticks @ ..] => speed(ticks.first().and_then(|t| t.parse().ok()).unwrap_or(600).max(1)),
             ["--shaders"] => shaders(),

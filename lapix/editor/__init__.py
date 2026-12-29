@@ -14,7 +14,7 @@ import threading
 import urllib.parse
 import webbrowser
 
-from .. import assets, build, check, debug, events, frame3d, models, monaco, pythons, starter, window
+from .. import assets, build, check, debug, events, frame3d, models, monaco, pythons, starter, system, window
 from . import code, features, references
 
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
@@ -113,7 +113,7 @@ class Editor:
 
     def do_show_folder(self, folder=""):
         """In the computer's own file manager."""
-        subprocess.Popen(["xdg-open", self.path(folder)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        system.show(self.path(folder))
         return {}
 
     def do_fetch(self, what):
@@ -376,7 +376,7 @@ class Editor:
         for name, text in code.Project(self).scripts().items():
             if re.search(r"\blapix\b", text) and "Game(" in text:
                 found.append(name)
-        return {"games": sorted(found, key=lambda name: (name != "game.py", name)), "monaco": monaco.ready(), "web": pythons.ready("web")}
+        return {"games": sorted(found, key=lambda name: (name != "game.py", name)), "monaco": monaco.ready(), "web": pythons.ready("web"), "targets": [target for target in build.TARGETS if target == "web" or build.can_make(target)]}
 
     def get_scripts(self, file): return self.scripts_for(file)
 
@@ -397,7 +397,7 @@ class Editor:
 
     def do_export(self, script, targets):
         """A finished game, in the folder export."""
-        if not targets or set(targets) - {"linux", "web"}:
+        if not targets or set(targets) - set(build.TARGETS):
             raise ValueError("choose what to export for")
         return self._start(["export", self.path(script), *targets])
 
@@ -413,8 +413,8 @@ class Editor:
                 raise ValueError("the game is still running")
             self.lines, self.debugging, self.answers = [], debugging, {}
             self.program = subprocess.Popen([sys.executable, "-u", "-m", "lapix", *words], cwd=self.folder, stdin=subprocess.PIPE if debugging else subprocess.DEVNULL,
-                                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", start_new_session=True,
-                                            env={**os.environ, "PYTHONPATH": os.pathsep.join([build.ROOT, os.environ.get("PYTHONPATH", "")]).rstrip(os.pathsep)})
+                                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", **system.apart(),
+                                            env={**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONPATH": os.pathsep.join([build.ROOT, os.environ.get("PYTHONPATH", "")]).rstrip(os.pathsep)})
         threading.Thread(target=self._listen, args=(self.program,), daemon=True).start()
         return {}
 
@@ -460,16 +460,15 @@ class Editor:
                 "debugging": running and self.debugging, "code": self.program.returncode if self.program and not running else None}
 
     def do_stop(self):
-        import signal
-        if self.program and self.program.poll() is None:
-            os.killpg(self.program.pid, signal.SIGTERM)
+        if self.program:
+            system.stop(self.program)
         return {}
 
     def get_status(self, file=""):
         return {"making": bool(self.making), "trouble": self.trouble, "changed": self.changed(file) if file else ""}
 
 
-GAMES = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "lapix", "games.json")
+GAMES = os.path.join(system.CONFIG, "games.json")
 
 
 def _recent():

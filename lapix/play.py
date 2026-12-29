@@ -30,12 +30,14 @@ The first mistake of the game's Python stops the test. print() shows values. The
 import ast
 import contextlib
 import os
+import secrets
+import socket
 import subprocess
 import sys
 import time
 import traceback
 
-from . import build, check, debug
+from . import build, check, debug, system
 
 TROUBLE = "Traceback (most recent call last):"
 MOVE = """if %(name)r == "Camera" and lapix.player:
@@ -83,20 +85,22 @@ class Player:
         self.pictures, self.failed, self.taken, self.held = pictures, [], [], []
         self.standing, self.said_so_far, self.ticks, self.size, self.json, self.folder = True, "", 0, game.size, json, folder
         self.pushed = set()                                   # Sticks that aren't in the middle
-        self.settings = tempfile.TemporaryDirectory(prefix="lapix-play")          # What a test chooses in a menu isn't the player's choice, and its saves aren't the player's
+        self.settings = tempfile.TemporaryDirectory(prefix="lapix-play", ignore_cleanup_errors=True)          # What a test chooses in a menu isn't the player's choice, and its saves aren't the player's
         self.debugger = self.screen = self                    # What _play() closes in the end
         self._start()
 
     def _start(self):
         import tempfile
-        log = tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False)
+        log = tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, dir=self.settings.name)
         self.log = open(log.name, encoding="utf-8", errors="replace")
-        os.unlink(log.name)
-        answers, to = os.pipe()
-        self.program = subprocess.Popen([os.path.join(self.folder, "lapix"), ".", "--drive", str(to)], cwd=self.folder, stdin=subprocess.PIPE, stdout=log, stderr=log, pass_fds=(to,), text=True,
-                                        env={**os.environ, "XDG_CONFIG_HOME": self.settings.name, "LAPIX_SAVES": os.path.join(self.settings.name, "saves")})
-        os.close(to)
-        self.answers = open(answers, encoding="utf-8")
+        if not system.WINDOWS:                                # There it goes with the folder of the settings
+            os.unlink(log.name)
+        key = secrets.token_hex(16)
+        with socket.create_server(("127.0.0.1", 0)) as server:                            # The answers come on a line of their own, which works on every system
+            self.program = subprocess.Popen([os.path.join(self.folder, system.engine_name(system.HERE)), ".", "--drive", "%d:%s" % (server.getsockname()[1], key)], cwd=self.folder, stdin=subprocess.PIPE, stdout=log, stderr=log, text=True,
+                                            encoding="utf-8", env={**os.environ, "XDG_CONFIG_HOME": self.settings.name, "APPDATA": self.settings.name, "LAPIX_SAVES": os.path.join(self.settings.name, "saves")})
+            self.answers = self._answers(server, key)
+        log.close()
         try:
             self._answer()
             self.wait(0.3)
@@ -106,6 +110,22 @@ class Player:
         except BaseException:
             self.close()
             raise
+
+    def _answers(self, server, key):
+        """What the game says to the orders. If it ends before it says anything, that is an empty answer."""
+        import io
+        server.settimeout(0.1)
+        while self.program.poll() is None:
+            try:
+                line, _ = server.accept()
+            except TimeoutError:
+                continue
+            line.settimeout(None)
+            answers = line.makefile("r", encoding="utf-8")
+            line.close()                                      # makefile() keeps it
+            if secrets.compare_digest(answers.readline().strip(), key):
+                return answers
+        return io.StringIO()
 
     def restart(self):
         """Ends the game and starts it again, to see what it saved."""
@@ -390,7 +410,7 @@ def play(path, test, load):
 
 
 def _play(game, compiled, name, place):
-    folder = build.make(game, "linux", )
+    folder = build.make(game, system.NAME)
     try:
         player = Player(game, folder, os.path.join(place, "pictures"))
     except Failed as problem:

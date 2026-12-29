@@ -11,7 +11,7 @@ import re
 import sys
 
 from . import debug as debugging
-from . import assets, bodies, build, frame3d, joins, live, ps1, shapes
+from . import assets, bodies, build, frame3d, joins, live, ps1, shapes, system
 
 FORMAT = 1
 REPORT_KEYS = {**{"f%d" % n: 0x6F + n for n in range(1, 13)}, "insert": 0x2D, "home": 0x24, "end": 0x23, "page up": 0x21, "page down": 0x22, "left of 1": 0xC0}       # Those that nobody needs for writing
@@ -800,7 +800,7 @@ class Game:
         if debug:
             program, debugger = debugging.start(self)
             return debugging.terminal(program, debugger) if wait else (program, debugger)
-        program = live.start(self, build.make(self, "linux"))
+        program = live.start(self, build.make(self, system.NAME))
         if not wait:
             return program
         try:
@@ -810,9 +810,9 @@ class Game:
             return program.wait()
 
     def export(self, *targets, to=None):
-        """Finished games for "linux" and "web", in the folder `to` (normally "export"). Returns their folders."""
+        """Finished games for "linux", "windows", "mac" and "web", in the folder `to` (normally "export"). Returns their folders."""
         to = os.path.abspath(to or os.path.join(self.folder, "export"))
-        return [build.make(self, target, os.path.join(to, target)) for target in targets or ("linux",)]
+        return [build.make(self, target, os.path.join(to, target)) for target in targets or (system.NAME,)]
 
 
 def _shown(whole):

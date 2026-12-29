@@ -1,11 +1,13 @@
-"""The editor's own window: a page without the bars of a browser. WebKit shows it if the computer has it, as most Linux desktops do, or a Chromium."""
+"""The editor's own window: a page without the bars of a browser. On Linux WebKit shows it if it is there, on a Mac tools/window.swift, and otherwise Edge, Chrome
+or another Chromium. Windows always has Edge."""
 import os
-import shutil
 import subprocess
 import sys
 
-CHROMIUM = "chromium", "chromium-browser", "google-chrome", "google-chrome-stable", "brave-browser", "microsoft-edge", "vivaldi"
+from . import build, system
+
 LOGO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "editor", "static", "icon.png")
+MAC_WINDOW = os.path.join(build.READY, system.HERE, "window")
 
 # Runs in the computer's own Python, which knows its libraries
 WEBKIT = r'''
@@ -79,18 +81,21 @@ Gtk.main()
 
 def show(address):
     """The program that shows the window, or None if this computer has none."""
-    quiet = dict(stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON")}
-    for python in dict.fromkeys(("/usr/bin/python3", sys.executable)):
-        try:
-            if subprocess.run([python, "-c", WEBKIT, "try"], env=env, timeout=20, **quiet).returncode == 0:
-                return subprocess.Popen([python, "-c", WEBKIT, address, LOGO], env=env, **quiet)
-        except (OSError, subprocess.TimeoutExpired):
-            continue
-    if os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"):
-        for name in CHROMIUM:
-            if shutil.which(name):
-                # A folder of its own: otherwise it hands the page to a Chromium that runs already, and ends at once
-                own = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "lapix", "window")
-                return subprocess.Popen([name, "--app=" + address, "--user-data-dir=" + own, "--no-first-run", "--class=lapix"], **quiet)
+    quiet = system.quiet()
+    if system.MAC and os.path.isfile(MAC_WINDOW):
+        return subprocess.Popen([MAC_WINDOW, address], **quiet)
+    if system.NAME == "linux":
+        env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON")}
+        for python in dict.fromkeys(("/usr/bin/python3", sys.executable)):
+            try:
+                if subprocess.run([python, "-c", WEBKIT, "try"], env=env, timeout=20, **quiet).returncode == 0:
+                    return subprocess.Popen([python, "-c", WEBKIT, address, LOGO], env=env, **quiet)
+            except (OSError, subprocess.TimeoutExpired):
+                continue
+        if not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
+            return None
+    browser = system.chromium()
+    if browser:
+        # A folder of its own: otherwise it hands the page to a browser that runs already, and ends at once
+        return subprocess.Popen([browser, "--app=" + address, "--user-data-dir=" + os.path.join(system.CACHE, "window"), "--no-first-run", "--no-default-browser-check", "--window-size=1400,880", "--class=lapix"], **quiet)
     return None

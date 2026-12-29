@@ -32,7 +32,7 @@ Made by `tools/reference.py`. In a terminal: `lapix features WORDS`.
 | `add_level(name)` | Another level: World(game.add\_level("Cellar")). In the rules, lapix.go\_to("Cellar") brings the player there. Panels, texts and menus of any world are there in all levels. Things in different levels can have the same name. |
 | `add_reporter(key='F8', finished=False)` | The bug reporter: this key stops the running game, and marks on its picture and a note are kept in the folder reports/. It is there without this line, but not in games that were exported. finished=True gives it to them too. key=None takes it away. See guides/reports.md. |
 | `add_sound(path, name=None)` | A sound file. Gives a sound: .play() |
-| `export(*targets, to=None)` | Finished games for "linux" and "web", in the folder `to` (normally "export"). Returns their folders. |
+| `export(*targets, to=None)` | Finished games for "linux", "windows", "mac" and "web", in the folder `to` (normally "export"). Returns their folders. |
 | `frame` | What the World is made in: World(game.frame). |
 | `open_frame(path, name=None)` | Loads a level that was made in the level editor (lapix edit), from the game's folder. Gives its World. |
 | `run(wait=True, debug=False)` | Starts the game. While it runs, files that you save show in it. debug: with a debugger that takes commands in the terminal, see lapix/debug.py. Finished games never have it. |
