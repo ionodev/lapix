@@ -39,6 +39,12 @@ pub struct Project {
     /// Things that fall and push each other
     #[serde(default)]
     pub physics: Option<Physics>,
+    /// What the first level is called. All above belongs to it
+    #[serde(default)]
+    pub level: String,
+    /// The other levels
+    #[serde(default)]
+    pub levels: Vec<Level>,
     /// The file with the rules in Python
     #[serde(default)]
     pub rules: Option<String>,
@@ -48,6 +54,24 @@ pub struct Project {
     /// Other files that the rules read
     #[serde(default)]
     pub files: Vec<String>,
+}
+
+/// What a level has of its own, besides its things. See Project for what each of it means
+#[derive(Deserialize, Clone)]
+pub struct Level {
+    pub name: String,
+    pub background: [f32; 3],
+    #[serde(default = "grey")]
+    pub ambient: [f32; 3],
+    #[serde(default)]
+    pub fog: Option<[f32; 2]>,
+    pub camera: Camera,
+    #[serde(default)]
+    pub sky: Option<String>,
+    #[serde(default)]
+    pub mirror: Option<crate::mirror::Mirror>,
+    #[serde(default)]
+    pub physics: Option<Physics>,
 }
 
 #[derive(Deserialize, Clone)]
@@ -243,6 +267,12 @@ pub struct Thing {
     /// How dark its own shadow is that lies on the ground, 0 to 1
     #[serde(default)]
     pub shadow: Option<f32>,
+    /// In which level it is, from 0
+    #[serde(default)]
+    pub level: usize,
+    /// It is in all levels, such as a panel
+    #[serde(default)]
+    pub everywhere: bool,
     /// The line or the level that it comes from, for bug reports: game.py:12
     #[serde(default)]
     pub made: Option<String>,
@@ -322,6 +352,7 @@ impl Project {
         all.extend(self.materials.iter().filter_map(|m| m.shader.clone()));
         all.extend(self.sounds.iter().map(|s| s.file.clone()));
         all.extend(self.sky.clone());
+        all.extend(self.levels.iter().filter_map(|l| l.sky.clone()));
         all.extend(self.rules.clone());
         all.sort();
         all.dedup();

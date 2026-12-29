@@ -88,17 +88,17 @@ class Sound:
 
 
 class Frame:
+    """A level of the game: World(frame) fills it."""
     level = None                                            # The file of the level that is being loaded
 
-    def __init__(self, game, name, size):
-        self.project, self.name, self.size = game, name, size
+    def __init__(self, game, name, size, prefix=""):
+        self.project, self.name, self.size, self.prefix = game, name, size, prefix         # prefix: of its own files. The first level has none
         self.objects, self.scripts, self.full_screen = [], [], ""
 
     def add_fullscreen(self, key="F11", at_start=True):
         """The game fills the screen. key: what switches between that and a window. at_start: whether it begins that way."""
         self.full_screen = "\nlapix.fill_screen(%d, %d, %r)\n" % (*self.size, key)
         self.project.starts_full = at_start
-
 
 
 # Names that WGSL keeps for itself
@@ -123,6 +123,7 @@ class World:
         if game.ps1:
             self.ps1 = ps1.Look(self, strict=game.ps1 != "warn", draft=game.ps1 == "draft")
         game.worlds.append(self)
+        game.worlds.sort(key=lambda world: game.frames.index(world.frame))
 
     def __getitem__(self, name):
         for thing in self.things:
@@ -189,7 +190,7 @@ class World:
         if shader in self.frame.project.companions:           # The same material once more, for another kind of thing
             return shader, made
         if "\n" in shader or "{" in shader:                  # The text itself
-            file = "shader of %s.wgsl" % re.sub(r"[^\w ()-]", "_", material)
+            file = self.frame.prefix + "shader of %s.wgsl" % re.sub(r"[^\w ()-]", "_", material)
             return self._companion(file, shader.encode()), made
         if os.path.isabs(shader):                             # As levels name them
             shader = os.path.relpath(shader, self.frame.project.folder)
@@ -197,7 +198,7 @@ class World:
         return shader.replace("\\", "/"), made
 
     def _add(self, name, shape, at, turned=(0, 0, 0), scale=(1, 1, 1), material=None, box=(0, 0, 0), kind=None, **how):
-        if any(t.name == name for t in self.frame.objects):
+        if any(t.name == name for t in self.frame.objects) or any(t.name == name and (t.how.get("everywhere") or how.get("everywhere")) for w in self.frame.project.worlds for t in w.things):
             raise ValueError("there already is something called %r" % name)
         if len(name) > 23:
             raise ValueError("%r: Python can only use names of up to 23 characters" % name)
@@ -300,7 +301,7 @@ class World:
         detail: squares along each side, up to 128. repeat: how many times the material's picture fits across."""
         if not 1 <= detail <= 128:
             raise ValueError("detail goes from 1 to 128")
-        file = file or name.replace(" ", "_") + ".obj"
+        file = file or self.frame.prefix + name.replace(" ", "_") + ".obj"
         if file in self.frame.project.companions:
             raise ValueError("there already is a landscape in %s" % file)
         self.frame.project.companions[file] = assets.landscape(assets.landscape_grid(heights, detail), width, depth, height, repeat).encode("ascii")
@@ -505,7 +506,7 @@ class World:
     def add_sky(self, picture):
         """A picture all around: the left and right edges meet behind the player, the middle row is the horizon."""
         from PIL import Image
-        self.sky = self._companion("sky.png", lambda: _png((picture if isinstance(picture, Image.Image) else Image.open(assets.find(picture))).convert("RGBA")))
+        self.sky = self._companion(self.frame.prefix + "sky.png", lambda: _png((picture if isinstance(picture, Image.Image) else Image.open(assets.find(picture))).convert("RGBA")))
         return self._add("Sky", "sky", (0, 0, 0))
 
     def add_empty(self, name, at=(0, 0, 0)):
@@ -537,7 +538,7 @@ class World:
         self._flat(name, _kind)
         quad = [(-0.5, -0.5, 0, 1), (-0.5, 0.5, 0, 0), (0.5, 0.5, 1, 0), (0.5, -0.5, 1, 1)]
         file = self._companion("panel.ply", lambda: shapes.ply([((a, b, 0), (0, 0, -1), (u, v)) for a, b, u, v in quad], [(0, 2, 1), (0, 3, 2)]))
-        panel = self._add(name, "model", (0, 0, 0), scale=(width, height, 1), material="panel " + name, file=file, hidden=True)
+        panel = self._add(name, "model", (0, 0, 0), scale=(width, height, 1), material="panel " + name, file=file, hidden=True, everywhere=True)
         if picture:
             self._file(picture)
         self._panels.append("lapix._start_panel(%r, %r, %r, %r)" % (name, x, y, picture))
@@ -573,6 +574,14 @@ class World:
         self._panels[-1] = "lapix._start_panel(%r, 0, 0, 'dim.png')" % (name + " dim")
         self.add_textbox(name, x, y, width, height, tab=tab, _kind="menu", _dim=name + " dim")
 
+    def _beginning(self):
+        """What the rules do when the player comes to this level for the first time."""
+        lines = [self._walk, "lapix.player.bodies = %r" % self._sizes()] if self._walk else []
+        tumbling = sorted(name for name, body in self.falling.items() if body["kind"] == "falls")
+        if tumbling and self._walk:
+            lines.append("lapix.player.tumbling = %r" % tumbling)
+        return "\n".join([*lines, *self._joints])
+
     def add_python(self, name="Rules", script=""):
         """What happens in the game: a file with the rules, or the rules themselves. Add it last."""
         frame = self.frame
@@ -587,12 +596,10 @@ class World:
             if origin:
                 problem.filename, problem.lineno = os.path.join(frame.project.folder, origin[1]), origin[0] + (problem.lineno or 1) - 1
             raise
-        walk = [self._walk, "lapix.player.bodies = %r" % self._sizes()] if self._walk else []
-        tumbling = sorted(name for name, body in self.falling.items() if body["kind"] == "falls")
-        if tumbling and self._walk:
-            walk.append("lapix.player.tumbling = %r" % tumbling)
-        rules = Python(name, script.replace("\r\n", "\n") + "\n".join(["", *self._panels, *walk, *self._joints, ""]) + frame.full_screen + ("\n# lapix: %d %s" % origin if origin else ""))
-        if frame.scripts:
+        worlds = frame.project.worlds
+        ends = [*(line for world in worlds for line in world._panels), "lapix._start_levels(%r, %r)" % ([w.frame.name for w in worlds], [world._beginning() for world in worlds])]
+        rules = Python(name, script.replace("\r\n", "\n") + "\n".join(["", *ends, ""]) + worlds[0].frame.full_screen + ("\n# lapix: %d %s" % origin if origin else ""))
+        if any(one.scripts for one in frame.project.frames):
             raise NotYet("a game has one add_python(): give it all the rules together")
         frame.scripts.append((rules, script, origin))
         frame.objects.append(rules)
@@ -609,8 +616,8 @@ def _png(picture):
 class Game:
     """A game: its window, its level, its files and sounds. run() plays it, export() makes finished games."""
 
-    def __init__(self, name, width=640, height=480, frame="Frame 1", folder=None, ps1=False, _depth=1):
-        """width, height: of the window. folder: where the game's files are, normally the folder of your script.
+    def __init__(self, name, width=640, height=480, level="Level 1", folder=None, ps1=False, _depth=1):
+        """width, height: of the window. level: the name of the first level, see add_level(). folder: where the game's files are, normally the folder of your script.
 
         ps1: True gives it the look of the first PlayStation, at 320 x 240 dots whatever the window. "warn" also builds games whose scenery has
         faults. "draft" cuts big scenery without looking at it from all sides: quicker, to try things. See guides/ps1-look.md."""
@@ -620,25 +627,36 @@ class Game:
         self.script = os.path.abspath(script) if script else self.folder        # Two games in one folder are kept apart
         self.name, self.window, self.ps1, self.size = name, (width, height), ps1, (320, 240) if ps1 else (width, height)
         self.files, self.used_files, self.companions, self.sounds, self.worlds, self.starts_full = [], [], {}, {}, [], False
-        self.frames = [Frame(self, frame, self.size)]
+        self.frames = [Frame(self, level, self.size)]
         self.reporter = REPORT_KEYS["f8"], False
 
     @property
     def frame(self):
+        """The first level: World(game.frame)."""
         return self.frames[0]
+
+    def add_level(self, name):
+        """Another level: World(game.add_level("Cellar")). In the rules, lapix.go_to("Cellar") brings the player there. Panels, texts and menus
+        of any world are there in all levels. Things in different levels can have the same name."""
+        if any(frame.name == name for frame in self.frames):
+            raise ValueError("there already is a level %r" % name)
+        self.frames.append(Frame(self, name, self.size, re.sub(r"[^\w-]+", "_", name) + "/"))
+        return self.frames[-1]
 
     def open_frame(self, path, name=None):
         """Loads a level that was made in the level editor (lapix edit), from the game's folder. Gives its World."""
         if not path.endswith(".frame3d"):
             raise ValueError("%s isn't a level: they end in .frame3d" % path)
+        title = name or os.path.splitext(os.path.basename(path))[0]
         if self.worlds:
-            raise NotYet("Lapix can't have several levels in one game yet")
-        self.frame.name = name or os.path.splitext(os.path.basename(path))[0]
-        self.frame.level = path
+            frame = self.add_level(title)
+        else:
+            frame, self.frame.name = self.frame, title
+        frame.level = path
         try:
-            return frame3d.build(self.frame, frame3d.load(os.path.join(self.folder, path)), self.folder)
+            return frame3d.build(frame, frame3d.load(os.path.join(self.folder, path)), self.folder)
         finally:
-            self.frame.level = None
+            frame.level = None
 
     def add_reporter(self, key="F8", finished=False):
         """The bug reporter: this key stops the running game, and marks on its picture and a note are kept in the folder reports/. It is there without
@@ -664,16 +682,19 @@ class Game:
         self.add_files(path)
         return self.sounds[name]
 
+    def _rules(self):
+        return next((script[0] for frame in self.frames for script in frame.scripts), None)
+
     def pack(self):
         """Looks whether everything is there."""
         return json.dumps(self.describe()).encode()
 
     def describe(self):
         """What is written into game.json."""
-        if len(self.worlds) != 1:
-            raise ValueError("the game needs one World")
-        world, = self.worlds
-        pictures = {}
+        empty = [frame.name for frame in self.frames if not any(world.frame is frame for world in self.worlds)]
+        if empty or len(self.worlds) != len(self.frames):
+            raise ValueError("the level %s needs a World" % empty[0] if empty else "each level can have one World: add_level() makes another level")
+        first, pictures, materials, things, taken = self.worlds[0], {}, [], [], set()
 
         def picture(material):
             given = material["picture"]
@@ -690,12 +711,20 @@ class Game:
 
         def tidy(what, **usual):
             return {k: v for k, v in what.items() if v is not None and v != usual.get(k)}
-        materials = [tidy({k: v for k, v in m.items() if k != "kind"} | {"picture": picture(m)}, colour=(255, 255, 255), lit=False, both_sides=False, fog=True, repeat=True, shiny=0, pixels=False) for m in world.materials.values()]
         plain = dict(turned=(0, 0, 0), scale=(1, 1, 1))
-        things = [dict(name=t.name, **tidy({**t.how, "places": [tidy(p, **plain) for p in t.how["places"]]}, **plain, box=(0, 0, 0), scenery=False, bends=False)) for t in world.things if t.how]
-        return tidy(dict(format=FORMAT, name=self.name, size=self.size, window=self.window, look="ps1" if self.ps1 else "plain", smooth=4 if world.smooth and not self.ps1 else 0, background=world.background, ambient=world.ambient, fog=world.fog and list(world.fog),
-                         camera=dict(at=world.camera.eye, target=world.camera.target, view=VIEW, far=world.far), sky=world.sky, mirror=getattr(world, "mirror", None), physics=world._physics(), materials=materials, things=things,
-                         sounds=[dict(name=s.name, file=s.file) for s in self.sounds.values()], rules="rules.py" if self.frame.scripts else None))
+        for number, world in enumerate(self.worlds):
+            # The same name in another level is another material
+            called = {name: world.frame.name + "/" + name if name in taken else name for name in world.materials}
+            taken |= set(world.materials)
+            materials += [tidy({k: v for k, v in m.items() if k != "kind"} | {"name": called[m["name"]], "picture": picture(m)}, colour=(255, 255, 255), lit=False, both_sides=False, fog=True, repeat=True, shiny=0, pixels=False) for m in world.materials.values()]
+            things += [dict(name=t.name, **tidy({**t.how, "material": called.get(t.how.get("material")), "level": number, "places": [tidy(p, **plain) for p in t.how["places"]]}, **plain, box=(0, 0, 0), scenery=False, bends=False, level=0)) for t in world.things if t.how]
+
+        def about(world):
+            return dict(background=world.background, ambient=world.ambient, fog=world.fog and list(world.fog), camera=dict(at=world.camera.eye, target=world.camera.target, view=VIEW, far=world.far),
+                        sky=world.sky, mirror=getattr(world, "mirror", None), physics=world._physics())
+        return tidy(dict(format=FORMAT, name=self.name, size=self.size, window=self.window, look="ps1" if self.ps1 else "plain", smooth=4 if first.smooth and not self.ps1 else 0, level=first.frame.name,
+                         levels=[tidy(dict(name=world.frame.name, **about(world))) for world in self.worlds[1:]] or None, **about(first), materials=materials, things=things,
+                         sounds=[dict(name=s.name, file=s.file) for s in self.sounds.values()], rules="rules.py" if self._rules() else None))
 
     def _needed_files(self):
         """{path in the game: file on the disk or its content}"""
@@ -726,15 +755,15 @@ class Game:
         self.pack()
         whole = self.describe()
         files = self._needed_files()
-        if self.frame.scripts:
-            files["rules.py"] = self.frame.scripts[0][0].script.encode()
+        if self._rules():
+            files["rules.py"] = self._rules().script.encode()
         whole["files"] = sorted(files)
         key, finished = self.reporter
         if key and (finished or not copy):
             # A game that is tried out keeps its reports with the project, a finished one beside itself
             whole["reporter"] = dict(key=key, **({} if copy or web else {"folder": os.path.join(self.folder, "reports")}))
-            made = {t.name: t.made for t in self.worlds[0].things if t.made}
-            whole["things"] = [{**one, "made": made[one["name"]]} if one["name"] in made else one for one in whole["things"]]
+            made = {(number, t.name): t.made for number, world in enumerate(self.worlds) for t in world.things if t.made}
+            whole["things"] = [{**one, "made": made[one.get("level", 0), one["name"]]} if (one.get("level", 0), one["name"]) in made else one for one in whole["things"]]
         files["game.json"] = _shown(whole).encode()
         for path, content in files.items():
             to = os.path.join(folder, *path.split("/"))

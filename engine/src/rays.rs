@@ -107,6 +107,11 @@ pub struct Rays {
     round: Vec<Option<(Vec3, f32, bool)>>,
 }
 
+impl Rays {
+    /// Other things are there now
+    pub fn forget(&mut self) { self.seen = 0 }
+}
+
 impl Body {
     fn round(&self) -> Option<(Vec3, f32, bool)> {
         let (low, high) = match self {

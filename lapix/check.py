@@ -122,7 +122,7 @@ class _Frame:
     """What code.py wants to know about a project."""
 
     def __init__(self, frame):
-        self.objects = {thing.name: "" for thing in frame.objects}
+        self.objects = {thing.name: "" for one in frame.project.frames for thing in one.objects}
 
 
 def _too_early(tree):

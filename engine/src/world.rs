@@ -1,6 +1,6 @@
 //! Everything in the game and what it does. The rules in Python ask and change it through access().
 use crate::particles::Cloud;
-use crate::project::{Files, Light, Place, Project};
+use crate::project::{Files, Level, Light, Place, Project};
 use crate::voices::{length, Voice, Voices};
 use glam::{EulerRot, Mat4, Quat, Vec3};
 use std::cell::Cell;
@@ -40,6 +40,8 @@ const LONGEST_NAME: usize = 23;
 pub struct Thing {
     /// Which of the project's things it is one of, or None for the camera
     pub kind: Option<usize>,
+    /// In which level it is. None: in all of them
+    pub level: Option<usize>,
     pub at: Vec3,
     /// Around x, y and z, in degrees
     pub turned: Vec3,
@@ -127,12 +129,31 @@ pub enum Drawn {
     Values(usize),
 }
 
+/// A level while the player is somewhere else
+struct Resting {
+    how: Level,
+    shine: Option<crate::mirror::Shine>,
+    #[cfg(feature = "bodies")]
+    bodies: Option<Box<crate::bodies::Bodies>>,
+    /// Where the camera was, where it looked, and how much fog there was. None if nobody was there yet
+    left: Option<(Vec3, Vec3, Value)>,
+    view: f32,
+    far: f32,
+}
+
 pub struct World {
     pub project: Project,
     pub files: Files,
     pub things: BTreeMap<i64, Thing>,
     next: i64,
-    by_name: HashMap<String, usize>,
+    /// Different levels can have things of the same name
+    by_name: HashMap<String, Vec<usize>>,
+    /// Where the player is now
+    pub level: usize,
+    /// The things of all other levels
+    asleep: BTreeMap<i64, Thing>,
+    /// What the other levels are like. None for the one where the player is
+    resting: Vec<Option<Resting>>,
     materials: HashMap<String, usize>,
     pub target: Vec3,
     target_was: Vec3,
@@ -188,7 +209,11 @@ impl World {
             }
         }
         for (n, thing) in project.things.iter().enumerate() {
-            if thing.name == "Camera" || by_name.insert(short(&thing.name), n).is_some() {
+            let same: &mut Vec<usize> = by_name.entry(short(&thing.name)).or_default();
+            let twice = same.iter().any(|k| { let other = &project.things[*k]; other.everywhere || thing.everywhere || other.level == thing.level });
+            same.push(n);
+            if thing.level > project.levels.len() { return Err(format!("{} is in a level that isn't there", thing.name)) }
+            if thing.name == "Camera" || twice {
                 return Err(format!("there are two things called {}", thing.name));
             }
             if let Some(name) = thing.material.as_ref().filter(|m| !materials.contains_key(*m)) {
@@ -198,8 +223,9 @@ impl World {
                 if (thing.shape == shape) != there { return Err(format!("{}: it needs its {shape}", thing.name)) }
             }
         }
+        let resting = std::iter::once(None).chain(project.levels.iter().map(|l| Some(Resting { how: l.clone(), shine: None, #[cfg(feature = "bodies")] bodies: None, left: None, view: l.camera.view, far: l.camera.far }))).collect();
         let mut world = World {
-            things: BTreeMap::new(), next: CAMERA, by_name, materials, target: camera.target.into(), target_was: camera.target.into(), part: 1.0, view: camera.view, far: camera.far, input: Input::default(), time: 0.0,
+            things: BTreeMap::new(), next: CAMERA, by_name, level: 0, asleep: BTreeMap::new(), resting, materials, target: camera.target.into(), target_was: camera.target.into(), part: 1.0, view: camera.view, far: camera.far, input: Input::default(), time: 0.0,
             caught: false, locked: None, listens: false, fullscreen: false, pointer_shown: true, over: false, drawn: vec![], voices: Voices::default(), lengths: HashMap::new(), lines: vec![], screenshot: None, shine: None, reach: 1.0, crt: 0.0, links: Default::default(), rays: Default::default(), #[cfg(feature = "bodies")] bodies: None, project, files,
         };
         world.add(None, Place { at: camera.at, turned: [0.0; 3], scale: [1.0; 3] });
@@ -208,16 +234,83 @@ impl World {
                 world.add(Some(n), place);
             }
         }
-        world.shine = world.project.mirror.as_ref().map(|how| crate::mirror::Shine::new(how, |name| {
-            let kind = world.by_name.get(&short(name)).copied();
-            world.things.iter().filter(|(_, t)| t.kind == kind && kind.is_some()).map(|(id, _)| *id).collect()
-        }));
-        #[cfg(feature = "bodies")]
-        { world.bodies = crate::bodies::new(&world)?; }
+        world.sort_levels();
+        world.begin()?;
         #[cfg(not(feature = "bodies"))]
-        if world.project.physics.is_some() { return Err("this Lapix was made without bodies that fall: build the game again".into()) }
+        if world.project.physics.is_some() || world.project.levels.iter().any(|l| l.physics.is_some()) { return Err("this Lapix was made without bodies that fall: build the game again".into()) }
         Ok(world)
     }
+
+    /// What a level needs when somebody comes there for the first time
+    fn begin(&mut self) -> Result<(), String> {
+        self.shine = self.project.mirror.as_ref().map(|how| crate::mirror::Shine::new(how, |name| self.named(name).map(|(id, _)| *id).collect()));
+        #[cfg(feature = "bodies")]
+        { self.bodies = crate::bodies::new(self)?; }
+        Ok(())
+    }
+
+    fn named<'a>(&'a self, name: &str) -> impl Iterator<Item = (&'a i64, &'a Thing)> {
+        let kinds = self.by_name.get(&short(name));
+        self.things.iter().filter(move |(_, t)| t.kind.is_some_and(|k| kinds.is_some_and(|all| all.contains(&k))))
+    }
+
+    /// Whether a thing hangs on the camera, or on something that does
+    fn carried(&self, mut id: i64) -> bool {
+        for _ in 0..20 {
+            match self.links.of(id) { Some(CAMERA) => return true, Some(to) => id = to, None => return false }
+        }
+        false
+    }
+
+    /// Things of other levels sleep, those of this one wake up
+    fn sort_levels(&mut self) {
+        let now = self.level;
+        let go: Vec<i64> = self.things.iter().filter(|(_, t)| t.level.is_some_and(|l| l != now)).map(|(id, _)| *id).collect();
+        for id in go { let thing = self.things.remove(&id).unwrap(); self.asleep.insert(id, thing); }
+        let come: Vec<i64> = self.asleep.iter().filter(|(_, t)| t.level == Some(now)).map(|(id, _)| *id).collect();
+        for id in come { let mut thing = self.asleep.remove(&id).unwrap(); thing.was = None; self.things.insert(id, thing); }
+        self.rays.forget();
+    }
+
+    pub fn is_asleep(&self, id: i64) -> bool { self.asleep.contains_key(&id) }
+    pub fn level_name(&self) -> &str { if self.level == 0 { &self.project.level } else { &self.project.levels[self.level - 1].name } }
+
+    /// To another level. Everything there is as it was left
+    pub fn go_to(&mut self, name: &str) -> Result<(), String> {
+        let to = if name == self.project.level { 0 } else { 1 + self.project.levels.iter().position(|l| l.name == name).ok_or_else(|| format!("there is no level {name}"))? };
+        if to == self.level { return Ok(()) }
+        let new = self.resting[to].take().ok_or("a level is gone")?;
+        let haze = self.camera().values.get(&22).cloned().unwrap_or(Value::Int(1));
+        let project = &mut self.project;
+        let old = Resting {
+            how: Level {
+                name: String::new(), background: project.background, ambient: project.ambient, fog: project.fog, camera: project.camera.clone(), sky: None, mirror: project.mirror.take(), physics: project.physics.take(),
+            },
+            shine: self.shine.take(), #[cfg(feature = "bodies")] bodies: self.bodies.take(), left: Some((self.things[&CAMERA].at, self.target, haze)), view: self.view, far: self.far,
+        };
+        (project.background, project.ambient, project.fog, project.camera, project.mirror, project.physics) = (new.how.background, new.how.ambient, new.how.fog, new.how.camera, new.how.mirror, new.how.physics);
+        self.resting[self.level] = Some(old);
+        // What the player carries comes along
+        let along: Vec<i64> = self.things.iter().filter(|(id, t)| t.level.is_some() && self.carried(**id)).map(|(id, _)| *id).collect();
+        for id in along { self.things.get_mut(&id).unwrap().level = Some(to) }
+        self.level = to;
+        self.sort_levels();
+        (self.view, self.far, self.shine) = (new.view, new.far, new.shine);
+        #[cfg(feature = "bodies")]
+        { self.bodies = new.bodies; }
+        let first = new.left.is_none();
+        let (at, target, haze) = new.left.unwrap_or((self.project.camera.at.into(), self.project.camera.target.into(), Value::Int(1)));
+        (self.target, self.target_was) = (target, target);
+        let camera = self.things.get_mut(&CAMERA).unwrap();
+        (camera.at, camera.was) = (at, None);
+        camera.values.insert(22, haze);
+        self.lines.clear();
+        if first { self.begin()? }
+        Ok(())
+    }
+
+    /// A material by its name. Those of other levels can have the same one: then the level's name stands before it
+    fn material(&self, name: &str) -> Option<usize> { self.materials.get(&format!("{}/{name}", self.level_name())).or_else(|| self.materials.get(name)).copied() }
 
     /// The number that the next thing gets
     pub fn next_number(&self) -> i64 { self.next }
@@ -230,7 +323,7 @@ impl World {
             values.insert(22, Value::Int(1));                   // W: how much fog there is
         }
         let thing = Thing {
-            kind, at: place.at.into(), turned: place.turned.into(), scale: place.scale.into(), visible: known.is_some_and(|t| !t.hidden), material, values,
+            kind, level: known.filter(|t| !t.everywhere).map(|t| t.level), at: place.at.into(), turned: place.turned.into(), scale: place.scale.into(), visible: known.is_some_and(|t| !t.hidden), material, values,
             path: VecDeque::new(), speed: 0.0, frames: (0.0, f32::MAX, 25.0), frame: 0.0,
             light: known.and_then(|t| t.light.clone()), cloud: known.and_then(|t| t.particles.as_ref()).map(|p| Cloud::new(p, self.next)), words: known.and_then(|t| t.text.as_ref()).map(|t| t.words.clone()), was: None, fixed: None, kept: Cell::new(None),
         };
@@ -323,7 +416,8 @@ impl World {
     pub fn move_all(&mut self, orders: &[f64]) -> usize {
         let mut done = 0;
         for order in orders.chunks_exact(5) {
-            let Some(thing) = self.things.get_mut(&(order[0] as i64)) else { continue };
+            let id = order[0] as i64;
+            let Some(thing) = self.things.get_mut(&id).or_else(|| self.asleep.get_mut(&id)) else { continue };
             let new = Vec3::new(order[2] as f32, order[3] as f32, order[4] as f32);
             match order[1] as u8 { 0 => thing.at = new, 1 => thing.turned = new, _ => thing.scale = new }
             done += 1;
@@ -339,13 +433,12 @@ impl World {
         let yes = Value::Int(1);
         match text(1) {
             "do" => return self.act(text(2), text(3), &args[4.min(args.len())..]),
-            "names" => return Value::Text(std::iter::once("Camera\n".to_string()).chain(self.project.things.iter().map(|t| short(&t.name) + "\n")).collect()),
+            "names" => return Value::Text(std::iter::once("Camera\n".to_string()).chain(self.project.things.iter().enumerate().filter(|(n, t)| self.by_name[&short(&t.name)][0] == *n).map(|(_, t)| short(&t.name) + "\n")).collect()),
+            "level" => return Value::Text(self.level_name().into()),
+            "go to" => return match self.go_to(text(2)) { Ok(()) => yes, Err(problem) => Value::Text(problem) },
             "find" => {
-                let kind = self.by_name.get(text(2)).copied();
-                if kind.is_none() && text(2) != "Camera" {
-                    return Value::Text(String::new());
-                }
-                return Value::Text(self.things.iter().filter(|(_, t)| t.kind == kind).map(|(id, _)| format!("{id} ")).collect());
+                if text(2) == "Camera" { return Value::Text(format!("{CAMERA} ")) }
+                return Value::Text(self.named(text(2)).map(|(id, _)| format!("{id} ")).collect());
             }
             "key" => return Value::Int((self.input.down.contains(&whole(2)) || self.input.tapped.contains(&whole(2))) as i64),
             // All of them at once, and the gamepads together: a tick asks only once, see python/fast.py
@@ -396,7 +489,9 @@ impl World {
             // A value of a material's shader: which material, its name, and new numbers if it changes. Answers its numbers, or nothing
             "shader" => {
                 let given: Vec<f32> = args[4.min(args.len())..].iter().map(|v| v.number() as f32).collect();
-                let (name, with) = (text(2), format!("{} (", text(2)));                       // In the PS1 look a material can be there once more for another kind of thing
+                let own = format!("{}/{}", self.level_name(), text(2));
+                let name = if self.materials.contains_key(&own) { own.as_str() } else { text(2) };
+                let with = format!("{name} (");                       // In the PS1 look a material can be there once more for another kind of thing
                 let mut found = Value::Nothing;
                 for (n, material) in self.project.materials.iter_mut().enumerate().filter(|(_, m)| m.name == name || m.name.starts_with(&with)) {
                     let Some((_, numbers)) = material.values.iter_mut().find(|(v, _)| v == text(3)) else { continue };
@@ -446,7 +541,7 @@ impl World {
             }
             _ => {
                 let id = whole(2);
-                let Some(thing) = self.things.get(&id) else { return Value::Nothing };
+                let Some(thing) = self.things.get(&id).or_else(|| self.asleep.get(&id)) else { return Value::Nothing };
                 match text(1) {
                     "exists" => {}
                     "get" => {
@@ -466,6 +561,7 @@ impl World {
                     }
                     "destroy" if id != CAMERA => {
                         self.things.remove(&id);
+                        self.asleep.remove(&id);
                     }
                     _ => return Value::Nothing,
                 }
@@ -482,10 +578,13 @@ impl World {
         let yes = Value::Int(1);
         match what {
             "create" => {
-                let Some(&kind) = self.by_name.get(name) else { return Value::Nothing };
+                let Some(kinds) = self.by_name.get(name) else { return Value::Nothing };
+                let kind = *kinds.iter().find(|k| self.project.things[**k].level == self.level).unwrap_or(&kinds[0]);
                 let known = &self.project.things[kind];
                 let place = Place { at: [0.0; 3], turned: known.turned, scale: known.scale };
-                return Value::Int(self.add(Some(kind), place));
+                let new = self.add(Some(kind), place);
+                if let Some(thing) = self.things.get_mut(&new).filter(|t| t.level.is_some()) { thing.level = Some(self.level) }
+                return Value::Int(new);
             }
             // The channel (0 for none), how often, volume, side, speed, seconds after its beginning, and a place, a thing there and how far it is heard
             "play" => {
@@ -517,6 +616,14 @@ impl World {
             _ => {}
         }
         let id = values.first().map_or(0, |v| v.number() as i64);
+        // The rules can also look after a thing in another level
+        if let Some(thing) = self.asleep.remove(&id) {
+            if what.starts_with("body ") || matches!(what, "attach" | "detach" | "attached to" | "hit of") { self.asleep.insert(id, thing); return Value::Nothing }
+            self.things.insert(id, thing);
+            let told = self.act(what, name, values);
+            if let Some(thing) = self.things.remove(&id) { self.asleep.insert(id, thing); }
+            return told;
+        }
         // To whom, which bone, a place and angles
         if matches!(what, "attach" | "detach" | "attached to") && self.things.contains_key(&id) {
             return crate::attach::act(self, what, id, number(1) as i64, text(2), Vec3::new(number(3), number(4), number(5)), Vec3::new(number(6), number(7), number(8)));
@@ -541,8 +648,8 @@ impl World {
                 return Value::Text(format!("{w}|{h}|{d}"));
             }
             "ground of" => return kind.and_then(|k| k.solid.clone()).map_or(Value::Nothing, Value::Text),
-            "paint" => match self.materials.get(text(1)) {
-                Some(&n) => thing.material = Some(n),
+            "paint" => match self.material(text(1)) {
+                Some(n) => self.things.get_mut(&id).unwrap().material = Some(n),
                 None => return Value::Nothing,
             },
             "play frames of" => {

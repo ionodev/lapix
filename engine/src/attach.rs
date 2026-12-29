@@ -75,6 +75,7 @@ pub fn follow(world: &mut World) {
     let links = std::mem::take(&mut world.links.all);
     let mut kept = Vec::with_capacity(links.len());
     for link in links {
+        if world.is_asleep(link.what) { kept.push(link); continue }
         if !world.things.contains_key(&link.what) { continue }
         match hang(world, &link, 1.0) {
             Some((at, turn)) => {

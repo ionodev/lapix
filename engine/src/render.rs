@@ -180,7 +180,7 @@ pub struct Renderer {
     places: wgpu::Texture,
     shelves: Vec<Shelf>,
     /// The number of the next thing when they were collected, and all things that can shine
-    lights: (i64, Vec<i64>),
+    lights: ((i64, usize), Vec<i64>),
     /// The corners of everything that has a shape of its own in this picture: one buffer that is filled once
     skins: wgpu::Buffer,
     /// What the next shelf gets
@@ -194,7 +194,8 @@ pub struct Renderer {
     meshes: Vec<Mesh>,
     looks: Vec<Look>,
     pipelines: HashMap<(Way, bool, Option<usize>), wgpu::RenderPipeline>,
-    sky: Option<(wgpu::RenderPipeline, wgpu::BindGroup)>,
+    /// Of each level
+    skies: Vec<Option<(wgpu::RenderPipeline, wgpu::BindGroup)>>,
     world: wgpu::Buffer,
     world_group: wgpu::BindGroup,
     picture: wgpu::Texture,
@@ -377,7 +378,7 @@ impl Renderer {
             cache: None,
         });
 
-        let sky = match &project.sky {
+        let skies = std::iter::once(&project.sky).chain(project.levels.iter().map(|l| &l.sky)).map(|sky| Ok(match sky {
             None => None,
             Some(name) => {
                 let view = read(name)?;
@@ -392,7 +393,7 @@ impl Renderer {
                 let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: None, bind_group_layouts: &[Some(&world_layout), Some(&sky_layout)], immediate_size: 0 });
                 Some((flat(&device, &shader, &layout, "sky_corner", "sky_dot", PICTURE, true, count), group))
             }
-        };
+        })).collect::<Result<Vec<_>, String>>()?;
 
         let [wide, high] = project.size;
         let target = |format, usage, sample_count| {
@@ -424,7 +425,7 @@ impl Renderer {
             quad: 0,
             look_layout,
             places,
-            lights: (-1, vec![]),
+            lights: ((-1, 0), vec![]),
             skins: skins(&device, 1 << 18),
             shelves: vec![],
             open: Default::default(),
@@ -436,7 +437,7 @@ impl Renderer {
             meshes: vec![],
             looks,
             pipelines,
-            sky,
+            skies,
             world,
             world_group,
             picture_view: picture.create_view(&Default::default()),
@@ -581,8 +582,8 @@ impl Renderer {
         let [r, g, b] = project.background.map(|c| c / 255.0);
         let [start, end] = project.fog.unwrap_or([0.0, 1.0]);
         // Eight lamps. If there are more, those that reach nearest to the camera
-        if self.lights.0 != world.next_number() {           // Only new things can bring new lamps
-            self.lights = (world.next_number(), world.things.iter().filter(|(_, t)| t.light.is_some()).map(|(id, _)| *id).collect());
+        if self.lights.0 != (world.next_number(), world.level) {           // Only new things can bring new lamps
+            self.lights = ((world.next_number(), world.level), world.things.iter().filter(|(_, t)| t.light.is_some()).map(|(id, _)| *id).collect());
         }
         let mut lit: Vec<_> = self.lights.1.iter().filter_map(|id| world.things.get(id)).filter(|t| t.visible).filter_map(|t| t.light.as_ref().map(|l| (t, l))).collect();
         let overhead: Vec<Vec3> = lit.iter().filter(|(_, l)| !l.sun).map(|(t, _)| t.at).collect();
@@ -726,7 +727,7 @@ impl Renderer {
         });
         pass.set_bind_group(0, &self.world_group, &[]);
         let sky = world.things.values().any(|t| t.visible && t.kind.is_some_and(|n| matches!(self.shapes[n], Shape::Sky)));
-        if let (Some((pipeline, group)), true) = (&self.sky, sky) {
+        if let (Some((pipeline, group)), true) = (&self.skies[world.level], sky) {
             pass.set_pipeline(pipeline);
             pass.set_bind_group(1, group, &[]);
             pass.draw(0..3, 0..1);

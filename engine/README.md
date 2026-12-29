@@ -41,6 +41,16 @@ cargo test --lib
 
 With `ps1=True`, scenery has its light baked in. `add_light(..., moving=True)` lights it too, such as a lantern that somebody carries.
 
+## Levels
+
+```python
+yard = World(game.frame)
+cellar = World(game.add_level("Cellar"), fog=(40, 160))         # Where the game is built
+lapix.go_to("Cellar", at=(0, 14, 5), looking=(90, 0))           # In the rules
+```
+
+A level keeps its things, bodies, joints and player while somebody is elsewhere. Things and materials in different levels can have the same name.
+
 ## Attaching
 
 ```python
@@ -149,4 +159,4 @@ A browser only tells of a pad after one of its buttons was pressed, and still ne
 
 Playtests press them without a pad: `press("pad start")`, `hold("pad a", 1)`, `stick("left", 0, 1, 2)`, `unplug()`, and `"pad 2 a"` for a second one.
 
-Not there yet: skyboxes, several levels in one game, pasting into a console, and exports to Windows and Mac. A game that uses one of them is not built and says which, except for pasting.
+Not there yet: skyboxes, pasting into a console, and exports to Windows and Mac. A game that uses one of them is not built and says which, except for pasting.

@@ -54,10 +54,10 @@ pub fn new(world: &World) -> Result<Option<Box<Bodies>>, String> {
     let Some(how) = &world.project.physics else { return Ok(None) };
     let mut kinds = HashMap::new();
     for (n, body) in how.bodies.iter().enumerate() {
-        let kind = world.project.things.iter().position(|t| t.name == body.things).ok_or_else(|| format!("a body for the unknown thing {}", body.things))?;
+        let kind = world.project.things.iter().position(|t| t.name == body.things && (t.level == world.level || t.everywhere)).ok_or_else(|| format!("a body for the unknown thing {}", body.things))?;
         kinds.insert(kind, n);
     }
-    let solids = (0..world.project.things.len()).filter(|n| world.project.things[*n].solid.is_some() && !kinds.contains_key(n)).collect();
+    let solids = (0..world.project.things.len()).filter(|n| world.project.things[*n].solid.is_some() && world.project.things[*n].level == world.level && !kinds.contains_key(n)).collect();
     let mut inner = r::PhysicsWorld::new();
     inner.gravity = to(how.gravity.into());
     inner.integration_parameters.dt = TICK;

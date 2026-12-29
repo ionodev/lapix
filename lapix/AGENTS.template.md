@@ -103,6 +103,20 @@ A picture on the screen is a panel: `world.add_panel("Map", 0, 0.3, 0.6, 0.1, "m
 - Shaders of your own in WGSL: guides/shaders.md in the engine's folder.
 - A place made in the level editor (`{lapix} edit .`): `world = game.open_frame("levels/yard.frame3d")` and `world["Door"]`. Don't rewrite these files unasked.
 
+## Several levels
+
+`cellar = World(game.add_level("Cellar"))` makes another level, or a second `game.open_frame(...)`. Call `add_python()` once, after all worlds are finished. Panels, texts and menus are there in all levels. In the rules:
+
+```python
+lapix.go_to("Cellar", at=(0, 14, 5))          # Before the next tick. Without at: where the player was the last time
+lapix.level                                   # "Cellar"
+
+@lapix.on_enter("Cellar")
+def below(): ...                              # Each time the player comes there
+```
+
+A level stays as it was left, and what hangs on the camera comes along. `lapix.objects["Crate"]` finds what is in the level where the player is.
+
 **Bug reports:** F8 in the running game keeps what the user points at. `reports/003.txt` has the note, what is under each mark on `003.png`, everything in view, and the lines with which a playtest comes back to that place. Read the text first, then look at the picture.
 
 ## Playing it yourself
@@ -130,4 +144,3 @@ look(100, 0); picture("turned")                   # 12 degrees to the right
 - `while True` or `time.sleep()` in the rules: the game stands still. Count ticks instead.
 - Object names longer than 23 characters.
 - Python files next to `rules.py` can't be imported in a finished game: keep the rules in one file.
-- One game has one level so far.

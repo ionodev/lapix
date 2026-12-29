@@ -1,8 +1,5 @@
 # Roadmap
 
-## 0.4
-- Several levels in one game
-
 ## 0.5
 - Windows and Mac
 - Exports without compiling

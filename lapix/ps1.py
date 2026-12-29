@@ -67,7 +67,7 @@ class Look:
             return None
         companions = self.world.frame.project.companions
         once = at is not None and len(at) == 3 and isinstance(at[0], (int, float)) and tuple(turned) == (0, 0, 0) and scale in (1, (1, 1, 1))
-        file = os.path.splitext(path)[0] + (".ps1.ply" if once else ".ps1 copies.ply")
+        file = self.world.frame.prefix + os.path.splitext(path)[0] + (".ps1.ply" if once else ".ps1 copies.ply")
         if file not in companions:
             if once:
                 self._scenery.append((path, how["picture"], solid, tuple(at), file))
