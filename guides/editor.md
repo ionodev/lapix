@@ -1,19 +1,29 @@
 # The editor and the debugger
 
 ```bash
-lapix get-monaco         # Once, for the Code page: downloads Monaco, the editor of VS Code (15 MB)
-lapix edit my_game       # Or one file: my_game/levels/town.frame3d
+lapix                    # Your games
+lapix edit my_game       # One game, or one file: my_game/levels/town.frame3d
 ```
 
-The editor opens in your browser, but runs on your computer only. Everything is an ordinary file in the game's folder, so you can use VS Code, PyCharm and git next to it. If a file changed elsewhere, the Code page asks before overwriting it.
+Lapix opens in its own window if the computer has WebKitGTK 4.1 or a Chromium, otherwise in your browser. `--browser` always uses the browser. It runs on your computer only.
 
-| Page | Files | For |
+| Tab | Files | For |
 |---|---|---|
-| Levels | `.frame3d` | Placing models, shapes and lights, seen from above and with a flying camera. |
+| Levels | `.frame3d` | Placing models, shapes and lights, seen from above and with a flying camera |
 | Pictures | `.png` `.jpg` `.bmp` | Drawing and changing textures |
-| Code | `.py` and other texts | Writing, searching, playing and debugging |
+| Code | `.py` and other texts | Writing and searching |
 
-Double-click an object in a frame to jump to the code that uses it; again for the next place.
+| Keys | In every tab |
+|---|---|
+| F5 | Save everything and play, or stop |
+| F6 | Play with the debugger |
+| Ctrl+P | Open a file |
+| Ctrl+S, Ctrl+Shift+S | Save, save everything |
+| Ctrl+Tab, Ctrl+W | Next tab, close the tab (in the own window) |
+
+Everything is an ordinary file in the game's folder, so you can use VS Code, PyCharm and git next to it. If a file changed elsewhere, Lapix asks before overwriting it. While a game runs, saved levels and rules show in it. **Export** puts finished games into the folder `export`.
+
+Double-click an object in a level to jump to the code that uses it; again for the next place.
 
 ## Using a level in a game
 
@@ -52,7 +62,7 @@ A `library.json` in the game's folder can tell what the files alone don't: which
 
 This button copies what is chosen, an area, lines of code or the game's last mistake as short text: names, places, files and the code behind them. See [guides/reports.md](../guides/reports.md).
 
-### A frame that a script makes
+### A level that a script makes
 
 People and a script (or an LLM) can work on the same frame at the same time. The open editor shows every change of the frame, its models and its pictures within two seconds.
 
@@ -64,8 +74,7 @@ A script can give more to its frame: `light` on a thing is its light, and belong
 
 ## The Code page
 
-- **F5** saves everything and plays the game, **F6** plays it with the debugger. The same button stops it.
-- **Ctrl+S** saves, **Ctrl+Shift+S** saves all files, **Ctrl+Shift+F** searches all scripts.
+- **Ctrl+Shift+F** searches all scripts.
 - Suggestions know Lapix and your own objects, also inside the rules.
 - **Features** lists everything a game can do. Search in your own words, such as *jump*, *lamp* or *save game*, and click one to put it into the code with your object's name. It shows what fits at the cursor: making the game, or the rules inside it.
 - Mistakes are marked on their line, both while typing and when the game reports them.
@@ -85,11 +94,9 @@ It reports values, pictures, what the game printed and its mistakes, and exits w
 
 `lapix check GAME.py` finds mistakes without building: names and objects that don't exist, wrong keys, missing files. It can't find mistakes that depend on what happens in the game.
 
-While a game runs, saved levels and rules show in it.
-
 ## Debugging
 
-`lapix run --debug GAME.py` does the same in a terminal. Type `help` for its commands.
+Press **Debug**. `lapix run --debug GAME.py` does the same in a terminal. Type `help` for its commands.
 
 - **Objects**: where everything is. Click one to move, show or hide it.
 - **Values**: watch something like `Player.x`, or any Python expression from your rules.

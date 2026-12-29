@@ -1,6 +1,7 @@
-"""lapix new FOLDER          a small game to start from
+"""lapix                     the editor: your games, levels, code, pictures and playing in one window
+lapix new FOLDER          a small game to start from
 lapix run [--debug] GAME.py  build a game and play it. --debug: watch and change it from the terminal
-lapix edit [LEVEL|FOLDER]    the editors: levels/town.frame3d is a level, made if there is none
+lapix edit [FILE|FOLDER]     the same, with a game or one file of it: levels/town.frame3d is made if there is none. --browser: in your browser
 lapix try LEVEL [FOLDER]     walk around in a level that no game uses yet
 lapix check GAME.py          finds mistakes in a second, without building
 lapix play GAME.py TEST.py   builds the game and plays it as the test says, without a window (see lapix/play.py). TEST.py can be -
@@ -12,71 +13,12 @@ lapix get-monaco             the code editor that the Code page uses (15 MB, onc
 lapix link                   lets every Python script of yours  import lapix"""
 import os
 import runpy
-import shlex
-import shutil
 import site
 import subprocess
 import sys
 
-from . import build, check, debug, editor, monaco, play, pythons
+from . import build, check, debug, editor, monaco, play, pythons, starter
 from .game import Game
-
-STARTER = '''"""A small game: walk with W A S D and the mouse, and collect the lights."""
-from lapix import *
-
-game = Game({name!r}, 960, 540)
-world = World(game.frame, background=(24, 28, 52), ambient=(70, 74, 100), fog=(120, 420))
-grass = world.add_material("grass", (70, 104, 72))
-brick = world.add_material("brick", (150, 92, 74))
-wood = world.add_material("wood", (140, 108, 70))
-shine = world.add_material("shine", (255, 210, 110), glow=(200, 150, 60))
-
-ground = world.add_ground("Ground", 400, 400, material=grass)
-house = world.add_box("House", (60, 36, 40), at=(-30, 18, 70), material=brick)
-crates = world.add_box("Crate", (9, 9, 9), at=[(24, 4.5, 30), (34, 4.5, 34), (28, 13.5, 32)], material=wood)      # Several places make copies
-world.add_sphere("Light", 2.5, at=[(50, 9, 60), (-70, 9, 20), (10, 9, 120)], material=shine)
-world.add_light("Lamp", at=(0, 60, 20), colour=(255, 214, 160), reach=260)
-world.add_textbox("Hint", 12, 12, 190, 24)
-
-world.camera.look((0, 13, -50), (0, 13, 0))                 # Where the player starts, and looks
-world.first_person(ground, house, crates, speed=40)          # What stops the player
-world.add_python("Rules", "rules.py")
-
-if __name__ == "__main__":
-    game.run()
-'''
-
-
-RULES = '''"""What happens in the game. This runs inside it, 60 times a second."""
-import lapix
-found = 0
-
-
-@lapix.at_start
-def begin():
-    lapix.text("Hint").write("Collect the {gold}lights{}")
-
-
-@lapix.every_frame
-def update():
-    global found
-    x, y, z = lapix.player.position
-    for light in lapix.objects["Light"]:
-        light.yaw += 2
-        if abs(light.x - x) < 8 and abs(light.z - z) < 8:
-            light.destroy()
-            found += 1
-            lapix.text("Hint").write("Found: %d of 3" % found if found < 3 else "{gold}All found!{}")
-'''
-
-
-def guide():
-    """What a language model has to know to work on a game. No model has learnt Lapix."""
-    here = os.path.dirname(os.path.abspath(__file__))
-    command = "lapix" if shutil.which("lapix") else os.path.join(os.path.dirname(here), "bin", "lapix")
-    with open(os.path.join(here, "AGENTS.template.md"), encoding="utf-8") as file:
-        return file.read().replace("{lapix}", shlex.quote(command))
-
 
 def game_in(path):
     """Runs a game's file without its own game.run(), and returns its Game."""
@@ -90,13 +32,9 @@ def game_in(path):
 
 
 def main(words):
-    command, rest = (words or [""])[0], words[1:]
+    command, rest = (words or ["edit"])[0], words[1:]
     if command == "new" and len(rest) == 1:
-        os.makedirs(rest[0], exist_ok=True)
-        path = os.path.join(rest[0], "game.py")
-        for name, text in ("game.py", STARTER.format(name=os.path.basename(os.path.abspath(rest[0])))), ("rules.py", RULES), ("AGENTS.md", guide()):
-            with open(os.path.join(rest[0], name), "x", encoding="utf-8") as file:
-                file.write(text)
+        path = starter.make(rest[0])
         print("Made {0}. Play it with:  lapix run {0}\nOr open everything in the editor:  lapix edit {1}".format(path, rest[0]))
     elif command == "run" and len(rest) == 1:
         game_in(rest[0]).run()
@@ -119,8 +57,8 @@ def main(words):
         print(features.listing(" ".join(words), 10 ** 6 if "--all" in marks else 40, rules=True if "--rules" in marks else False if "--making" in marks else None))
     elif command == "export" and rest:
         print("\n".join(game_in(rest[0]).export(*rest[1:])))
-    elif command == "edit" and len(rest) <= 1:
-        editor.edit(*rest)
+    elif command == "edit" and len([w for w in rest if w != "--browser"]) <= 1:
+        editor.edit(*[w for w in rest if w != "--browser"], browser="--browser" in rest)
     elif command == "try" and len(rest) in (1, 2):
         editor.try_out(*rest)
     elif command == "assets":

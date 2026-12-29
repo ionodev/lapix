@@ -4,7 +4,6 @@ import {Renderer, View, SIDES, add, angles, around, cross, dot, hit, long, place
 
 const AXES = ["#f06a5a", "#7ccf5a", "#5aa0f0"], ICONS = {light: "💡", marker: "◆", particles: "✨", text: "T", camera: "🎥"};
 const NAMES = {box: "Box", sphere: "Ball", cylinder: "Cylinder", cone: "Cone", ground: "Ground", terrain: "Landscape", water: "Water", billboard: "Billboard", light: "Lamp", particles: "Particles", text: "Text", marker: "Marker"};
-const ABOUT = {marker: "An invisible place that Python can look up, such as where enemies appear", terrain: "Hills from a picture: black is low, white is high", billboard: "A flat picture that always faces the camera", water: "Moving waves"};
 const LABELS = {file: "File", both_sides: "Both sides", animated: "Animated", pixels: "Sharp pixels", lit: "Lit by lamps", turning: "Mouse speed", smooth_edges: "Smooth edges", far: "Sees as far as", ambient: "Light everywhere", on: "Walks around"};
 const label = name => LABELS[name] || name[0].toUpperCase() + name.slice(1).replace("_", " ");
 
@@ -421,23 +420,22 @@ function refresh() {
   page?.buttons(); stale = true; left(); right();
   document.querySelectorAll("[data-tool]").forEach(b => b.classList.toggle("on", b.dataset.tool === tool)); document.querySelectorAll("[data-views]").forEach(b => b.classList.toggle("on", b.dataset.views === layout));
   $("flat_side").hidden = layout === "3d"; $("flat_side").style.left = layout === "both" ? "calc(50% + 8px)" : "8px";
-  $("hint").textContent = placing ? `Click to place ${placing.name}. Shift: place more. Ctrl: no steps. Esc: stop.` : (chosen.length ? "Drag it or arrow keys: move it. F: go there. End: to the ground. Ctrl+D: copy. Esc: let go." : "Drag or arrow keys: look around. Scroll: closer, away. W A S D Q E: fly, Shift: faster. Click: choose.");
 }
-const button = (name, act, title = "", more = {}) => el("button", {textContent: name, onclick: act, title, ...more});
+const button = (name, act, _ = "", more = {}) => el("button", {textContent: name, onclick: act, ...more});
 
 function left() {
   const side = $("left"), top = side.scrollTop, counts = {}; data().things.forEach(t => counts[t.object] = (counts[t.object] || 0) + 1);
-  const kinds_ = el("div", {className: "tiles"}, ...Object.keys(NAMES).map(kind => button(NAMES[kind], () => new_object(kind), ABOUT[kind] || "", {className: placing?.object.kind === kind && !(placing.name in data().objects) ? "on" : ""})));
+  const kinds_ = el("div", {className: "tiles"}, ...Object.keys(NAMES).map(kind => button(NAMES[kind], () => new_object(kind), "", {className: placing?.object.kind === kind && !(placing.name in data().objects) ? "on" : ""})));
   const placeable = new Set(Object.values(data().objects).filter(o => o.fixed).map(o => o.file));
   const models = start.models.length ? el("div", {className: "list models"}, ...start.models.filter(path => !placeable.has(path)).map(path => el("div", {className: "row" + (placing?.object.file === path ? " on" : "")},
-    button(path.split("/").at(-1), () => new_object("model", {file: path}, path.split("/").at(-1).replace(/\.[^.]*$/, "")), path)))) : el("p", {className: "quiet", textContent: "Put 3D models into the game's folder to see them here."});
+    button(path.split("/").at(-1), () => new_object("model", {file: path}, path.split("/").at(-1).replace(/\.[^.]*$/, "")), path)))) : null;
   const search = el("input", {type: "search", placeholder: "Find", value: filter, "aria-label": "Find an object", style: "width: 100%", oninput() { filter = this.value; left(); const box = side.querySelector("input"); box.focus(); box.setSelectionRange(filter.length, filter.length); }});
   const on = new Set(chosen.map(name_of)), objects = el("div", {className: "list"}, ...Object.entries(data().objects).filter(([name, o]) => !o.fixed && name.toLowerCase().includes(filter.toLowerCase())).map(([name, o]) =>
     el("div", {className: "row" + (on.has(name) || placing?.name === name ? " on" : "")}, button(name + (counts[name] === 1 ? "" : `  ×${counts[name] || 0}`), () => {
       placing = ghost = null; chosen = data().things.flatMap((t, n) => t.object === name ? [n] : []); tab = "chosen"; if (!chosen.length) begin(name, o); else refresh(); }, "Choose every " + name),
       button("+", () => begin(name, o), "Place another " + name, {"aria-label": "Place another " + name}))));
   const camera = el("div", {className: "row" + (on.has("Camera") && chosen[0] === CAMERA ? " on" : "")}, button("Camera (the start)", () => { placing = ghost = null; chosen = [CAMERA]; tab = "chosen"; refresh(); }));
-  side.replaceChildren(el("h2", {textContent: "Add"}), kinds_, el("h2", {}, "Models", button("Library", () => open_file("library"), "Every model and picture of the game, large"), button("↻", files_again, "Look for new files", {"aria-label": "Look for new files"})), models, el("h2", {textContent: "In this frame"}), search, camera, objects);
+  side.replaceChildren(el("h2", {textContent: "Add"}), kinds_, el("h2", {}, "Models", button("Library", () => open_file("library"), "Every model and picture of the game, large"), button("↻", files_again, "Look for new files", {"aria-label": "Look for new files"})), models ?? "", el("h2", {textContent: "In this level"}), search, camera, objects);
   side.scrollTop = top;
 }
 async function files_again() { Object.assign(start, await ask("files")); refresh(); }
@@ -448,7 +446,7 @@ function right() {
   const side = $("right"), top = side.scrollTop;
   const tabs = el("div", {className: "tabs"}, ...[["chosen", "Chosen"], ["materials", "Materials"], ["world", "World"]].map(([id, name]) => button(name, () => { tab = id; refresh(); }, "", {className: tab === id ? "on" : ""})));
   const lost = data().replaced || [], says = v => v === null ? "removed" : Array.isArray(v) ? v.map(x => round(x, 1)).join(", ") : typeof v === "object" ? "changed" : String(v);
-  const news = lost.length ? [el("h2", {textContent: "Your changes that gave way"}), el("p", {className: "quiet", textContent: "The script changed the same thing, so its version counts."}), el("div", {className: "list models"}, ...lost.map(r => el("div", {className: "row"},
+  const news = lost.length ? [el("h2", {textContent: "Your changes that gave way"}), el("div", {className: "list models"}, ...lost.map(r => el("div", {className: "row"},
     button(`${r.name}${r.setting ? " " + r.setting : ""}: ${says(r.yours)} → ${says(r.now)}`, () => { const n = data().things.findIndex(t => t.id === r.name); if (n >= 0) { chosen = [n]; tab = "chosen"; refresh(); focus(); } })))), button("Clear this list", () => { delete data().replaced; work.done(); })] : [];
   numbers = () => {}; side.replaceChildren(tabs, ...news, ...(tab === "chosen" ? chosen_panel() : tab === "materials" ? materials_panel() : world_panel()).filter(Boolean)); side.scrollTop = top;
 }
@@ -480,7 +478,7 @@ const LOWEST = {width: .1, depth: .1, height: .1, radius: .1, size: .1, reach: 1
 
 function chosen_panel() {
   if (placing) return [el("p", {textContent: `Placing ${placing.name}`}), button("Stop", stop_placing)];
-  if (!chosen.length) return [el("p", {className: "quiet", textContent: "Click something in the frame, or add something from the left."}), reference_button(refer, "The area that the flat view shows, with everything in it.")];
+  if (!chosen.length) return [reference_button(refer, "The area that the flat view shows, with everything in it.")];
   if (chosen[0] === CAMERA) return camera_panel();
   const names = [...new Set(chosen.map(name_of))], name = names[0], o = data().objects[name], one = names.length === 1, places = data().things.filter(t => t.object === name).length, made = [];
   if (one) {
@@ -507,7 +505,7 @@ function place_panel(n) {
   return [el("h2", {textContent: "Here"}), ...boxes.map(([, box], k) => field(rows[k][0], box))];
 }
 function camera_panel() {
-  return [el("h2", {textContent: "Camera"}), el("p", {className: "quiet", textContent: "Where the game starts, and which way it looks."}), ...place_panel(CAMERA),
+  return [el("h2", {textContent: "Camera"}), ...place_panel(CAMERA),
     el("div", {className: "buttons"}, button("Put it where I am", () => { data().camera = {at: spaces.at.map(v => round(v, 2)), turned: spaces.turned.map(v => round(v, 2))}; work.done(); }), button("Look through it", () => { spaces.at = [...thing(CAMERA).at]; spaces.turned = [...thing(CAMERA).turned]; if (layout === "flat") layout = "both"; refresh(); }), reference_button(refer, "Where the game starts.")),
     el("h2", {textContent: "Player"}), ...Object.keys(data().player).filter(k => k === "on" || data().player.on).map(k => setting(data().player, k, k === "turning" ? {step: .01} : {}))];
 }

@@ -14,7 +14,7 @@ import threading
 import urllib.parse
 import webbrowser
 
-from .. import assets, build, debug, frame3d, models, monaco
+from .. import assets, build, debug, frame3d, models, monaco, pythons, starter, window
 from . import code, features, references
 
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
@@ -38,13 +38,20 @@ def game_folder(path):
 class Editor:
     """What the pages can ask for. Everything stays inside the game's folder."""
 
-    def __init__(self, folder):
-        self.folder, self.key = os.path.realpath(folder), secrets.token_urlsafe(16)
+    def __init__(self, folder=None):
+        self.key = secrets.token_urlsafe(16)
+        self.enter(folder)
+
+    def enter(self, folder):
+        """Another game. None: no game yet, and the page asks for one."""
+        self.folder = folder and os.path.realpath(folder)
         self.program, self.lines, self.lock = None, [], threading.Lock()
         self.making, self.make_again, self.trouble = None, False, ""
         self.count, self.debugging, self.asked, self.answers, self.answered = 0, False, 0, {}, threading.Condition()
 
     def path(self, name):
+        if not self.folder:
+            raise ValueError("no game is open")
         whole = os.path.realpath(os.path.join(self.folder, name))
         if os.path.commonpath([whole, self.folder]) != self.folder:
             raise ValueError("%s is outside the game's folder" % name)
@@ -68,6 +75,50 @@ class Editor:
             return str(os.stat(self.path(name)).st_mtime_ns)
         except FileNotFoundError:
             return ""
+
+    # -- Which game: the start page
+    def get_start(self):
+        """The games that were open last, and whether everything is there that has to be downloaded once."""
+        games = [{"path": path, "name": os.path.basename(path)} for path in _recent() if os.path.isdir(path)]
+        return {"open": bool(self.folder), "games": games, "place": os.path.join(os.path.expanduser("~"), "Lapix"), "home": os.path.expanduser("~")}
+
+    def get_folders(self, path):
+        """What is in a folder of this computer, to choose a game."""
+        path = os.path.abspath(os.path.expanduser(path))
+        found = []
+        with os.scandir(path) as all_:
+            for one in all_:
+                try:
+                    if one.is_dir() and not one.name.startswith("."):
+                        found.append({"name": one.name, "path": one.path, "game": _is_game(one.path)})
+                except OSError:
+                    continue
+        return {"path": path, "above": os.path.dirname(path), "game": _is_game(path), "folders": sorted(found, key=lambda f: (not f["game"], f["name"].lower()))}
+
+    def do_open_game(self, folder):
+        if not os.path.isdir(folder):
+            raise ValueError("%s isn't there" % folder)
+        self.do_stop()
+        self.enter(folder)
+        _remember(self.folder)
+        return {}
+
+    def do_new_game(self, folder):
+        folder = os.path.abspath(os.path.expanduser(folder))
+        if os.path.isdir(folder) and os.listdir(folder):
+            raise ValueError("%s isn't empty" % folder)
+        starter.make(folder)
+        return self.do_open_game(folder)
+
+    def do_show_folder(self, folder=""):
+        """In the computer's own file manager."""
+        subprocess.Popen(["xdg-open", self.path(folder)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        return {}
+
+    def do_fetch(self, what):
+        """Downloads what the program needs once: "monaco" for the code, "python" for games in the browser."""
+        {"monaco": monaco.fetch, "python": pythons.fetch}[what]()
+        return {}
 
     # -- What pages ask for: get_... and do_..., with their words as arguments
     def get_files(self):
@@ -281,7 +332,9 @@ class Editor:
         for name, text in code.Project(self).scripts().items():
             if re.search(r"\blapix\b", text) and "Game(" in text:
                 found.append(name)
-        return {"games": sorted(found, key=lambda name: (name != "game.py", name)), "monaco": monaco.ready()}
+        return {"games": sorted(found, key=lambda name: (name != "game.py", name)), "monaco": monaco.ready(), "web": pythons.ready("web")}
+
+    def get_scripts(self, file): return self.scripts_for(file)
 
     # -- Playing
     def scripts_for(self, file):
@@ -298,14 +351,22 @@ class Editor:
                     found.append(name)
         return found
 
+    def do_export(self, script, targets):
+        """A finished game, in the folder export."""
+        if not targets or set(targets) - {"linux", "web"}:
+            raise ValueError("choose what to export for")
+        return self._start(["export", self.path(script), *targets])
+
     def do_play(self, file="", script="", debugging=False):
+        return self._start(["run", *["--debug-editor"] * debugging, self.path(script)] if script else ["try", self.path(file), self.folder], debugging)
+
+    def _start(self, words, debugging=False):
         making = self.making
         if making:                                                            # The game needs what the last save changed
             making.join(180)
         with self.lock:
             if self.program and self.program.poll() is None:
                 raise ValueError("the game is still running")
-            words = ["run", *["--debug-editor"] * debugging, self.path(script)] if script else ["try", self.path(file), self.folder]
             self.lines, self.debugging, self.answers = [], debugging, {}
             self.program = subprocess.Popen([sys.executable, "-u", "-m", "lapix", *words], cwd=self.folder, stdin=subprocess.PIPE if debugging else subprocess.DEVNULL,
                                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", start_new_session=True,
@@ -361,9 +422,39 @@ class Editor:
         return {}
 
     def get_status(self, file=""):
-        running = bool(self.program and self.program.poll() is None)
-        return {"playing": running, "failed": bool(self.program and not running and self.program.returncode not in (0, -15)), "lines": self.lines[-60:], "making": bool(self.making), "trouble": self.trouble,
-                "changed": self.changed(file) if file else "", "scripts": self.scripts_for(file) if file else []}
+        return {"making": bool(self.making), "trouble": self.trouble, "changed": self.changed(file) if file else ""}
+
+
+GAMES = os.path.join(os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config"), "lapix", "games.json")
+
+
+def _recent():
+    """The folders of the games that were open, the last one first."""
+    try:
+        with open(GAMES, encoding="utf-8") as file:
+            return [path for path in json.load(file) if isinstance(path, str)]
+    except (OSError, ValueError):
+        return []
+
+
+def _remember(folder):
+    known = [folder, *(path for path in _recent() if path != folder)][:20]
+    os.makedirs(os.path.dirname(GAMES), exist_ok=True)
+    build.replace(GAMES, json.dumps(known, ensure_ascii=False, indent=1).encode())
+
+
+def _is_game(folder):
+    """Whether a script in it makes a Game."""
+    try:
+        for name in os.listdir(folder)[:300]:
+            if name.endswith(".py"):
+                with open(os.path.join(folder, name), encoding="utf-8", errors="replace") as file:
+                    text = file.read(1 << 18)
+                if re.search(r"\blapix\b", text) and "Game(" in text:
+                    return True
+    except OSError:
+        pass
+    return False
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -446,7 +537,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.answer(200, (mimetypes.guess_type(name)[0] or "text/plain") + "; charset=utf-8", file.read())
 
 
-def serve(folder, port=0):
+def serve(folder=None, port=0):
     """Starts the server and returns it with its address."""
     editor = Editor(folder)
     handler = type("Handler", (Handler,), {"editor": editor})
@@ -466,25 +557,34 @@ def try_out(path, folder=None):
     game.run()
 
 
-def edit(path=".", show=True, port=0):
-    """Opens a frame in its editor, or a list of everything in a game's folder. Works until Ctrl+C."""
-    path = os.path.abspath(path)
-    folder = path if os.path.isdir(path) else game_folder(path)
-    if not os.path.isdir(path) and os.path.splitext(path)[1].lower() not in PAGES:
+def edit(path=None, show=True, port=0, browser=False):
+    """Opens a game or one of its files in the editor. Works until the window is closed, or Ctrl+C. browser: a page of your browser instead of a window."""
+    if path is None:
+        path = "." if _is_game(".") else None
+    path = path and os.path.abspath(path)
+    folder = path and (path if os.path.isdir(path) else game_folder(path))
+    if path and not os.path.isdir(path) and os.path.splitext(path)[1].lower() not in PAGES:
         raise ValueError("%s: the editor knows folders and files that end in %s" % (path, " or ".join(sorted(PAGES))))
     server, address = serve(folder, port)
-    if os.path.isdir(path):
-        address += "?" + urllib.parse.urlencode({"k": server.editor.key})
-    else:
+    words = {"k": server.editor.key}
+    if path and not os.path.isdir(path):
         file = os.path.relpath(path, folder).replace(os.sep, "/")
         if not os.path.exists(path):
             server.editor.do_new(file)
             print("Made", path)
-        address += "?" + urllib.parse.urlencode({"open": file, "k": server.editor.key})
+        words = {"open": file, **words}
+    if folder and _is_game(folder):
+        _remember(server.editor.folder)
+    address += "?" + urllib.parse.urlencode(words)
     print("The editor is at %s\nPress Ctrl+C here to close it." % address, flush=True)
-    if show:
+    shown = show and not browser and window.show(address)
+    if shown:
+        threading.Thread(target=lambda: (shown.wait(), server.shutdown()), daemon=True).start()
+    elif show:
         webbrowser.open(address)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
-        server.editor.do_stop()
+        if shown:
+            shown.terminate()
+    server.editor.do_stop()

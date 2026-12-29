@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><title>Code</title><link rel="stylesheet" href="/static/common.css">
 <style>
 .work { grid-template-columns: 220px minmax(0, 1fr); height: calc(100vh - 42px); }
-.middle { display: grid; grid-template-rows: 32px minmax(80px, 1fr) var(--below, 230px); min-width: 0; min-height: 0; } .middle.wide { grid-template-rows: 32px minmax(80px, 1fr) 33px; }
+.middle { display: grid; grid-template-rows: 32px minmax(80px, 1fr); min-width: 0; min-height: 0; }
 #open { display: flex; align-items: end; gap: 2px; padding: 0 6px; border-bottom: 1px solid var(--line); overflow-x: auto; }
 #open div { display: flex; border-radius: 5px 5px 0 0; height: 29px; align-items: center; } #open div.on { background: var(--raised); } #open button { background: none; border: 0; } #open .close { color: var(--quiet); padding: 2px 7px 2px 0; }
 #code { min-height: 0; min-width: 0; } .below { border-top: 1px solid var(--line); background: var(--panel); display: grid; grid-template-rows: 32px minmax(0, 1fr); min-height: 0; position: relative; }
@@ -22,8 +22,6 @@ tbody tr { cursor: pointer; } tbody tr:hover { background: var(--raised); } tbod
 .missing { padding: 30px; max-width: 520px; } code { background: var(--raised); padding: 1px 5px; border-radius: 3px; }
 </style></head>
 <body>
-<header class="bar"><strong id="title">Code</strong><button id="save">Save</button><span class="set"><button id="undo">Undo</button><button id="redo">Redo</button></span><button id="search">Search</button><button id="refer" title="The chosen lines, or the one with the cursor: file, numbers, code and the mistakes marked there. Nothing is sent: paste it where you like">Copy for Claude</button><button id="features" title="Everything a game can do. Click one to put it into the code (Ctrl+Space suggests what fits)">Features</button>
-<span class="gap"></span><select id="game" aria-label="Which game to play"></select><button id="debug" title="Plays it with everything visible below: pause, step, watch and change values (F6)">Debug</button><button id="play" class="on" title="Saves everything and plays the game (F5)">Play</button></header>
-<div class="work"><nav class="side" id="left"></nav><main class="middle" id="middle"><div id="open" role="tablist"></div><div id="code"></div>
-<section class="below"><div id="grip"></div><div class="heads" id="heads"></div><div id="panel"></div></section></main></div>
+<header class="bar"><strong id="title">Code</strong><button id="save">Save</button><span class="set"><button id="undo">Undo</button><button id="redo">Redo</button></span><button id="search">Search</button><button id="refer">Copy for Claude</button><button id="features">Features</button></header>
+<div class="work"><nav class="side" id="left"></nav><main class="middle" id="middle"><div id="open" role="tablist"></div><div id="code"></div></main></div>
 <script type="module" src="/static/code.js"></script></body></html>

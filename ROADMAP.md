@@ -5,7 +5,6 @@
 - Exports without compiling
 
 ## 0.7
-- One program for levels, code, pictures and playing
 - Events, for games without code
 
 ## 1.0

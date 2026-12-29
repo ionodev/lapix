@@ -54,9 +54,12 @@ lapix get-python
 ## Use
 
 ```bash
+lapix
+```
+
+```bash
 lapix new my_game
 lapix run my_game/game.py
-lapix edit my_game
 lapix export my_game/game.py linux web
 ```
 

@@ -1,54 +1,7 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Lapix</title><link rel="stylesheet" href="/static/common.css">
-<style>
-body { display: grid; grid-template-rows: 36px minmax(0, 1fr); }
-#tabs { display: flex; align-items: end; gap: 2px; padding: 4px 8px 0; background: var(--back); border-bottom: 1px solid var(--line); overflow-x: auto; }
-#tabs div { display: flex; align-items: center; border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0; height: 31px; } #tabs div.on { background: var(--panel); border-color: var(--line); }
-#tabs button { background: none; border: 0; } #tabs .close { color: var(--quiet); padding: 2px 8px 2px 0; }
-#pages { position: relative; min-height: 0; } #pages > * { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
-main { overflow: auto; padding: 5vh 20px; } main > div { max-width: 860px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 48px; align-items: start; }
-h1 { font-size: 22px; margin: 0 0 10px; grid-column: 1 / -1; } h2 { font-size: 14px; margin: 18px 0 8px; } a { color: var(--accent); } li { margin: 4px 0; } ul { padding-left: 18px; margin: 0 0 10px; }
-form { display: flex; gap: 6px; } form input { flex: 1; }
-</style></head>
-<body><nav id="tabs" aria-label="Open files"></nav><div id="pages"><main id="home"><div><h1 id="name">Lapix</h1>
-<section><h2>Levels</h2><ul id="frames"></ul><form id="new"><input id="path" value="levels/new" aria-label="New level"><button>Make a level</button></form></section>
-<section><h2>Code</h2><ul id="scripts"></ul></section>
-<section><h2>Library</h2><p><a id="library" href="#">Every model and texture</a>, to look at and search</p></section>
-<section><h2>Pictures</h2><ul id="pictures"></ul><form id="draw"><input id="picture" value="pictures/new" aria-label="New picture"><button>Draw one</button></form></section>
-</div></main></div>
-<script type="module">
-import {$, ask, send, el, tell, page_address, words} from "/static/common.js";
-const tabs = new Map(); let shown = "", game = "Lapix";          // file, or "code" for all the code: {name, page}
-const is_code = file => /\.(py|txt|md|json|toml|ini|cfg|csv)$/i.test(file);
-const title_of = tab => tab.page.contentDocument?.title || "", dirty = tab => title_of(tab).startsWith("• ");
-function draw() {
-  const one = (id, name, tab) => el("div", {className: id === shown ? "on" : ""}, el("button", {textContent: (tab && dirty(tab) ? "• " : "") + name, title: id, onclick() { show(id); }}), tab ? el("button", {className: "close", textContent: "×", "aria-label": "Close " + name, onclick() { close(id); }}) : null);
-  const now = [one("", game), ...[...tabs].map(([id, tab]) => one(id, tab.name, tab))], box = $("tabs"), text = now.map(n => n.outerHTML).join();
-  if (box.dataset.now !== text) { box.dataset.now = text; box.replaceChildren(...now); }
-}
-function show(id) { shown = tabs.has(id) ? id : ""; $("home").hidden = !!shown; for (const [other, tab] of tabs) tab.page.hidden = other !== shown; draw(); if (shown) tabs.get(shown).page.contentWindow.focus(); else list(); }
-function close(id) { const tab = tabs.get(id); if (dirty(tab) && !confirm(`${tab.name} has changes that aren't saved. Close it without them?`)) return; tab.page.remove(); tabs.delete(id); show([...tabs.keys()].at(-1) || ""); }
-export function open_file(file, line = 0) {
-  const id = is_code(file) ? "code" : file;
-  if (tabs.has(id)) { if (id === "code") tabs.get(id).page.contentWindow.postMessage({goto: file, line}, location.origin); return show(id); }
-  const page = el("iframe", {src: page_address(file) + (line ? "&line=" + line : ""), title: file, allow: "clipboard-read; clipboard-write"});
-  page.onload = () => { if (shown === id) page.contentWindow.focus(); }; tabs.set(id, {name: id === "code" ? "Code" : file === "library" ? "Library" : file.split("/").at(-1), page}); $("pages").append(page); show(id);
-}
-addEventListener("message", e => { if (e.origin === location.origin && e.data?.open) open_file(e.data.open, e.data.line); });
-setInterval(draw, 500);
-const entry = f => el("li", {}, el("a", {href: page_address(f), textContent: f, onclick(e) { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); open_file(f); }}));
-async function list() {
-  try {
-    const known = await ask("files"), none = text => [el("li", {className: "quiet", textContent: text})]; game = known.name; $("name").textContent = document.title = game; draw();
-    $("frames").replaceChildren(...known.frames.length ? known.frames.map(entry) : none("None yet")); $("scripts").replaceChildren(...known.scripts.length ? known.scripts.map(entry) : none("None yet"));
-    $("pictures").replaceChildren(...known.pictures.map(entry));
-  } catch (problem) { tell(problem.message, true); }
-}
-for (const [form, name, kind] of [["new", "path", ".frame3d"], ["draw", "picture", ".png"]]) $(form).onsubmit = async e => {
-  e.preventDefault(); const path = $(name).value.trim().replace(/\.(frame3d|png)$/, "") + kind;
-  try { await send("new", {file: path}); open_file(path); } catch (problem) { tell(problem.message, true); }
-};
-$("library").onclick = e => { e.preventDefault(); open_file("library"); };
-await list(); if (words.get("open")) open_file(words.get("open"));
-window.shell = {tabs, open_file, show, close};               // For tests
-</script></body></html>
+<html lang="en"><head><meta charset="utf-8"><title>Lapix</title><link rel="icon" href="/static/icon.png"><link rel="stylesheet" href="/static/common.css"><link rel="stylesheet" href="/static/home.css"></head>
+<body><header id="top"><nav id="tabs" aria-label="Open files"></nav><div id="run"><select id="game" aria-label="What is played"></select><button id="export">Export</button><button id="debug">Debug</button><button id="play" class="on">Play</button></div></header>
+<div id="pages"><main id="home"></main></div>
+<section id="below"><div id="grip"></div><div id="heads"></div><div id="panel"></div></section>
+<dialog id="ask"></dialog>
+<script type="module" src="/static/home.js"></script></body></html>

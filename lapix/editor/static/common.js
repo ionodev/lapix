@@ -21,11 +21,11 @@ export const send = async (name, given = {}) => answer(await fetch("/api/" + nam
 export const picture_address = path => `/picture?path=${encodeURIComponent(path)}&k=${key}`;
 export const page_address = path => `/edit?file=${encodeURIComponent(path)}&k=${key}`;
 
-// Shows a file in its editor: in a tab of the window that all editors share, or in a new one when this page stands alone
-export function open_file(path, line = 0) {
-  if (parent !== window) parent.postMessage({open: path, line}, location.origin);
-  else open(page_address(path) + (line ? "&line=" + line : ""), "_blank");
-}
+// A page belongs into the window, see home.js. alone: for tests
+const alone = words.has("alone");
+if (file && parent === window && !alone) { location.replace("/?" + new URLSearchParams({k: key, open: file, line: words.get("line") || 0})); await new Promise(() => {}); }
+if (file && !alone) addEventListener("keydown", e => parent.shell.pressed(e), true);
+export function open_file(path, line = 0) { if (alone) open(page_address(path), "_blank"); else parent.shell.open_file(path, line); }
 // Goes to the code that has to do with an object. Again: to the next place
 const visits = {};
 export async function open_code(name) {
@@ -56,7 +56,7 @@ export async function copy_reference(what, given = {}) {
     tell(`Copied for Claude: ${text.split("\n")[0]}`); return text;
   } catch (problem) { tell(problem.message, true); }
 }
-export const reference_button = (act, title) => el("button", {textContent: "Copy for Claude", title: title + " Nothing is sent: paste it where you like", onclick: act});
+export const reference_button = act => el("button", {textContent: "Copy for Claude", onclick: act});
 
 // The document that is edited, with undo. Change it, then call done(). name groups steps like dragging into one.
 export class Work {
@@ -91,7 +91,7 @@ export function clicks(e) { const by = rolled(e); if (by * rest < 0) rest = 0; r
 // --- Fields. Each calls change(value, final): final is false while a number is being dragged ---
 export const round = (n, places = 4) => +(+n).toFixed(places) + 0;
 export function number(value, change, {step = 1, low = -Infinity, high = Infinity, whole = false, label = ""} = {}) {
-  const box = el("input", {type: "text", inputMode: "decimal", value: round(value), title: "Drag sideways to change it", "aria-label": label});
+  const box = el("input", {type: "text", inputMode: "decimal", value: round(value), "aria-label": label});
   const fit = n => { n = Math.min(high, Math.max(low, n)); return whole ? Math.round(n) : round(n); };
   const read = () => { const n = parseFloat(box.value.replace(",", ".")); return Number.isFinite(n) ? fit(n) : null; };
   box.onchange = () => { const n = read(); if (n === null) box.value = round(value); else { value = n; box.value = n; change(n, true); } };
@@ -125,13 +125,13 @@ export const choose = (value, options, change, label = "") => {
   const box = el("select", {"aria-label": label, onchange() { change(list[this.selectedIndex][0], true); }}, ...list.map(([v, name]) => el("option", {textContent: name, value: v})));
   box.selectedIndex = list.findIndex(([v]) => v === value); return box;
 };
-export const field = (name, box, title = "") => el("label", {className: "field", title}, el("span", {textContent: name}), box);
+export const field = (name, box) => el("label", {className: "field"}, el("span", {textContent: name}), box);
 
 export const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) && document.activeElement.type !== "checkbox";
 
 // Opens a picture in its own editor, and makes new ones there
 const drawable = path => /\.(png|jpe?g|bmp)$/i.test(path);
-export const edit_button = path => drawable(path) ? el("button", {textContent: "Edit the picture", title: "Opens the picture editor", onclick() { open_file(path); }}) : null;
+export const edit_button = path => drawable(path) ? el("button", {textContent: "Edit the picture", onclick() { open_file(path); }}) : null;
 export async function new_picture(usual, more = {}) {
   let path = prompt("The new picture's file:", usual); if (!path) return null;
   path = path.trim().replace(/\.png$/, "") + ".png";
@@ -139,12 +139,11 @@ export async function new_picture(usual, more = {}) {
   open_file(path); return path;
 }
 
-// --- Saving, playing and noticing that someone else changed the file. The page has the buttons save, play, undo and redo ---
+// --- Saving, and noticing that someone else changed the file. The page has the buttons save, undo and redo ---
 // pack turns the work into what is sent, if that is more than its data. merge(now, base, versions, theirs) brings together what
 // was changed here and elsewhere, instead of asking which of them counts; busy() says that this isn't the moment.
 export function session(work, changed, load, pack = data => ({data}), {merge, busy, status} = {}) {
-  const plays = !!$("play");
-  let playing = false, log = null, closed = true, asked = false;
+  let asked = false;
   async function save(force = false) {
     pack.before?.(); const text = work.now;
     try {
@@ -161,18 +160,6 @@ export function session(work, changed, load, pack = data => ({data}), {merge, bu
     $("save").disabled = !work.dirty; $("undo").disabled = !work.past.length; $("redo").disabled = !work.future.length;
     document.title = (work.dirty ? "• " : "") + file;
   }
-  async function play() {
-    if (playing) return send("stop").catch(problem => tell(problem.message, true));
-    if (work.dirty && !await save()) return;
-    try { await send("play", {file, script: $("script").value}); closed = false; look(); } catch (problem) { tell(problem.message, true); }
-  }
-  function show_log(now) {
-    if (closed) { log?.remove(); log = null; return; }
-    if (!log) { log = el("section", {className: "log"}, el("header", {}, el("span"), el("button", {textContent: "Close", onclick() { closed = true; show_log(now); }})), el("pre")); document.body.append(log); }
-    const text = now.lines.join("\n"), pre = log.querySelector("pre");
-    log.querySelector("span").textContent = now.playing ? "Building and playing" : now.failed ? "It didn't work" : "The game was closed";
-    if (pre.textContent !== text) { pre.textContent = text; pre.scrollTop = pre.scrollHeight; }
-  }
   async function take() {                                // What someone else changed, together with what was changed here
     const fresh = await load(), before = work.now;
     const made = await merge(JSON.parse(work.saved), [before, ...work.past.slice(-20).reverse()].map(v => JSON.parse(v)), fresh.data);
@@ -181,8 +168,7 @@ export function session(work, changed, load, pack = data => ({data}), {merge, bu
   }
   async function look() {
     let now;
-    try { now = await ask("status", {file}); } catch { if (plays) { $("play").disabled = true; $("play").textContent = "The editor was closed"; } return; }
-    if (plays) show_play(now);
+    try { now = await ask("status", {file}); } catch { return; }
     status?.(now);
     if (merge) { if (now.changed && now.changed !== changed && !busy?.()) try { await take(); } catch (problem) { tell(problem.message, true); } return; }
     if (now.changed && now.changed !== changed && !asked) {
@@ -190,17 +176,7 @@ export function session(work, changed, load, pack = data => ({data}), {merge, bu
       else { asked = true; tell("The file was changed outside the editor. Saving will ask before it overwrites that.", true); }
     }
   }
-  function show_play(now) {
-    playing = now.playing; $("play").disabled = false; $("play").textContent = playing ? "Stop" : "Play"; $("play").classList.toggle("on", !playing);
-    const scripts = ["", ...now.scripts], box = $("script");
-    if (box.dataset.known !== JSON.stringify(scripts)) {
-      box.dataset.known = JSON.stringify(scripts);
-      box.replaceChildren(...scripts.map(s => el("option", {value: s, textContent: s || "only this frame"})));
-      if (now.scripts.length) box.value = now.scripts[0];
-    }
-    show_log(now);
-  }
-  $("save").onclick = () => save(); if (plays) $("play").onclick = play; $("undo").onclick = () => work.undo(); $("redo").onclick = () => work.redo();
+  $("save").onclick = () => save(); $("undo").onclick = () => work.undo(); $("redo").onclick = () => work.redo();
   addEventListener("keydown", e => {
     if (!(e.ctrlKey || e.metaKey)) return;
     const k = e.key.toLowerCase();
@@ -209,6 +185,7 @@ export function session(work, changed, load, pack = data => ({data}), {merge, bu
     else if (!typing() && k === "y") { e.preventDefault(); work.redo(); }
   });
   addEventListener("beforeunload", e => { if (work.dirty) e.preventDefault(); });
+  window.page = {dirty: () => work.dirty, save_all: () => save()};
   setInterval(look, 1200); look(); buttons();
   return {buttons, save};
 }

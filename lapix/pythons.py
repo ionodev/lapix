@@ -26,6 +26,10 @@ LIBRARIES = "libbz2.so.1.0", "libexpat.so.1", "libffi.so.8", "liblzma.so.5", "li
 LEFT_OUT = {"test", "tests", "tkinter", "turtle.py", "idlelib", "ensurepip", "venv", "curses", "dbm", "sqlite3", "lib-dynload", "site-packages", "dist-packages", "__pycache__", "pydoc_data", "sitecustomize.py", "lib2to3"}
 
 
+def ready(target):
+    return os.path.isdir(os.path.join(build.READY, "python-" + target)) or os.path.isdir(os.path.join(FOLDER, target))
+
+
 def folder(target):
     """Where the Python for "linux" or "web" is. The one for Linux is collected the first time a game is exported."""
     ready = os.path.join(build.READY, "python-" + target)

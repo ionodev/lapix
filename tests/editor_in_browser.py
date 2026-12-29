@@ -32,7 +32,7 @@ def main(pictures):
         assert text.startswith(starts) and all(word in text for word in words), (starts, words)
         browser.run("document.querySelector('.toast').remove()")
     try:
-        browser.do("WebDriver:Navigate", url=address + "edit?file=levels/town.frame3d&k=" + server.editor.key)
+        browser.do("WebDriver:Navigate", url=address + "edit?file=levels/town.frame3d&alone=1&k=" + server.editor.key)
         browser.until("window.editor && editor.renderer")
         browser.press("Copy for Claude")
         copied("An area of levels/town.frame3d: x ", "Crate#1 at (0, 2, 10)")
@@ -43,19 +43,14 @@ def main(pictures):
         browser.run("editor.chosen = [0, 1]")
         browser.press("Copy for Claude")
         copied("An area of levels/town.frame3d: x -2 to 5", "Chosen:\n  Crate#1")
-        browser.do("WebDriver:Navigate", url=address + "edit?file=game.py&line=10&k=" + server.editor.key)
+        browser.do("WebDriver:Navigate", url=address + "edit?file=game.py&line=10&alone=1&k=" + server.editor.key)
         browser.until("window.editor?.state?.shown || document.querySelector('.missing')")
         if browser.run("return !!document.querySelector('.missing')"):
             return print("The code page needs  lapix get-monaco")
         browser.until("editor.editor.getPosition().lineNumber === 10")
         browser.press("Copy for Claude")
         copied("game.py, line 10, in update()\n 10      crate.x += 1\n")
-        server.editor.lines = ["Traceback (most recent call last):", '  File "%s/game.py", line 10, in update' % server.editor.folder, "AttributeError: no x"]
-        server.editor.count = 3
-        browser.until("document.querySelectorAll('#heads button').length > 4")
-        browser.picture(os.path.join(pictures, "mistake.png"))
-        browser.do("WebDriver:ElementClick", id=next(iter(browser.do("WebDriver:FindElement", using="css selector", value="#heads button:last-child")["value"].values())))
-        copied("A mistake of the game:", "AttributeError: no x", ">10      crate.x += 1")
+        browser.picture(os.path.join(pictures, "code.png"))
         print("Everything went well")
     finally:
         browser.close()

@@ -132,15 +132,14 @@ addEventListener("keyup", e => { if (e.key === " ") space = false; });
 function use(which) { if (which !== "select") finish(); tool = which; refresh(); }
 
 // --- Panels ---------------------------------------------------------------------------------------------
-const button = (name, act, title = "", more = {}) => el("button", {textContent: name, onclick: act, title, ...more});
+const button = (name, act, _ = "", more = {}) => el("button", {textContent: name, onclick: act, ...more});
 const TOOLS = {pencil: "Pencil", eraser: "Eraser", line: "Line", box: "Rectangle", ellipse: "Ellipse", fill: "Fill", pick: "Take colour", select: "Select"};
-const HINTS = {pencil: "Left and right button draw with the two colours. Alt+click takes a colour.", select: "Drag around something, then drag it. Ctrl+C, Ctrl+V: copy, also to other pictures.", line: "Shift: straight.", box: "Shift: a square.", ellipse: "Shift: a circle."};
 const PALETTE = ["#000000", "#1d2b53", "#7e2553", "#008751", "#ab5236", "#5f574f", "#c2c3c7", "#ffffff", "#ff004d", "#ffa300", "#ffec27", "#00e436", "#29adff", "#83769c", "#ff77a8", "#ffccaa", "#291814", "#422136", "#125359", "#742f29", "#49333b", "#a28879", "#f3ef7d", "#be1250", "#ff6c24", "#a8e72e", "#00b543", "#065ab5", "#754665", "#ff6e59", "#ff9d81", "#2e2e38"];
 const parse = h => [1, 3, 5].map(n => parseInt(h.slice(n, n + 2), 16));
 function left() {
   const side = $("left"), top = side.scrollTop, p = pic();
   const one = (c, set, name) => field(name, el("div", {className: "many"}, el("input", {type: "color", value: hex(c.slice(0, 3)), "aria-label": name, onchange() { set([...parse(this.value), c[3] || 255]); refresh(); }}), number(c[3], v => { set([...c.slice(0, 3), v]); refresh(); }, {low: 0, high: 255, whole: true, label: name + " visibility"})), "The number is how visible it is: 0 to 255");
-  const palette = el("div", {className: "palette"}, ...PALETTE.map(h => el("button", {style: `background: ${h}`, title: "Right click: second colour", "aria-label": h, onclick() { ink = [...parse(h), 255]; refresh(); }, oncontextmenu(e) { e.preventDefault(); other = [...parse(h), 255]; refresh(); }})));
+  const palette = el("div", {className: "palette"}, ...PALETTE.map(h => el("button", {style: `background: ${h}`, "aria-label": h, onclick() { ink = [...parse(h), 255]; refresh(); }, oncontextmenu(e) { e.preventDefault(); other = [...parse(h), 255]; refresh(); }})));
   const parts = [el("h2", {textContent: "Tools"}), el("div", {className: "tools"}, ...Object.entries(TOOLS).map(([id, name]) => button(name, () => use(id), Object.keys(KEYS).find(k => KEYS[k] === id).toUpperCase(), {className: tool === id ? "on" : ""}))),
     field("Pen size", number(size, v => { size = v; stale = true; }, {low: 1, high: 64, whole: true, label: "Pen size"})), ["box", "ellipse"].includes(tool) ? field("Filled", check(filled, v => { filled = v; }, "Filled")) : null,
     el("h2", {}, "Colours", button("⇄", () => { [ink, other] = [other, ink]; refresh(); }, "X: swaps them", {"aria-label": "Swap colours"})), one(ink, v => ink = v, "Left button"), one(other, v => other = v, "Right button"), palette];
@@ -152,13 +151,13 @@ function left() {
 }
 const new_size = () => ["across", "down"].map(n => Math.max(1, parseInt(document.querySelector(`#left [aria-label="Size ${n}"]`).value) || 1));
 
-function right() { $("right").replaceChildren(el("h2", {textContent: "Another picture"}), el("p", {className: "quiet", textContent: "Puts a picture from the game's folder or this computer in the place of this one."}), el("div", {className: "buttons"}, button("Import…", open_import))); }
+function right() { $("right").replaceChildren(el("h2", {textContent: "Another picture"}), el("div", {className: "buttons"}, button("Import…", open_import))); }
 
 // --- Importing: a picture from the game's folder or the computer ---
 function open_import() {
   finish(); const box = $("import"); let source = null;
   const files = start.pictures.filter(f => f !== file), show = el("p", {className: "quiet"});
-  const describe = () => { show.textContent = source ? `${source.w} × ${source.h}` : "Choose a picture."; go.disabled = !source; };
+  const describe = () => { show.textContent = source ? `${source.w} × ${source.h}` : ""; go.disabled = !source; };
   const go = button("Import", () => { here().picture = keep(source.w, source.h, source.pixels); box.close(); work.done(); whole(); }, "", {disabled: true});
   const from_file = el("input", {type: "file", accept: "image/*", "aria-label": "From this computer", async onchange() { const f = this.files[0]; if (!f) return; try { const bitmap = await createImageBitmap(f), c = el("canvas"); c.width = bitmap.width; c.height = bitmap.height; const p = c.getContext("2d"); p.drawImage(bitmap, 0, 0); source = {w: c.width, h: c.height, pixels: p.getImageData(0, 0, c.width, c.height).data}; } catch { tell("That isn't a picture", true); } describe(); }});
   box.replaceChildren(el("h2", {textContent: "Import a picture", style: "margin-top: 0"}), files.length ? field("From the game", choose("", [["", "Choose"], ...files], async v => { if (!v) return; try { source = await pixels_of(v); } catch (problem) { tell(problem.message, true); } describe(); }, "From the game")) : "", field("From this computer", from_file),
@@ -168,7 +167,7 @@ function open_import() {
 
 function refresh() {
   page?.buttons(); stale = true; left(); right();
-  $("hint").textContent = HINTS[tool] || ""; canvas.style.cursor = "crosshair";
+  canvas.style.cursor = "crosshair";
 }
 $("grid").onchange = () => stale = true; $("whole").onclick = whole;
 new ResizeObserver(() => stale = true).observe(canvas); refresh(); requestAnimationFrame(whole);

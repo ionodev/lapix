@@ -6,16 +6,17 @@ import unittest
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path[:0] = [ROOT]
-from lapix import __main__ as main  # noqa: E402
-from lapix import build, check  # noqa: E402
+from lapix import __main__ as main, starter  # noqa: E402
+from lapix import build, check, frame3d  # noqa: E402
 from lapix.editor import features  # noqa: E402
 
-GAME = main.STARTER.format(name="T")
+GAME = starter.STARTER.format(name="T")
 
 
-def mistakes(game=GAME, rules=main.RULES):
+def mistakes(game=GAME, rules=starter.RULES):
     folder = tempfile.mkdtemp()
-    for name, text in (("game.py", game), ("rules.py", rules)):
+    os.mkdir(os.path.join(folder, "levels"))
+    for name, text in (("game.py", game), ("rules.py", rules), ("levels/start.frame3d", frame3d.text(starter.LEVEL))):
         with open(os.path.join(folder, name), "w", encoding="utf-8") as file:
             file.write(text)
     return list(map(str, check.check(os.path.join(folder, "game.py"), main.game_in)))
@@ -28,13 +29,13 @@ class CheckTest(unittest.TestCase):
                 ('lapix.objects["Lihgt"].x', "Did you mean Light?"), ("print(fuond)", "Did you mean found?"), ('lapix.key_down("spcae")', "no key 'spcae'"), ("lapix.player.on_ground = 5", "on_ground can't be changed"),
                 ("lapix.player.explode()", "has no explode"), ("lapix.get_time()", "Did you mean time?"), ("x = = 2", "invalid syntax"), ("lapix.key_down()", "missing a required argument: 'key'"),
                 ("lapix.objects['Light'].move_to(1)", "It takes (x, y, z)"), ("World()", "belongs into the script that makes the game"), ('lapix.text("Hint")', "from at_start on")):
-            found = mistakes(rules=main.RULES + line + "\n")
+            found = mistakes(rules=starter.RULES + line + "\n")
             self.assertEqual(len(found), 1, (line, found))
             self.assertIn(wanted, found[0])
-            self.assertTrue(found[0].startswith("rules.py:%d:" % (main.RULES.count("\n") + 1)), found)
+            self.assertTrue(found[0].startswith("rules.py:%d:" % (starter.RULES.count("\n") + 1)), found)
         for line in ("light = lapix.objects['Light']\nlight.worth = 3\nprint(light.worth)", "[n for n in range(3)]", "len(lapix.objects['Light'])", "try:\n    pass\nexcept lapix.LapixError as wrong:\n    print(wrong)", "lapix.shared['a'] = 1",
                      "def near(name):\n    return lapix.objects[name].z"):
-            self.assertEqual(mistakes(rules=main.RULES + line + "\n"), [], line)
+            self.assertEqual(mistakes(rules=starter.RULES + line + "\n"), [], line)
 
     def test_game(self):
         for line, wanted in (("world.add_box('X', material='gold')", "no material 'gold'"), ('world.add_model("X", "none.ply")', "none.ply"), ("oops", "NameError"), ("world.explode()", "explode"), ("(", "never closed"),

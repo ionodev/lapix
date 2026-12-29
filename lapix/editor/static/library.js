@@ -66,13 +66,12 @@ function about() {
   if (!is_model) $("flat").style = c.tile ? sheet_style(c.tile, c.path, c.changed) + "; aspect-ratio: 1; height: auto" : `background-image: url("${picture_address(c.path)}&${c.changed}")`;
   const made = [el("h2", {textContent: c.name}), el("p", {className: "quiet", textContent: c.path})];
   if (is_model) {
-    made.push(el("p", {className: "quiet", textContent: "Drag to turn it, wheel to come closer."}));
     if (c.pictures.length > 1) made.push(field("Picture", choose(look || c.pictures[0], c.pictures.map(p => [p, file_name(p)]), v => { look = v; stale = true; }, "Picture")));
     const actions = Object.keys(c.actions || {}); if (actions.length) made.push(field("Movement", choose(action, [["", "Stands still"], ...actions], v => { action = v; playing = !!v; frame = v ? c.actions[v][0] : 0; stale = true; }, "Movement")));
     if (c.pictures.length) made.push(el("h2", {textContent: "Its pictures"}), el("div", {className: "tiles"}, ...c.pictures.slice(0, 8).map(p => el("button", {textContent: file_name(p), onclick() { const other = cards.find(x => x.id === "p " + p); if (other) { group = "pictures"; pick(other); } }}))));
     if (c.parts.length) made.push(el("h2", {textContent: "Made of"}), el("div", {className: "parts"}, ...c.parts.map(([path, name]) => { const t = cards.find(x => x.id === "t " + path + name); return t && el("button", {title: path, onclick() { group = "tiles"; pick(t); }}, el("div", {className: "shown", style: sheet_style(t.tile, path, t.changed)}), el("span", {textContent: name})); }).filter(Boolean)));
   } else made.push(el("div", {className: "buttons"}, edit_button(c.path)));
-  made.push(el("h2", {textContent: "Used by"}), c.used.length ? el("ul", {}, ...c.used.map(u => el("li", {textContent: u}))) : el("p", {className: "quiet", textContent: "Nothing that I can find"}));
+  if (c.used.length) made.push(el("h2", {textContent: "Used by"}), el("ul", {}, ...c.used.map(u => el("li", {textContent: u}))));
   $("about").replaceChildren(...made);
 }
 large.onpointerdown = e => { large.setPointerCapture(e.pointerId); large.onpointermove = m => { turned = [Math.max(-89, Math.min(89, turned[0] - m.movementY * .5)), turned[1] + m.movementX * .5]; stale = true; }; };
