@@ -1,2 +1,5 @@
 __pycache__/
 /engine/target/
+/examples/*/export/
+/examples/*/reports/
+/examples/*/pictures/

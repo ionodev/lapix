@@ -27,7 +27,7 @@ model.build("house", "models")
 
 ## People and animals
 
-Crocotile's `.glb` export loses the bones, so `figure.py` turns the project itself into a `.b3d` file, which Lapix plays.
+`figure.py` writes `.b3d` files with bones and movements. `save()` needs no Crocotile 3D; `build()` goes through it and leaves a project for changes by hand.
 
 ```python
 from figure import Figure
@@ -36,7 +36,7 @@ hip = man.bone("hip", at=(0, 6, 0))
 leg = man.bone("leg", hip, at=(0.6, 6, 0))
 man.quad(corners, uv, bends=[{leg: 1}, {hip: 0.5, leg: 0.5}, {hip: 0.5, leg: 0.5}, {leg: 1}])
 man.action("walk", 1, {leg: {"turn": [(0, (30, 0, 0)), (0.5, (-30, 0, 0)), (1, (30, 0, 0))]}})
-man.build("man", "models")
+man.save("man", "models")
 ```
 - `man.json` has the frames of each action: `world.add_model("Man", "models/man.b3d", animated=True, material=...)`, then `play_frames(first, last, 15)` in the rules.
 - After changing `man.crocotile` by hand: `python3 figure.py models/man.crocotile`.

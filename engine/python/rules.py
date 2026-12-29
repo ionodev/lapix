@@ -944,8 +944,9 @@ class Text(Panel):
             self.picture = None
 
     def follow(self, place, ahead):
-        if self.box:
+        if self.box and self.box._hidden == self.visible:            # In the same picture as the words
             self.box._hidden = not self.visible
+            self.box.follow(place, ahead)
         if self.visible:
             before = int(self._shown)
             self._shown = min(self._steps, self._shown + self._pace)

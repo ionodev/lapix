@@ -16,6 +16,14 @@ set("Camera.place", (50, 13, 58)); until("count('Light') == 2", 3); expect(ask("
 """
 
 
+PEOPLE = """
+left = get("Man.x"); wait(1.2); expect(get("Man.x") > left + 8, "he walks")
+set("Camera.place", (10, 14, 26)); wait(0.3); press("e"); wait(0.8); expect(ask("woman.doing") == "talk", "she talks")
+press("e"); wait(1.5); press("e"); wait(0.2); expect(ask("woman.doing") == "idle", "and stops")
+step(1); set("Camera.place", (-60, 14, 26)); step(1); expect(not ask("lapix.text('Hint').box.__dict__['_visible']"), "the box goes with its words")
+"""
+
+
 def said(*words, folder=None):
     done = subprocess.run([sys.executable, *words], capture_output=True, text=True, cwd=folder)
     return done.stdout + done.stderr
@@ -47,6 +55,10 @@ class StartTest(unittest.TestCase):
             game, = re.findall(r"```python\n(.*?)```", file.read(), re.S)
         self.assertEqual(said(LAPIX, "check", written(game=game) + "/game.py"), "No mistakes found\n")
 
+    def test_examples(self):
+        for name in sorted(os.listdir(os.path.join(ROOT, "examples"))):
+            self.assertEqual(said(LAPIX, "check", os.path.join(ROOT, "examples", name, "game.py")), "No mistakes found\n", name)
+
     def test_mistakes(self):
         def mistake(rules, game=GAME): return said(LAPIX, "check", written(game=game, rules=rules) + "/game.py")
         self.assertIn("lapix.text", BLOCKS[2])
@@ -68,5 +80,6 @@ if __name__ == "__main__":
             with open(os.path.join(folder, "test.py"), "w", encoding="utf-8") as file:
                 file.write(test)
             print(folder, said(LAPIX, "play", "game.py", "test.py", folder=folder)[-1500:])
+        print(said(LAPIX, "play", os.path.join(ROOT, "examples", "people", "game.py"), written(test=PEOPLE) + "/test.py")[-1500:])
         sys.exit()
     unittest.main()

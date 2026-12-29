@@ -62,6 +62,7 @@ lapix export my_game/game.py linux web
 
 ## Guides
 
+- [Example with people](examples/people)
 - [Editor and debugger](guides/editor.md)
 - [PlayStation look](guides/ps1-look.md)
 - [Art and sound](guides/making-ps1-art-and-sound.md)

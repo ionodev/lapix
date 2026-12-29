@@ -1,13 +1,14 @@
-"""People and animals that move, made in Crocotile 3D from Python, or by hand, and turned into .b3d files.
+"""People and animals that move, made from Python or by hand in Crocotile 3D, as .b3d files.
 
     man = Figure("man.png")
     hip = man.bone("hip", at=(0, 6, 0))
     leg = man.bone("leg", hip, at=(0.6, 6, 0))
     man.quad(corners, uv, bends=[{leg: 1}, {hip: 0.5, leg: 0.5}, {hip: 0.5, leg: 0.5}, {leg: 1}])
     man.action("walk", 1, {leg: {"turn": [(0, (30, 0, 0)), (0.5, (-30, 0, 0)), (1, (30, 0, 0))]}})
-    man.build("man", "models")                             # models/man.crocotile, man.b3d and man.json with the frames of each action
+    man.save("man", "models")                              # models/man.b3d, and man.json with the frames of each action
 
-    b3d("models/man.crocotile")                            # After changing it by hand in Crocotile 3D
+    man.build("man", "models")                             # The same, and models/man.crocotile
+    b3d("models/man.crocotile")                            # After changing that by hand in Crocotile 3D
 
 Places are as in Crocotile 3D here: x right, y up, z towards you, which is where a figure should look. "turn" is in degrees around x, y
 and z, "move" how far from the bone's usual place. A corner follows up to four bones.
@@ -57,7 +58,28 @@ class Figure:
                     found.append(("rotation" if kind == "turn" else "position", "xyz"[axis], [(round(t, 4), value(v[axis])) for t, v in keys]))
         self.actions.append(dict(name=name, seconds=seconds, bones=tracks))
 
+    def save(self, name, folder):
+        """Writes name.b3d and name.json right away, without Crocotile 3D."""
+        bones, corners = [], []
+        for number, b in enumerate(self.bones):
+            home = np.subtract(b["place"], self.bones[b["parent"]]["place"]) if b["parent"] >= 0 else b["place"]
+            actions = []
+            for action in self.actions:
+                kinds = {}
+                for kind, axis, keys in action["bones"].get(number, ()):
+                    kinds.setdefault(kind, []).append(dict(component=axis, keys=[dict(time=t, value=v, interpolation="linear") for t, v in keys]))
+                if kinds:
+                    actions.append(dict(name=action["name"], properties=[dict(type=kind, tracks=tracks) for kind, tracks in kinds.items()]))
+            bones.append(dict(name=b["name"], parent=b["parent"], at=list(map(float, home)), turned=[0.0, 0.0, 0.0], actions=actions))
+        for places, uvs, colours, bends in self.tiles:
+            for n in (0, 3, 2, 0, 2, 1):
+                total = sum(much for _, much in bends[n]) or 1
+                corners.append((tuple(places[n]), tuple(uvs[n]), tuple(colours[n]), tuple((bone, much / total) for bone, much in bends[n])))
+        os.makedirs(folder, exist_ok=True)
+        return _write(bones, corners, os.path.join(folder, name))
+
     def build(self, name, folder):
+        """The same through Crocotile 3D, which also leaves name.crocotile for changes by hand."""
         os.makedirs(folder, exist_ok=True)
         base = os.path.abspath(os.path.join(folder, name))
         bones = [dict(name=b["name"], parent=b["parent"], at=list(np.subtract(b["place"], self.bones[b["parent"]]["place"]) if b["parent"] >= 0
@@ -164,7 +186,10 @@ def posed(path, action, time):
 def b3d(path, sharp=75):
     """Writes the .b3d file of a .crocotile file next to it, and a .json with the frames of its actions. sharp: edges that turn more than
     this many degrees stay sharp, others look round."""
-    bones, corners = read(path)
+    return _write(*read(path), os.path.splitext(path)[0], sharp)
+
+
+def _write(bones, corners, base, sharp=75):
     places = np.array([c[0] for c in corners]).reshape(-1, 3, 3)
     keep = np.linalg.norm(np.cross(places[:, 1] - places[:, 0], places[:, 2] - places[:, 0]), axis=1) > 1e-7
     faces = np.cross(places[:, 1] - places[:, 0], places[:, 2] - places[:, 0])
@@ -229,7 +254,6 @@ def b3d(path, sharp=75):
     whole = text("figure") + struct.pack("<10f", 0, 0, 0, 1, 1, 1, 1, 0, 0, 0) + chunk(b"MESH", mesh)
     whole += chunk(b"ANIM", struct.pack("<iif", 0, max(first, 1), FPS))
     whole += b"".join(node(n) for n, bone in enumerate(bones) if bone["parent"] < 0)
-    base = os.path.splitext(path)[0]
     with open(base + ".b3d", "wb") as file:
         file.write(chunk(b"BB3D", struct.pack("<i", 1) + chunk(b"NODE", whole)))
     with open(base + ".json", "w") as file:

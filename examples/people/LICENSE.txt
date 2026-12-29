@@ -1,0 +1,2 @@
+The figures in models/ and their pictures in art/ are CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
+Made from MakeHuman assets, which are CC0 too: http://www.makehumancommunity.org
