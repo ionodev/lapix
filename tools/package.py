@@ -106,6 +106,8 @@ def main(python, zig, wheels=None):
     with open(os.path.join(to, "bin", "lapix"), "w") as file:
         file.write(LAUNCHER)
     os.chmod(file.name, 0o755)
+    # Compiled in advance, or every command would take two seconds in a folder that can't be written to. What somebody changes is still noticed
+    run(os.path.join(ready, "cpython", "bin", "python3"), "-I", "-B", "-m", "compileall", "-q", "-f", "-j", "4", "-s", to, "-p", name, "--invalidation-mode", "checked-hash", os.path.join(ready, "cpython", "lib"), os.path.join(to, "lapix"), os.path.join(to, "crocotile"))
     home = os.path.expanduser("~").encode()
     tells = [path for here, _, names in os.walk(to) for path in (os.path.join(here, n) for n in names) if not os.path.islink(path) and home in open(path, "rb").read()]
     if tells:

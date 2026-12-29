@@ -100,6 +100,9 @@ class Player:
         try:
             self._answer()
             self.wait(0.3)
+        except Failed as problem:
+            self.close()
+            raise Failed("the game didn't start: %s" % (self.said_so_far.strip() or problem)) from None
         except BaseException:
             self.close()
             raise
@@ -388,7 +391,10 @@ def play(path, test, load):
 
 def _play(game, compiled, name, place):
     folder = build.make(game, "linux", )
-    player = Player(game, folder, os.path.join(place, "pictures"))
+    try:
+        player = Player(game, folder, os.path.join(place, "pictures"))
+    except Failed as problem:
+        raise build.BuildError(problem) from None
     stopped = ""
     here = os.getcwd()
     sys.stdout.reconfigure(line_buffering=True)               # What the test prints is seen even if somebody stops it
