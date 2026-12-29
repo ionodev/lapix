@@ -87,7 +87,7 @@ jobs:
           pip download --only-binary :all: --no-deps -d dist/wheels "$NUMPY" "$PILLOW"
           python tools/package.py app "$STANDALONE" dist/wheels
       - uses: actions/upload-artifact@v4
-        with: {name: "lapix-${{ matrix.system }}", path: "dist/lapix-*.*"}
+        with: {name: "lapix-${{ matrix.system }}", path: "dist/lapix-${{ matrix.system }}.*"}
       - if: matrix.system == 'linux'
         run: sudo apt-get update && sudo apt-get install -y libasound2 mesa-vulkan-drivers xvfb
       - name: Install it and make, play and export a game
@@ -101,5 +101,5 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with: {pattern: lapix-*, path: downloads, merge-multiple: true}
-      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --title "Lapix ${GITHUB_REF_NAME#v}" downloads/lapix-*.*
+      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --title "Lapix ${GITHUB_REF_NAME#v}" downloads/lapix-{linux.run,windows.exe,mac-arm64.dmg,mac-x86_64.dmg}*
         env: {GH_TOKEN: "${{ github.token }}"}
