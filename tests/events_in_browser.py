@@ -1,0 +1,132 @@
+"""The Events tab in a hidden Firefox: a new game without code, events made with real clicks and keys, played and changed meanwhile.
+python3 events_in_browser.py [FOLDER_FOR_PICTURES]. The games play on a hidden screen, which needs Xvfb."""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [HERE, os.path.join(HERE, "..")]
+place = tempfile.mkdtemp(prefix="lapix-events")
+os.environ["XDG_CONFIG_HOME"] = os.path.join(place, "config")
+from firefox import Browser  # noqa: E402
+from lapix import editor, events  # noqa: E402
+CTRL, ALT, DELETE, UP, ENTER = "\ue009", "\ue00a", "\ue017", "\ue013", "\ue007"
+
+
+def main(pictures):
+    os.makedirs(pictures, exist_ok=True)
+    screen = subprocess.Popen(["Xvfb", ":96", "-screen", "0", "1280x800x24"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    browser = Browser()
+    os.environ.update(DISPLAY=":96", XDG_SESSION_TYPE="x11")
+    os.environ.pop("WAYLAND_DISPLAY", None)
+    server, address = editor.serve()
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    run, until = browser.run, browser.until
+    path = os.path.join(place, "quiet", "rules.events")
+
+    def shot(name): browser.picture(os.path.join(pictures, name + ".png"))
+    def page(code): return run("const w = document.querySelector('iframe:not([hidden])').contentWindow, document_ = w.document; " + code)
+    def soon(code): until("(() => { const w = document.querySelector('iframe:not([hidden])').contentWindow; return %s; })()" % code)
+    def data(): return page("return JSON.parse(JSON.stringify(w.editor.work.data))")
+
+    def click(css, nth=0):
+        """A real click on something in the tab."""
+        x, y = page("const f = document.querySelector('iframe:not([hidden])').getBoundingClientRect(), all = document_.querySelectorAll(%s), one = all[%d < 0 ? all.length + %d : %d]; one.scrollIntoView({block: 'nearest'}); const r = one.getBoundingClientRect(); return [f.x + r.x + r.width / 2, f.y + r.y + r.height / 2]" % (json.dumps(css), nth, nth, nth))
+        browser.drag((x, y))
+
+    def chord(modifier, key):
+        browser.do("WebDriver:PerformActions", actions=[{"type": "key", "id": "keys", "actions": [{"type": "keyDown", "value": modifier}, {"type": "keyDown", "value": key}, {"type": "keyUp", "value": key}, {"type": "keyUp", "value": modifier}]}])
+    try:
+        browser.do("WebDriver:Navigate", url=address + "?k=" + server.editor.key)
+        until("document.querySelector('.first')")
+        browser.press("New game")
+        run("const i = document.querySelectorAll('dialog input, dialog select'); i[0].value = 'quiet'; i[1].value = arguments[0]; i[2].value = '1'", place)
+        shot("new")
+        run("document.querySelector('dialog footer .on').click()")
+        until("window.shell && document.querySelector('h1')?.textContent === 'quiet'")
+        assert not any(name.endswith(".py") and name != "game.py" for name in os.listdir(os.path.join(place, "quiet")))
+        run("shell.open_file('rules.events')")
+        soon("w.editor?.read.python")
+        assert page("return w.editor.read.mistakes.length") == 0
+        # -- An event: when E is pressed, a crate comes
+        click(".nr", -1)
+        click("#add_event")
+        soon("w.document.querySelector('#choose[open]')")
+        browser.keys(*"is pressed", ENTER)
+        soon("w.editor.work.data.events.at(-1).if.length === 1")
+        assert data()["events"][-1]["if"][0] == {"is": "pressed", "key": "e"}
+        click(".event.on .plus", -1)
+        soon("w.document.querySelector('#choose[open]')")
+        browser.keys(*"create at", ENTER)
+        soon("w.editor.work.data.events.at(-1).do.length === 1")
+        page("const s = document_.querySelectorAll('.event.on select')[1]; s.focus(); s.value = 'Crate'; s.onchange()")
+        time.sleep(0.2)
+        assert data()["events"][-1]["do"][0]["thing"] == "Crate", data()["events"][-1]
+        # -- A wrong calculation is told at its event
+        click(".event.on input[type=text]")
+        chord(CTRL, "a")
+        browser.keys(*"Crat.x", ENTER)
+        soon("w.document.querySelector('.message')")
+        assert "Crat" in page("return document_.querySelector('.event.wrong .message').textContent")
+        shot("wrong")
+        click(".event.on input[type=text]")
+        chord(CTRL, "a")
+        browser.keys(*"Crate.x + 5", ENTER)
+        soon("!w.document.querySelector('.message')")
+        # -- Undo, copies, moving and removing with the keys
+        click(".nr", -1)
+        before = data()
+        chord(CTRL, "d")
+        soon("w.editor.work.data.events.length === %d" % (len(before["events"]) + 1))
+        chord(ALT, UP)
+        chord(ALT, UP)
+        assert page("return w.editor.chosen[0]") == len(before["events"]) - 1
+        browser.keys(DELETE)
+        soon("w.editor.work.data.events.length === %d" % len(before["events"]))
+        assert data() == before
+        chord(CTRL, "z")
+        soon("w.editor.work.data.events.length === %d" % (len(before["events"]) + 1))
+        browser.keys(DELETE)
+        # -- Drag the last one to the top by its number
+        spots = page("const f = document.querySelector('iframe:not([hidden])').getBoundingClientRect(); return [...document_.querySelectorAll('.nr')].map(n => { const r = n.getBoundingClientRect(); return [f.x + r.x + 12, f.y + r.y + 14]; })")
+        browser.drag(spots[-1], spots[1], spots[0])
+        soon("w.editor.work.data.events[0].if[0]?.is === 'pressed'")
+        shot("events")
+        # -- Play saves it; pressing E in the game isn't possible from here, so an event does what can be seen
+        run("document.getElementById('debug').click()")
+        until("shell.now().state?.count > 5")
+        assert events.load(path)["events"][0]["if"][0]["is"] == "pressed"
+        crates = "shell.now().state.objects.filter(o => o.name === 'Crate').length"
+        assert run("return " + crates) == 3
+        page("w.editor.work.data.events[0].if = [{is: 'every', seconds: '0.2'}]; w.editor.work.done()")
+        page("w.page.save_all()")
+        until("%s > 5" % crates)
+        assert "started again" not in run("return shell.now().text"), "it changed while the game went on"
+        # -- A mistake while it runs leads to its event
+        page("w.editor.work.data.events[0].do = [{do: 'python', code: 'x = 1 / 0'}]; w.editor.work.done()")
+        page("w.page.save_all()")
+        until("shell.now().problems.length")
+        soon("w.document.querySelector('.event.wrong .message')")
+        assert "ZeroDivision" in page("return document_.querySelector('.event.wrong .message').textContent") and page("return w.editor.chosen[0]") == 1
+        page("document_.getElementById('python').click()")
+        shot("mistake")
+        run("document.getElementById('play').click()")
+        print("Everything went well")
+    except BaseException:
+        shot("failed")
+        print(run("return JSON.stringify([window.shell?.now?.().text, document.querySelector('.toast, .wrong')?.textContent])")[-800:])
+        raise
+    finally:
+        browser.close()
+        server.editor.do_stop()
+        server.shutdown()
+        screen.terminate()
+        shutil.rmtree(place, True)
+
+
+main(sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp())

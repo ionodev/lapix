@@ -10,6 +10,7 @@ Lapix opens in its own window if the computer has WebKitGTK 4.1 or a Chromium, o
 | Tab | Files | For |
 |---|---|---|
 | Levels | `.frame3d` | Placing models, shapes and lights, seen from above and with a flying camera |
+| [Events](events.md) | `.events` | What happens in the game, without code |
 | Pictures | `.png` `.jpg` `.bmp` | Drawing and changing textures |
 | Code | `.py` and other texts | Writing and searching |
 

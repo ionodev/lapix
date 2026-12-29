@@ -14,15 +14,16 @@ import threading
 import urllib.parse
 import webbrowser
 
-from .. import assets, build, debug, frame3d, models, monaco, pythons, starter, window
+from .. import assets, build, check, debug, events, frame3d, models, monaco, pythons, starter, window
 from . import code, features, references
 
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 MODELS = (".ply", ".obj", ".b3d")
 PICTURES = (".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tga", ".webp")
+SOUNDS = (".wav", ".ogg")
 LEFT_OUT = ("export", "reports", "__pycache__", "node_modules")
 DRAWN = (".png", ".jpg", ".jpeg", ".bmp")                                      # Pictures that can be changed here
-PAGES = {".frame3d": "frame3d.html", **dict.fromkeys(DRAWN, "pictures.html"), **dict.fromkeys(code.TEXTS, "code.html")}
+PAGES = {".frame3d": "frame3d.html", ".events": "events.html", **dict.fromkeys(DRAWN, "pictures.html"), **dict.fromkeys(code.TEXTS, "code.html")}
 
 
 def game_folder(path):
@@ -58,14 +59,14 @@ class Editor:
         return whole
 
     def files(self):
-        found = {"frames": [], "models": [], "pictures": [], "scripts": [], "texts": []}
+        found = {"frames": [], "events": [], "models": [], "pictures": [], "sounds": [], "scripts": [], "texts": []}
         for here, folders, names in os.walk(self.folder):
             folders[:] = sorted(f for f in folders if not f.startswith(".") and f not in LEFT_OUT)
             if os.path.relpath(here, self.folder).count(os.sep) > 4:
                 folders[:] = []
             for name in sorted(names):
                 end = os.path.splitext(name)[1].lower()
-                kind = ("frames" if end == ".frame3d" else "models" if end in MODELS else "pictures" if end in PICTURES else "scripts" if end == ".py" else "texts" if end in code.TEXTS else None)
+                kind = ("frames" if end == ".frame3d" else "events" if end == ".events" else "sounds" if end in SOUNDS else "models" if end in MODELS else "pictures" if end in PICTURES else "scripts" if end == ".py" else "texts" if end in code.TEXTS else None)
                 if kind and len(found[kind]) < 3000:
                     found[kind].append(os.path.relpath(os.path.join(here, name), self.folder).replace(os.sep, "/"))
         return found
@@ -103,11 +104,11 @@ class Editor:
         _remember(self.folder)
         return {}
 
-    def do_new_game(self, folder):
+    def do_new_game(self, folder, events=False, ps1=False):
         folder = os.path.abspath(os.path.expanduser(folder))
         if os.path.isdir(folder) and os.listdir(folder):
             raise ValueError("%s isn't empty" % folder)
-        starter.make(folder)
+        starter.make(folder, events, ps1)
         return self.do_open_game(folder)
 
     def do_show_folder(self, folder=""):
@@ -136,6 +137,46 @@ class Editor:
     def get_frame(self, file):
         self.level(file)
         return {"data": frame3d.load(self.path(file)), "changed": self.changed(file), "kinds": frame3d.KINDS, "painted": frame3d.PAINTED, "solid": frame3d.SOLID, "material": frame3d.MATERIAL, **self.files()}
+
+    def get_events(self, file):
+        """An event list, what can be chosen in it, and the names of everything in the game."""
+        if not file.endswith(".events"):
+            raise ValueError("%s isn't an event list: they end in .events" % file)
+        kinds = lambda known: {kind: {"group": group, "words": words, "fields": {name: {"kind": what, "usual": usual} for name, (what, usual) in fields.items()}} for kind, (group, words, fields) in known.items()}
+        return {"data": events.load(self.path(file)), "changed": self.changed(file), "conditions": kinds(events.CONDITIONS), "actions": kinds(events.ACTIONS), "keys": sorted(check.keys()), "pad": list(check.pad_buttons()),
+                "ways": list(events.WAYS), "compare": list(events.OPERATORS), "parts": events.PARTS, "functions": list(events.FUNCTIONS), **self.names()}
+
+    def names(self):
+        """{"things": [...], "materials": [...], "boxes": [...], "levels": [...], "sounds": [...]} of all levels and scripts."""
+        files, project = self.files(), code.Project(self)
+        materials, boxes, plain = {}, {}, {}
+        for path in files["frames"]:
+            try:
+                with open(self.path(path), encoding="utf-8") as file:
+                    level = json.load(file)
+                materials.update(level.get("materials") or {})
+                plain.update(level.get("objects") or {})
+            except (OSError, ValueError, AttributeError):
+                continue
+        for text in project.scripts().values():
+            for method, name in re.findall(r"\.add_(textbox|material|menu|(?!python|events|files|sound|body|panel|fullscreen|reporter)\w+)\(\s*[\"']([^\"'\n]+)[\"']", text):
+                (boxes if method == "textbox" else materials if method == "material" else plain if method != "menu" else {})[name] = None
+        return {"things": sorted(plain, key=str.lower), "materials": sorted(materials, key=str.lower), "boxes": sorted(boxes), "levels": files["frames"], "sounds": files["sounds"]}
+
+    def do_read_events(self, data):
+        """The Python that events become, and their mistakes: {"python": text, "lines": [number of the event for each line], "mistakes": [[number, message]]}"""
+        names = self.names()
+        try:
+            sure = code.Project(self).sure
+            rules = events.Rules(events.complete(data), names["things"] if sure else None, set(names["materials"]) if sure else None, [events.name_of(n) for n in names["levels"]] + self._level_names(), {events.name_of(n) for n in names["sounds"]},
+                                 check.keys(), check.pad_buttons(), names["boxes"])
+            script, lines, mistakes = rules.write()
+        except events.EventError as problem:
+            return {"python": "", "lines": [], "mistakes": [[problem.number, problem.args[0]]]}
+        return {"python": script, "lines": lines, "mistakes": mistakes}
+
+    def _level_names(self):
+        return [name for text in code.Project(self).scripts().values() for name in re.findall(r"(?:add_level\(|level=)\s*[\"']([^\"'\n]+)[\"']", text)]
 
     @staticmethod
     def level(file):
@@ -166,10 +207,11 @@ class Editor:
             os.makedirs(os.path.dirname(path), exist_ok=True)
             (assets.open_picture(self.path(picture)) if picture else Image.new("RGBA", tuple(size), (255, 255, 255, 255))).save(path)
             return {"file": file}
-        self.level(file)
+        if not file.endswith(".events"):
+            self.level(file)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "x", encoding="utf-8") as made:
-            made.write(frame3d.text(frame3d.new()))
+            made.write(events.text(events.new()) if file.endswith(".events") else frame3d.text(frame3d.new()))
         return {"file": file}
 
     def do_save(self, file, data=None, changed=None, picture=None):
@@ -182,9 +224,11 @@ class Editor:
             width, height, pixels = picture
             Image.frombytes("RGBA", (width, height), base64.b64decode(pixels)).convert("RGBA" if path.lower().endswith(".png") else "RGB").save(path)
             return {"changed": self.changed(file)}
-        self.level(file)
+        listed = file.endswith(".events")
+        if not listed:
+            self.level(file)
         with open(path + ".new", "w", encoding="utf-8") as made:
-            made.write(frame3d.text(data))
+            made.write(events.text(data) if listed else frame3d.text(data))
         os.replace(path + ".new", path)
         if data.get("made_by"):
             self._make(data["made_by"], path)

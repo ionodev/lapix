@@ -2,7 +2,7 @@
 import {$, ask, send, el, picture_address, tell, page_address, words, key} from "/static/common.js";
 import * as playing from "/static/play.js";
 
-const tabs = new Map(); let shown = "", game = null, start = null, known = {frames: [], scripts: [], pictures: [], texts: []}, games = {games: []}, chosen = "", fits = {};      // file, or "code" for all the code: {name, page}
+const tabs = new Map(); let shown = "", game = null, start = null, known = {frames: [], events: [], scripts: [], pictures: [], texts: []}, games = {games: []}, chosen = "", fits = {};      // file, or "code" for all the code: {name, page}
 const is_code = file => /\.(py|txt|md|json|toml|ini|cfg|csv|wgsl)$/i.test(file), is_level = file => file.endsWith(".frame3d"), short = file => file.split("/").at(-1);
 const inside = tab => tab.page.contentWindow, dirty = tab => !!inside(tab)?.page?.dirty();
 
@@ -22,7 +22,7 @@ export function close(id) {
 }
 export function open_file(file, line = 0) {
   const id = is_code(file) ? "code" : file;
-  if (tabs.has(id)) { if (id === "code") inside(tabs.get(id)).page?.go(file, line); return show(id); }
+  if (tabs.has(id)) { if (id === "code" || line) inside(tabs.get(id)).page?.go?.(file, line); return show(id); }
   const page = el("iframe", {src: page_address(file) + (line ? "&line=" + line : ""), title: file, allow: "clipboard-read; clipboard-write"});
   page.onload = () => { if (shown === id) page.contentWindow.focus(); }; tabs.set(id, {name: id === "code" ? "Code" : file === "library" ? "Library" : short(file), page}); $("pages").append(page); show(id);
 }
@@ -38,6 +38,7 @@ async function refresh() {
   game.name = document.title = known.name; draw(); choices(); if (shown) return;
   const home = el("div", {}, el("header", {}, el("h1", {textContent: known.name}), el("span", {className: "gap"}), button("Library", () => open_file("library")), button("Show folder", () => send("show_folder").catch(p => tell(p.message, true))), button("Games", start_page)),
     section("Levels", button("New", () => make("New level", "levels/new", ".frame3d", file => send("new", {file}))), el("div", {className: "files"}, ...known.frames.map(row))),
+    section("Events", button("New", () => make("New events", "more", ".events", file => send("new", {file}))), el("div", {className: "files"}, ...known.events.map(row))),
     section("Code", button("New", () => make("New file", "rules.py", "", file => send("save_text", {file, text: "", changed: ""}).then(a => a.json()).then(made => { if (made.conflict) throw new Error(`${file} is there already`); }))), el("div", {className: "files"}, ...[...known.scripts, ...known.texts].map(row))),
     section("Pictures", button("New", () => make("New picture", "pictures/new", ".png", file => send("new", {file}))), el("div", {className: "pictures"}, ...known.pictures.slice(0, 400).map(file => el("button", {onclick() { open_file(file); }}, el("img", {src: picture_address(file), loading: "lazy", alt: ""}), short(file))))));
   const text = home.outerHTML, box = $("home"), top = box.scrollTop; if (box.dataset.now !== text) { box.dataset.now = text; box.replaceChildren(home); box.scrollTop = top; }
@@ -57,7 +58,7 @@ function make(title, usual, end, act) {
   dialog(title, [field], "Make", async () => { let file = input.value.trim(); if (!file) throw new Error("It needs a name"); if (end && !file.endsWith(end)) file += end; if (!end && !/\.\w+$/.test(file)) file += ".py"; await act(file); open_file(file); });
 }
 function find_file() {
-  if (!game) return; const input = el("input", {type: "search", "aria-label": "Open a file"}), list = el("div", {className: "files"}), all = [...known.frames, ...known.scripts, ...known.texts, ...known.pictures];
+  if (!game) return; const input = el("input", {type: "search", "aria-label": "Open a file"}), list = el("div", {className: "files"}), all = [...known.frames, ...known.events, ...known.scripts, ...known.texts, ...known.pictures];
   const look = () => { const parts = input.value.toLowerCase().split(/\s+/); list.replaceChildren(...all.filter(f => parts.every(p => f.toLowerCase().includes(p))).slice(0, 12).map(f => { const made = row(f); made.type = "button"; made.addEventListener("click", () => box.close()); return made; })); };
   input.oninput = look; box.replaceChildren(el("form", {onsubmit(e) { e.preventDefault(); list.querySelector("button")?.click(); }}, el("label", {}, input), list)); look(); box.showModal(); input.focus();
 }
@@ -79,10 +80,10 @@ async function start_page() {
   $("home").replaceChildren(el("div", {}, el("img", {className: "logo", src: "/static/logo.png", alt: "Lapix"}), el("div", {className: "first"}, button("New game", new_game, {className: "on"}), button("Open folder", () => choose_folder(start.home))),
     start.games.length ? el("section", {}, el("div", {className: "files"}, ...start.games.map(g => el("button", {onclick() { enter("open_game", g.path).catch(p => tell(p.message, true)); }}, g.name, el("span", {textContent: g.path}))))) : null));
 }
-async function enter(how, folder) { await send(how, {folder}); location.replace("/?k=" + encodeURIComponent(key)); }
+async function enter(how, folder, more = {}) { await send(how, {folder, ...more}); location.replace("/?k=" + encodeURIComponent(key)); }
 function new_game() {
-  const [name, called] = line("Name", "my_game"), [place, where] = line("Folder", start.place);
-  dialog("New game", [name, place], "Make", () => { const n = called.value.trim().replace(/[\/\\:*?"<>|]+/g, "_"); if (!n) throw new Error("It needs a name"); return enter("new_game", where.value.replace(/\/+$/, "") + "/" + n); });
+  const [name, called] = line("Name", "my_game"), [place, where] = line("Folder", start.place), how = el("select", {"aria-label": "Rules"}, el("option", {value: "", textContent: "Python"}), el("option", {value: "1", textContent: "Events"})), old = el("input", {type: "checkbox", "aria-label": "PlayStation look"});
+  dialog("New game", [name, place, el("label", {}, el("span", {textContent: "Rules"}), how), el("label", {className: "tick"}, old, "PlayStation look")], "Make", () => { const n = called.value.trim().replace(/[\/\\:*?"<>|]+/g, "_"); if (!n) throw new Error("It needs a name"); return enter("new_game", where.value.replace(/\/+$/, "") + "/" + n, {events: !!how.value, ps1: old.checked}); });
 }
 async function choose_folder(path) {
   let now = null; const list = el("div", {className: "choose files"}), here = el("span"), above = button("Up", () => look(now.above), {type: "button"});
@@ -107,7 +108,7 @@ async function choices() {
 $("game").onchange = () => { chosen = $("game").value; };
 const here = () => { const v = $("game").value; return v ? {[v.slice(0, v.indexOf(":"))]: v.slice(v.indexOf(":") + 1)} : null; };
 let marks = [];
-const marked = () => { const code = tabs.get("code"); if (code) inside(code)?.page?.marks(marks); };
+const marked = () => { for (const tab of tabs.values()) inside(tab)?.page?.marks?.(marks); };
 
 // --- Keys, also those that are pressed inside a page: see common.js ---------------------------------------
 function pressed(e) {
@@ -119,7 +120,7 @@ function pressed(e) {
 addEventListener("keydown", pressed, true);
 $("play").onclick = () => playing.play(); $("debug").onclick = () => playing.play(true); $("export").onclick = export_game;
 window.leave = () => ![...tabs.values()].some(dirty) || confirm("Some changes aren't saved. Go on without them?");               // Also asked by window.py
-window.shell = {tabs, open_file, show, close, pressed, marked, save_all, scripts: () => known.scripts, what: here, has_game: () => !!games.games.length, marks(found) { marks = found; marked(); }, now: playing.now, get shown() { return shown; }};
+window.shell = {tabs, open_file, show, close, pressed, marked, save_all, scripts: () => [...known.scripts, ...known.events], what: here, has_game: () => !!games.games.length, marks(found) { marks = found; marked(); }, now: playing.now, get shown() { return shown; }};
 
 start = await ask("start").catch(problem => { tell(problem.message, true); return {}; });
 if (!start.open) await start_page();

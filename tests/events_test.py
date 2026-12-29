@@ -1,0 +1,161 @@
+"""Event lists: python3 tests/events_test.py. With `play` it also plays games that are made of them alone, without a window."""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+from lapix import events, frame3d, play, starter  # noqa: E402
+from lapix.__main__ import game_in  # noqa: E402
+
+LAPIX = os.path.join(ROOT, "bin", "lapix")
+
+
+def rules(*rows, values=None, texts=None, things=("Crate", "Big Light", "Star")):
+    return events.Rules(events.complete({"values": values or {}, "texts": texts or {}, "events": list(rows)}), list(things), {"wood"}, ["start", "cellar"], {"bell"}, {"space", "enter"}, ["a", "b"])
+
+
+def python(*rows, **more):
+    script, _, mistakes = rules(*rows, **more).write()
+    if mistakes:
+        raise events.EventError(mistakes[0][1], mistakes[0][0])
+    compile(script, "events", "exec")
+    return script
+
+
+class Writing(unittest.TestCase):
+    def test_every_kind(self):
+        """Each condition and action by itself, with what it starts with, becomes Python."""
+        usual = {"thing": "Crate", "someone": "Star", "value": "points", "textbox": "Hint", "level": "cellar", "sound": "sounds/bell.ogg", "material": "wood", "group": "Later", "words": "Hello"}
+        more = dict(values={"points": 0}, texts={"Hint": [0, 0, 100, 20]})
+        group = {"group": "Later", "called": True, "events": [{"if": [], "do": []}]}
+        for kind, (_, words, fields) in events.CONDITIONS.items():
+            given = {name: usual.get(field, value) if field in usual and field != "someone" else value for name, (field, value) in fields.items()}
+            for turned in {}, {"not": True}, {"to": "Star"} if "to" in fields else {}:
+                python({"if": [{"is": kind, **given, **turned}], "do": [{"do": "destroy", "thing": "Crate"}]}, group, **more)
+            for name in fields:
+                self.assertIn("{%s}" % name, words)
+        for kind, (_, words, fields) in events.ACTIONS.items():
+            given = {name: usual.get(field, value) if field in usual and not value else value for name, (field, value) in fields.items()}
+            python({"if": [], "do": [{"do": kind, **given}]}, group, **more)
+            for name in fields:
+                self.assertIn("{%s}" % name, words)
+
+    def test_picking(self):
+        made = python({"if": [{"is": "near", "thing": "Star", "far": "5", "to": "Crate"}], "do": [{"do": "destroy", "thing": "Star"}, {"do": "hide", "thing": "Crate"}, {"do": "show", "thing": "Big Light"}]})
+        self.assertIn("for crate in crates:\n        crate.visible = False", made)
+        self.assertIn("for big_light in lapix.objects['Big Light']:", made, "of these none were picked, so all are meant")
+        self.assertLess(made.index("crate.visible"), made.index("star.destroy()"), "what goes away goes last")
+
+    def test_calculations(self):
+        one = lambda words, **more: python({"if": [], "do": [{"do": "set", "value": "n", "number": words}]}, values={"n": 0}, **more)
+        self.assertIn("n = lapix.objects['Crate'].x * 2 + 1", one("Crate.x * 2 + 1"))
+        self.assertIn("lapix.objects['Big Light'].y", one("Big_Light.y"))
+        self.assertIn("lapix.player.position[1]", one("Player.y"))
+        self.assertIn("random.randint(1, 6)", one("random(1, 6)"))
+        self.assertIn("len(lapix.objects['Star'])", one("count(Star)"))
+        self.assertIn("math.dist(", one("distance(Star, Player)"))
+        self.assertIn("getattr(lapix.objects['Star'], 'health', 0)", one("Star.health"))
+        for words, said in (("Crate", "Crate.x"), ("wrong + 1", "no value 'wrong'"), ("2 +", "isn't a calculation"), ("open('x')", "no open()"), ("n.__class__", "no thing 'n'"), ("[1]", "can't be"), ("lambda: 1", "can't be"), ("", "empty")):
+            with self.assertRaises(events.EventError, msg=words) as problem:
+                one(words)
+            self.assertIn(said, str(problem.exception))
+
+    def test_texts(self):
+        one = lambda words: python({"if": [], "do": [{"do": "write", "text": "Hint", "words": words}]}, values={"n": 0}, texts={"Hint": [0, 0, 100, 20]})
+        self.assertIn(".write('{gold}Gold{}')", one("{gold}Gold{}"))
+        self.assertIn(".write('100%% of %s' % lapix.as_text(n + 1))", one("100% of {n + 1}"))
+        self.assertIn(".write('%s and %s' % (lapix.as_text(n), lapix.as_text(n)))", one("{n} and {n}"))
+
+    def test_mistakes(self):
+        for row, said in (({"if": [{"is": "near", "thing": "Ligth"}]}, "event 2: there is no thing 'Ligth'"), ({"if": [{"is": "flies"}]}, "no condition 'flies'"), ({"do": [{"do": "add", "value": "gold"}]}, "no value 'gold'"),
+                          ({"do": [{"do": "destroy"}]}, "choose a thing"), ({"if": [{"is": "pressed", "key": "spcae"}]}, "no key"), ({"do": [{"do": "python", "code": "x ="}]}, "doesn't understand"),
+                          ({"do": [{"do": "run", "group": "G"}]}, "runs by itself")):
+            with self.assertRaises(events.EventError) as problem:
+                python({"note": "first"}, row, {"group": "G", "events": []})
+            self.assertIn(said, str(problem.exception))
+        for values in {"for": 1}, {"two words": 1}, {"lapix": 1}:
+            self.assertRaises(events.EventError, rules, values=values)
+
+    def test_file(self):
+        data = {"values": {"n": 1}, "texts": {}, "events": [{"group": "A", "events": [{"if": [{"is": "always"}], "do": []}, {"group": "B", "events": []}]}, {"note": "ü"}]}
+        self.assertEqual(events.complete(json.loads(events.text(data))), data)
+        self.assertEqual([number for number, _, _ in events.numbered(data["events"])], [1, 2, 3, 4])
+
+
+class Game(unittest.TestCase):
+    def make(self, data, level=starter.LEVEL, script=None, **files):
+        place = tempfile.mkdtemp(prefix="lapix-events")
+        starter.make(place, events=True)
+        for name, text in {"rules.events": events.text(data), "levels/start.frame3d": frame3d.text(level), **files, **({"game.py": script} if script else {})}.items():
+            with open(os.path.join(place, name), "w") as file:
+                file.write(text)
+        return os.path.join(place, "game.py")
+
+    def test_starter(self):
+        place = os.path.join(tempfile.mkdtemp(), "g")
+        subprocess.run([LAPIX, "new", "--events", place], check=True, capture_output=True)
+        self.assertEqual(sorted(os.listdir(place)), ["AGENTS.md", "game.py", "levels", "rules.events"])
+        done = subprocess.run([LAPIX, "check", place + "/game.py"], capture_output=True, text=True)
+        self.assertEqual(done.stdout, "No mistakes found\n")
+
+    def test_mistakes_name_the_event(self):
+        path = self.make({"events": [{"if": [], "do": []}, {"if": [], "do": [{"do": "destroy", "thing": "Lihgt"}]}]})
+        done = subprocess.run([LAPIX, "check", path], capture_output=True, text=True)
+        self.assertIn("rules.events, event 2: there is no thing 'Lihgt'", done.stdout)
+
+    @unittest.skipUnless("play" in sys.argv, "needs the engine")
+    def test_play_starter(self):
+        path = self.make(starter.EVENTS)
+        self.assertEqual(self.play(path, """
+hold("w", 0.4); expect(ask("lapix.player.position")[2] > -45, "walks"); yaw = get("Light.yaw"); wait(0.5); expect(abs(get("Light.yaw") - yaw - 60) < 5, "it turns by 120 degrees a second")
+set("Camera.place", (50, 13, 58)); until("count('Light') == 2", 3); expect(ask("found") == 1, "counted"); expect("1 of 3" in ask("lapix.text('Hint').said"), "written")
+set("Camera.place", (-70, 13, 20)); wait(0.2); set("Camera.place", (10, 13, 120)); wait(0.2); expect(count("Light") == 0 and "All found" in ask("lapix.text('Hint').said"), "all")
+"""), 0)
+
+    @unittest.skipUnless("play" in sys.argv, "needs the engine")
+    def test_play_much(self):
+        level = json.loads(json.dumps(starter.LEVEL))
+        level["objects"]["Star"] = {"kind": "sphere", "radius": 2, "material": "shine"}                     # Stands nowhere: only created
+        data = {"values": {"score": 0, "loops": 0, "started": 0, "Crate.health": 3}, "texts": {"Hint": [12, 12, 190, 24]}, "events": [
+            {"if": [{"is": "start"}], "do": [{"do": "add", "value": "started", "number": "1"}]},
+            {"if": [{"is": "pressed", "key": "e"}], "do": [{"do": "run", "group": "Rain", "number": "3"}]},
+            {"group": "Rain", "called": True, "events": [
+                {"if": [], "do": [{"do": "create", "thing": "Star", "x": "loop * 10", "y": "50", "z": "loop"}, {"do": "set own", "thing": "Star", "value": "number", "number": "loop"}, {"do": "add", "value": "loops", "number": "loop"}]},
+                {"if": [{"is": "own", "thing": "Star", "value": "number", "how": "=", "number": "2"}], "do": [{"do": "set part", "thing": "Star", "part": "yaw", "number": "Star.x"}]}]},
+            {"if": [{"is": "always"}], "do": [{"do": "move", "thing": "Star", "way": "down", "speed": "30"}]},
+            {"if": [{"is": "place", "thing": "Star", "part": "y", "how": "<", "number": "10"}], "do": [{"do": "destroy", "thing": "Star"}, {"do": "add", "value": "score", "number": "picked(Star)"}]},
+            {"group": "Fight", "starts off": True, "events": [
+                {"if": [{"is": "every", "seconds": "0.5"}, {"is": "random one", "thing": "Crate"}], "do": [{"do": "add own", "thing": "Crate", "value": "health", "number": "-1"}, {"do": "add", "value": "score", "number": "10"}]}]},
+            {"if": [{"is": "pressed", "key": "f"}], "do": [{"do": "group on", "group": "Fight"}, {"do": "wait", "seconds": "1.1"}, {"do": "group off", "group": "Fight"}, {"do": "wait", "seconds": "0.5"}, {"do": "write", "text": "Hint", "words": "Over: {score}"}]},
+            {"if": [{"is": "pressed", "key": "g"}], "do": [{"do": "level", "level": "levels/cellar.frame3d"}]},
+            {"if": [{"is": "enters", "level": "levels/cellar.frame3d"}], "do": [{"do": "add", "value": "score", "number": "100"}]},
+            {"if": [{"is": "near", "thing": "Crate", "far": "12", "to": "Player"}, {"is": "once"}], "do": [{"do": "add", "value": "score", "number": "1000"}, {"do": "size", "thing": "Crate", "number": "2"}]}]}
+        cellar = frame3d.new()
+        script = starter.script("T", events=True).replace("world.add_events", 'world.add_python("More", "import lapix\\n\\ndef double(n):\\n    return n * 2\\n")\nworld.add_events')
+        path = self.make(data, level, script, **{"levels/cellar.frame3d": frame3d.text(cellar)})
+        self.assertEqual(self.play(path, """
+wait(0.2); expect(ask("started") == 1 and ask("double(4)") == 8, "started once, and Python stands beside the events")
+expect(count("Star") == 0, "none is there before it is created")
+press("e"); wait(0.1); expect(count("Star") == 3 and ask("loops") == 6, "a group is done three times: %s, %s" % (count("Star"), ask("loops")))
+expect(ask("[round(s.yaw) for s in lapix.objects['Star']]") == [0, 20, 0], "only the second was picked"); y = get("Star.y"); wait(0.5); expect(abs(y - get("Star.y") - 15) < 1.5, "they fall")
+wait(1.2); expect(count("Star") == 0 and ask("score") == 3, "gone below, each counted: %s" % ask("score"))
+press("f"); wait(1.9); expect(ask("score") == 23, "twice a hit: %s" % ask("score")); expect(sum(ask("[getattr(c, 'health', 3) for c in lapix.objects['Crate']]")) == 7, "each on one crate")
+expect(ask("lapix.text('Hint').said") == "Over: 23", "and later the end"); wait(1); expect(ask("score") == 23, "the group is off again")
+set("Camera.place", (24, 14, 22)); wait(0.5); expect(ask("score") == 1023, "only once while it is true: %s" % ask("score")); sizes = sorted(ask("[round(c.scale[0], 2) for c in lapix.objects['Crate']]")); expect(sizes[0] == 0.9 and sizes[-1] == 1.8, "only the near one is large")
+press("g"); wait(0.2); expect(ask("lapix.level") == "cellar" and ask("score") == 1123, "another level, which no line of code opened: %s" % ask("score"))
+"""), 0)
+
+    @staticmethod
+    def play(path, test):
+        file = os.path.join(os.path.dirname(path), "play.py")
+        with open(file, "w") as opened:
+            opened.write(test)
+        return play.play(path, file, game_in)
+
+
+if __name__ == "__main__":
+    unittest.main(argv=[a for a in sys.argv if a != "play"])

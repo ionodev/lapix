@@ -1576,18 +1576,27 @@ def delete(iid):
             known.clear()
 
 
+def _parts_of(code):
+    """[(text, name of its file)]: rules can come from several files. A line  # lapix: 12 rules.py  ends each part, so that errors tell the right line."""
+    found, part = [], []
+    for line in _clean(code).split("\n"):
+        if line.startswith("# lapix: "):
+            first, _, name = line[9:].partition(" ")
+            found.append(("\n" * (int(first) - 1) + "\n".join(part) + "\n", name))
+            part = []
+        else:
+            part.append(line)
+    return [*found, ("\n".join(part), "<rules>")]
+
+
 @api
 def start(iid, code):
     """Runs the rules once, before the first tick."""
     obj = _objects[iid]
-    code, name = _clean(code), "<rules>"
-    script, mark, origin = code.rstrip().rpartition("\n# lapix: ")
-    if mark and "\n" not in origin:             # Errors tell the line in the file that the script came from
-        line, _, name = origin.partition(" ")
-        code = "\n" * (int(line) - 1) + script
     obj.busy.append("reading the rules")
     try:
-        obj.guard(lambda: exec(compile(code, name, "exec"), obj.ns))
+        for part, name in _parts_of(code):
+            obj.guard(lambda: exec(compile(part, name, "exec"), obj.ns), clear=False)
     finally:
         obj.busy.pop()
 

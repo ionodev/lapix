@@ -1,0 +1,28 @@
+{
+ "format": 1,
+ "values": {"stars": 0, "left": 60, "best": 0},
+ "texts": {"Score": [10, 8, 150, 24], "Middle": [60, 96, 200, 46]},
+ "events": [
+  {"if": [{"is": "start"}], "do": [{"do": "load"}, {"do": "set", "value": "stars", "number": "0"}, {"do": "set", "value": "left", "number": "60"}, {"do": "write", "text": "Score", "words": "{gold}{stars}{} stars   {left} seconds"}]},
+  {"group": "Playing", "events": [
+   {"note": "Stars and embers fall from the sky"},
+   {"if": [{"is": "every", "seconds": "1.1"}], "do": [{"do": "create", "thing": "Star", "x": "random(-65, 65)", "y": "70", "z": "random(-65, 65)"}]},
+   {"if": [{"is": "every", "seconds": "2.3"}], "do": [{"do": "create at", "thing": "Ember", "to": "Player"}, {"do": "set part", "thing": "Ember", "part": "x", "number": "Ember.x + random(-25, 25)"}, {"do": "set part", "thing": "Ember", "part": "z", "number": "Ember.z + random(-25, 25)"}, {"do": "set part", "thing": "Ember", "part": "y", "number": "80"}]},
+   {"if": [{"is": "place", "thing": "Star", "part": "y", "how": ">", "number": "4"}], "do": [{"do": "move", "thing": "Star", "way": "down", "speed": "22"}]},
+   {"if": [{"is": "always"}], "do": [{"do": "move", "thing": "Ember", "way": "down", "speed": "38"}, {"do": "turn", "thing": "Star", "speed": "180"}]},
+   {"note": "On the ground a star fades after six seconds"},
+   {"if": [{"is": "place", "thing": "Star", "part": "y", "how": "≤", "number": "4"}], "do": [{"do": "add own", "thing": "Star", "value": "age", "number": "1 / 60"}]},
+   {"if": [{"is": "own", "thing": "Star", "value": "age", "how": ">", "number": "6"}], "do": [{"do": "destroy", "thing": "Star"}]},
+   {"note": "Catching"},
+   {"if": [{"is": "near", "thing": "Star", "far": "13", "to": "Player"}], "do": [{"do": "destroy", "thing": "Star"}, {"do": "add", "value": "stars", "number": "picked(Star)"}, {"do": "write", "text": "Score", "words": "{gold}{stars}{} stars   {left} seconds"}]},
+   {"if": [{"is": "near", "thing": "Ember", "far": "11", "to": "Player"}], "do": [{"do": "destroy", "thing": "Ember"}, {"do": "set", "value": "stars", "number": "max(0, stars - 2)"}, {"do": "write", "text": "Score", "words": "{gold}{stars}{} stars   {left} seconds"}]},
+   {"if": [{"is": "place", "thing": "Ember", "part": "y", "how": "<", "number": "0"}], "do": [{"do": "destroy", "thing": "Ember"}]},
+   {"note": "The time"},
+   {"if": [{"is": "every", "seconds": "1"}], "do": [{"do": "add", "value": "left", "number": "-1"}, {"do": "write", "text": "Score", "words": "{gold}{stars}{} stars   {left} seconds"}]},
+   {"if": [{"is": "value", "value": "left", "how": "≤", "number": "0"}], "do": [{"do": "set", "value": "best", "number": "max(best, stars)"}, {"do": "save"}, {"do": "write", "text": "Middle", "words": "You caught {stars}. Best: {best}\nR: again"}, {"do": "freeze"}, {"do": "group off", "group": "Playing"}, {"do": "group on", "group": "Over"}]}
+  ]},
+  {"group": "Over", "starts off": true, "events": [
+   {"if": [{"is": "pressed", "key": "r"}], "do": [{"do": "destroy", "thing": "Star"}, {"do": "destroy", "thing": "Ember"}, {"do": "set", "value": "stars", "number": "0"}, {"do": "set", "value": "left", "number": "60"}, {"do": "clear", "text": "Middle"}, {"do": "write", "text": "Score", "words": "{gold}{stars}{} stars   {left} seconds"}, {"do": "unfreeze"}, {"do": "group on", "group": "Playing"}, {"do": "group off", "group": "Over"}]}
+  ]}
+ ]
+}

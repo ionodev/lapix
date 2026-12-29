@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Events</title><link rel="stylesheet" href="/static/common.css"><link rel="stylesheet" href="/static/events.css"></head>
+<body>
+<header class="bar"><strong id="title"></strong><button id="save">Save</button><span class="set"><button id="undo">Undo</button><button id="redo">Redo</button></span>
+<span class="set"><button id="add_event">Event</button><button id="add_group">Group</button><button id="add_note">Note</button></span>
+<span class="gap"></span><input id="find" type="search" aria-label="Find" placeholder="Find"><button id="python">Python</button></header>
+<div class="work"><nav class="side" id="left"></nav><main id="list" tabindex="0" aria-label="Events"></main><pre id="code" hidden></pre></div>
+<dialog id="choose"></dialog>
+<script type="module" src="/static/events.js"></script></body></html>

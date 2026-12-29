@@ -236,7 +236,7 @@ def check(path, load):
     for frame in game.frames:
         for thing, script, origin in getattr(frame, "scripts", ()):
             first, file = origin or (0, shown)
-            where = (lambda line, first=first, file=file: (file, first + line - 1)) if origin else (lambda line, name=thing.name: (shown + " (%s)" % name, line))
+            where = thing.where or (lambda line, first=first, file=file: (file, first + line - 1)) if origin else (lambda line, name=thing.name: (shown + " (%s)" % name, line))
             found += rules(frame, script, where)
     for words in build.shader_mistakes(game):                 # "water.wgsl, line 4: ..." and the line itself
         place = re.match(r"(.+?), line (\d+): (.*)", words, re.S) or re.match(r"(.+?)(): (.*)", words, re.S)

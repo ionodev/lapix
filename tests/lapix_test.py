@@ -87,7 +87,7 @@ class LapixTest(unittest.TestCase):
         made = game.describe()["physics"]
         self.assertEqual((made["gravity"], made["player"], [b["things"] for b in made["bodies"]]), ((0, -30, 0), (3, 15), ["Crate", "Ball", "Zone"]))
         self.assertEqual((made["bodies"][0]["weight"], made["bodies"][1]["shape"], made["bodies"][1]["size"]), (20, "ball", [3]))
-        self.assertIn("lapix.player.tumbling = ['Ball', 'Crate']", game.frame.scripts[0][0].script)
+        self.assertIn("lapix.player.tumbling = ['Ball', 'Crate']", game._rules().script)
         for wrong in (dict(kind="flies"), dict(shape="egg"), dict(shape=("ball", 1, 2)), dict(shape=("ball", -1)), dict(shape="mesh"), dict(weight=0), dict(bounce=2), dict(grip=-1)):
             self.assertRaises(ValueError, lambda: world.add_body("Floor", **wrong))
         self.assertRaises(ValueError, lambda: world.add_body("Crate"))                     # Twice

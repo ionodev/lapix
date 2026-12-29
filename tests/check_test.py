@@ -10,7 +10,7 @@ from lapix import __main__ as main, starter  # noqa: E402
 from lapix import build, check, frame3d  # noqa: E402
 from lapix.editor import features  # noqa: E402
 
-GAME = starter.STARTER.format(name="T")
+GAME = starter.script("T")
 
 
 def mistakes(game=GAME, rules=starter.RULES):

@@ -8,14 +8,27 @@ from . import frame3d
 STARTER = '''"""A small game: walk with W A S D and the mouse, and collect the lights."""
 from lapix import *
 
-game = Game({name!r}, 960, 540)
+game = Game({name!r}, 960, {high}{look})
 world = game.open_frame("levels/start.frame3d")            # Made in the editor: lapix edit
-world.add_textbox("Hint", 12, 12, 190, 24)
-world.add_python("Rules", "rules.py")
+{rules}
 
 if __name__ == "__main__":
     game.run()
 '''
+
+IN_PYTHON = """world.add_textbox("Hint", 12, 12, 190, 24)
+world.add_python("Rules", "rules.py")"""
+IN_EVENTS = 'world.add_events("rules.events")'
+
+EVENTS = {
+    "values": {"found": 0},
+    "texts": {"Hint": [12, 12, 190, 24]},
+    "events": [
+        {"if": [{"is": "start"}], "do": [{"do": "write", "text": "Hint", "words": "Collect the {gold}lights{}"}]},
+        {"if": [{"is": "always"}], "do": [{"do": "turn", "thing": "Light", "speed": "120"}]},
+        {"if": [{"is": "near", "thing": "Light", "far": "10", "to": "Player"}],
+         "do": [{"do": "destroy", "thing": "Light"}, {"do": "add", "value": "found", "number": "1"}, {"do": "write", "text": "Hint", "words": "Found: {found} of 3"}]},
+        {"if": [{"is": "count", "thing": "Light", "how": "=", "number": "0"}, {"is": "once"}], "do": [{"do": "write", "text": "Hint", "words": "{gold}All found!{}"}]}]}
 
 LEVEL = {
     "world": {"background": [24, 28, 52], "ambient": [70, 74, 100], "fog": [120, 420]},
@@ -65,12 +78,18 @@ def guide():
         return file.read().replace("{lapix}", shlex.quote(command))
 
 
-def make(folder):
-    """A small game to start from. Nothing that is there already is overwritten."""
+def script(name, events=False, ps1=False):
+    """game.py of a new game."""
+    return STARTER.format(name=name, high=720 if ps1 else 540, look=", ps1=True" if ps1 else "", rules=IN_EVENTS if events else IN_PYTHON)
+
+
+def make(folder, events=False, ps1=False):
+    """A small game to start from, with its rules in Python or as an event list. Nothing that is there already is overwritten."""
+    from . import events as lists
     os.makedirs(folder, exist_ok=True)
     name = os.path.basename(os.path.abspath(folder))
     os.makedirs(os.path.join(folder, "levels"), exist_ok=True)
-    for file, text in ("game.py", STARTER.format(name=name)), ("rules.py", RULES), ("levels/start.frame3d", frame3d.text(LEVEL)), ("AGENTS.md", guide()):
+    for file, text in ("game.py", script(name, events, ps1)), ("rules.events", lists.text(EVENTS)) if events else ("rules.py", RULES), ("levels/start.frame3d", frame3d.text(LEVEL)), ("AGENTS.md", guide()):
         with open(os.path.join(folder, file), "x", encoding="utf-8") as made:
             made.write(text)
     return os.path.join(folder, "game.py")

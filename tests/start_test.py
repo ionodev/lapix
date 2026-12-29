@@ -81,5 +81,6 @@ if __name__ == "__main__":
                 file.write(test)
             print(folder, said(LAPIX, "play", "game.py", "test.py", folder=folder)[-1500:])
         print(said(LAPIX, "play", os.path.join(ROOT, "examples", "people", "game.py"), written(test=PEOPLE) + "/test.py")[-1500:])
+        print(said(LAPIX, "play", os.path.join(ROOT, "examples", "stars", "game.py"), os.path.join(ROOT, "tests", "stars_play.py"))[-1500:])
         sys.exit()
     unittest.main()

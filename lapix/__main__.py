@@ -1,10 +1,11 @@
 """lapix                     the editor: your games, levels, code, pictures and playing in one window
-lapix new FOLDER          a small game to start from
+lapix new FOLDER          a small game to start from. --events: without code. --ps1: with the look of the first PlayStation
 lapix run [--debug] GAME.py  build a game and play it. --debug: watch and change it from the terminal
 lapix edit [FILE|FOLDER]     the same, with a game or one file of it: levels/town.frame3d is made if there is none. --browser: in your browser
 lapix try LEVEL [FOLDER]     walk around in a level that no game uses yet
 lapix check GAME.py          finds mistakes in a second, without building
 lapix play GAME.py TEST.py   builds the game and plays it as the test says, without a window (see lapix/play.py). TEST.py can be -
+lapix events LIST.events     shows the Python that an event list becomes
 lapix features [WORDS]       searches everything a game can do. --rules: only inside the game, --making: only outside, --all: no limit
 lapix export GAME.py [linux] [web]
 lapix assets find WORDS      free pictures, with previews. Then: assets get NUMBER, add, check, credits (see lapix/library.py)
@@ -33,8 +34,9 @@ def game_in(path):
 
 def main(words):
     command, rest = (words or ["edit"])[0], words[1:]
-    if command == "new" and len(rest) == 1:
-        path = starter.make(rest[0])
+    if command == "new" and len([w for w in rest if w not in ("--events", "--ps1")]) == 1:
+        marks, rest = rest, [w for w in rest if w not in ("--events", "--ps1")]
+        path = starter.make(rest[0], "--events" in marks, "--ps1" in marks)
         print("Made {0}. Play it with:  lapix run {0}\nOr open everything in the editor:  lapix edit {1}".format(path, rest[0]))
     elif command == "run" and len(rest) == 1:
         game_in(rest[0]).run()
@@ -68,6 +70,11 @@ def main(words):
         print("Python for browser games is in", pythons.fetch(*rest))
     elif command == "get-monaco" and not rest:
         print("Monaco is in", monaco.fetch())
+    elif command == "events" and len(rest) == 1:
+        from . import events
+        script, _, mistakes = events.Rules(events.load(rest[0])).write()
+        print(script + "".join("event %d: %s\n" % one for one in mistakes), end="")
+        return int(bool(mistakes))
     elif command == "link" and not rest:
         folder = site.getusersitepackages()
         os.makedirs(folder, exist_ok=True)

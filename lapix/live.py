@@ -78,12 +78,10 @@ def is_again():
 
 def again(game, debug=False):
     """What run() does when the game runs already."""
-    rules = game._rules()
-    if rules:
-        script, _, origin = rules.script.rpartition("\n# lapix: ")
-        line, _, name = origin.partition(" ") if script else ("1", "", "the rules")
+    for rules, script, origin in [one for frame in game.frames for one in frame.scripts]:
+        line, name = origin or (1, rules.name)
         try:
-            compile("\n" * (int(line) - 1) + (script or rules.script), name, "exec")
+            compile("\n" * (line - 1) + script, name, "exec")
         except SyntaxError as problem:
             raise build.BuildError("%s:%d: %s" % (name, problem.lineno or 1, problem.msg)) from None
     build.make(game, "linux", debug=debug)

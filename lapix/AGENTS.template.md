@@ -105,6 +105,12 @@ A picture on the screen is a panel: `world.add_panel("Map", 0, 0.3, 0.6, 0.1, "m
 
 While `{lapix} run game.py` is open, saved files show in the running game. `print()` in the rules and mistakes appear in its terminal.
 
+## Events
+
+A game can have its rules as an event list instead of Python, or both: `world.add_events("rules.events")`. The file is JSON with one event in a line; `{lapix} events rules.events` prints the Python that it becomes, and `{lapix} check game.py` names the event with a mistake. All conditions and actions are in `CONDITIONS` and `ACTIONS` of lapix/events.py. Change it carefully: people edit it in the Events tab.
+
+Moments, also for rules in Python: `lapix.key_pressed("e")` is true only when the key goes down, `lapix.every(2, "wave")` once every two seconds, `lapix.after(3, function)` runs it later, `lapix.begins("near")` is true once while something goes on.
+
 ## Several levels
 
 `cellar = World(game.add_level("Cellar"))` makes another level, or a second `game.open_frame(...)`. Call `add_python()` once, after all worlds are finished. Panels, texts and menus are there in all levels. In the rules:

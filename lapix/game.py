@@ -78,8 +78,9 @@ class Camera(Thing):
 class Python:
     """The rules. They reach everything in the world by themselves, so nothing has to be given to them."""
 
-    def __init__(self, name, script):
-        self.name, self.script = name, script
+    def __init__(self, name, script, origin=None, where=None):
+        """origin: (line, file) where the script begins. where: for a script that something else was made into, line -> (file, line)."""
+        self.name, self.script, self.origin, self.where = name, script, origin, where
 
 
 class Sound:
@@ -583,7 +584,7 @@ class World:
         return "\n".join([*lines, *self._joints])
 
     def add_python(self, name="Rules", script=""):
-        """What happens in the game: a file with the rules, or the rules themselves. Add it last."""
+        """What happens in the game: a file with the rules, or the rules themselves. Several share their names, as if they were one."""
         frame = self.frame
         if script.endswith(".py") and "\n" not in script:
             with open(assets.find(script), encoding="utf-8") as file:
@@ -596,14 +597,16 @@ class World:
             if origin:
                 problem.filename, problem.lineno = os.path.join(frame.project.folder, origin[1]), origin[0] + (problem.lineno or 1) - 1
             raise
-        worlds = frame.project.worlds
-        ends = [*(line for world in worlds for line in world._panels), "lapix._start_levels(%r, %r)" % ([w.frame.name for w in worlds], [world._beginning() for world in worlds])]
-        rules = Python(name, script.replace("\r\n", "\n") + "\n".join(["", *ends, ""]) + worlds[0].frame.full_screen + ("\n# lapix: %d %s" % origin if origin else ""))
-        if any(one.scripts for one in frame.project.frames):
-            raise NotYet("a game has one add_python(): give it all the rules together")
+        rules = Python(name, script.replace("\r\n", "\n"), origin)
         frame.scripts.append((rules, script, origin))
         frame.objects.append(rules)
         return rules
+
+    def add_events(self, *files):
+        """What happens in the game, from event lists: files that end in .events, which the editor makes. Text boxes, sounds and levels that they
+        use and the game doesn't have yet are added. Rules in Python can stand beside them: add_python()."""
+        from . import events
+        return [events.add(self, file) for file in files]
 
 
 def _png(picture):
@@ -683,7 +686,13 @@ class Game:
         return self.sounds[name]
 
     def _rules(self):
-        return next((script[0] for frame in self.frames for script in frame.scripts), None)
+        """All rules together, or None. A line after each part tells where it comes from, see _parts_of() in engine/python/rules.py."""
+        parts = [script[0] for frame in self.frames for script in frame.scripts]
+        if not parts:
+            return None
+        worlds = self.worlds
+        ends = [*(line for world in worlds for line in world._panels), "lapix._start_levels(%r, %r)" % ([w.frame.name for w in worlds], [world._beginning() for world in worlds])]
+        return Python("Rules", "".join("%s\n# lapix: %d %s\n" % (part.script.rstrip("\n"), *(part.origin or (1, "<%s>" % part.name))) for part in parts) + "\n".join(ends) + "\n" + worlds[0].frame.full_screen)
 
     def pack(self):
         """Looks whether everything is there."""

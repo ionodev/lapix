@@ -50,6 +50,7 @@ def _tick_with_senses(iid, _tick=API["tick"]):
     told = _access(iid, "senses")
     keys, _, pad = told.partition("/")
     _senses = frozenset(keys.split()), pad
+    _notice_senses(*_senses)
     try:
         return _tick(iid)
     finally:

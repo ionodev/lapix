@@ -30,6 +30,6 @@ tbody tr { cursor: pointer; } tbody tr:hover { background: var(--raised); } tbod
 
 dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 22px 24px; width: 460px; max-width: 92vw; box-shadow: 0 12px 40px #000a; } dialog::backdrop { background: #0007; }
 dialog h2 { font-size: 17px; margin: 0 0 16px; } dialog label { display: grid; gap: 5px; margin-bottom: 14px; } dialog label.tick { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; } dialog label span { color: var(--quiet); }
-dialog input:not([type=checkbox]) { padding: 7px 9px; width: 100%; } dialog footer { display: flex; justify-content: end; gap: 8px; margin-top: 18px; } dialog footer button { padding: 6px 16px; }
+dialog select { padding: 7px 26px 7px 9px; } dialog input:not([type=checkbox]) { padding: 7px 9px; width: 100%; } dialog footer { display: flex; justify-content: end; gap: 8px; margin-top: 18px; } dialog footer button { padding: 6px 16px; }
 .wrong { color: var(--bad); margin: 0; min-height: 18px; } .choose { height: 320px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; padding: 4px; } .choose button { width: 100%; }
 .path { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; } .path span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }

@@ -13,22 +13,17 @@ API["start"] = _keep_code
 
 
 def _read_rules(code):
-    """(the syntax tree, the file's name), as start() reads them."""
-    code, name = _clean(code), "<rules>"
-    script, mark, origin = code.rstrip().rpartition("\n# lapix: ")
-    if mark and "\n" not in origin:
-        line, _, name = origin.partition(" ")
-        code = "\n" * (int(line) - 1) + script
-    return _ast.parse(code, name), name
+    """[(the syntax tree, the file's name)], as start() reads them."""
+    return [(_ast.parse(part, name), name) for part, name in _parts_of(code)]
 
 
 _FUNCTIONS = _ast.FunctionDef, _ast.AsyncFunctionDef
 
 
-def _sorted_out(tree):
+def _sorted_out(parts):
     """({functions and classes by name}, {values by name}, imports, everything else)"""
     made, values, imports, others = {}, {}, [], []
-    for part in tree.body:
+    for part in (one for tree, _ in parts for one in tree.body):
         if isinstance(part, (*_FUNCTIONS, _ast.ClassDef)):
             if part.name in made:
                 others.append(part)
@@ -53,7 +48,7 @@ def _reason(old, new, space):
     for name, was in old[0].items():
         now, there = new[0].get(name), space.get(name)
         if now is None:
-            if was.decorator_list:
+            if was.decorator_list and [_ast.unparse(d) for d in was.decorator_list] not in (["lapix.every_frame"], ["lapix.at_start"]):
                 return f"{name} is gone"
         elif type(was) is not type(now) or [_ast.dump(d) for d in was.decorator_list] != [_ast.dump(d) for d in now.decorator_list]:
             return f"{name} is something else now"
@@ -76,7 +71,7 @@ def live_fits(iid, code):
         _current.pop()
     if code == _running["code"]:
         return ""
-    return _reason(_sorted_out(_read_rules(_running["code"])[0]), _sorted_out(_read_rules(code)[0]), obj.ns)
+    return _reason(_sorted_out(_read_rules(_running["code"])), _sorted_out(_read_rules(code)), obj.ns)
 
 
 def _made(part, name, space):
@@ -107,9 +102,19 @@ def _codes_of(tree, name):
 
 
 def _change_rules(space, code):
-    old, (tree, name) = _sorted_out(_read_rules(_running["code"])[0]), _read_rules(code)
-    new, codes = _sorted_out(tree), _codes_of(tree, name)
-    known = [_ast.dump(p) for p in old[2]]
+    old, parts = _sorted_out(_read_rules(_running["code"])), _read_rules(code)
+    new, known = _sorted_out(parts), [_ast.dump(p) for p in old[2]]
+    for tree, name in parts:
+        _change_part(space, old, new, known, tree, name)
+    frames = _owner().every_frame
+    for gone in set(old[0]) - set(new[0]):
+        there = space.pop(gone, None)
+        if there in frames:
+            frames.remove(there)
+
+
+def _change_part(space, old, new, known, tree, name):
+    codes = _codes_of(tree, name)
     for part in tree.body:                  # In their order
         if part in new[2]:
             if _ast.dump(part) not in known:
@@ -133,8 +138,6 @@ def _change_rules(space, code):
                 _exchange(there, _made(part, name, space), True)
             elif isinstance(there, types.FunctionType) and not there.__code__.co_freevars and there.__code__.co_name == part.name:
                 there.__code__ = codes.get(part.name, there.__code__)          # It may be in another line now
-    for gone in set(old[0]) - set(new[0]):
-        space.pop(gone, None)
 
 
 @api

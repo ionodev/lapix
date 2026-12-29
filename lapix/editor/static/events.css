@@ -1,0 +1,22 @@
+.work { grid-template-columns: 230px minmax(0, 1fr); height: calc(100vh - 42px); } .work.python { grid-template-columns: 230px minmax(0, 1fr) minmax(300px, 34%); }
+#list { overflow: auto; padding: 10px 12px 60vh; outline: none; }
+.event, .group > header, .note { display: grid; grid-template-columns: 38px minmax(0, 1fr); border: 1px solid transparent; border-radius: 7px; margin-bottom: 5px; background: var(--panel); position: relative; }
+.event.on, .group.on > header, .note.on { border-color: var(--accent); } .event.wrong { border-color: var(--bad); } .off { opacity: .45; }
+.nr { color: var(--quiet); text-align: right; padding: 10px 8px 0 0; font-size: 12px; cursor: grab; user-select: none; touch-action: none; }
+.both { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); } .both > div { padding: 5px 10px 5px 0; min-width: 0; } .both > div:last-child { border-left: 1px solid var(--line); padding-left: 12px; }
+.line { display: flex; align-items: center; gap: 4px; min-height: 28px; } .line .words { flex: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 3px 5px; min-width: 0; } .line .words > span { white-space: pre; }
+.line .act { visibility: hidden; color: var(--quiet); background: none; border: 0; padding: 0 5px; } .line:hover .act, .line:focus-within .act { visibility: visible; } .line .act.on { visibility: visible; color: var(--bad); background: none; }
+.words select, .words input { background-color: var(--raised); border-color: transparent; padding: 2px 6px; height: 24px; max-width: 100%; } .words select { padding-right: 20px; } .words input[type=color] { width: 34px; padding: 1px; }
+.words select:hover, .words input:hover { border-color: var(--quiet); } .words .empty { border-color: var(--bad); }
+.plus { background: none; border: 0; color: var(--quiet); padding: 3px 0; } .plus:hover { color: var(--accent); }
+.message { grid-column: 2; color: var(--bad); padding: 0 10px 7px 0; margin: 0; }
+.group { margin-bottom: 8px; } .group > header { background: #2d3440; padding: 4px 0; align-items: center; } .group > header .nr, .note .nr { padding-top: 0; } .group > div { margin-left: 18px; border-left: 2px solid #3f4a5c; padding-left: 10px; min-height: 8px; }
+.group header .row_, .note .row_ { display: flex; align-items: center; gap: 10px; padding-right: 10px; } .group header input[type=text] { font-weight: 600; background: none; border-color: transparent; flex: 1; } .group header label { display: flex; align-items: center; gap: 5px; color: var(--quiet); }
+.note { background: none; align-items: center; } .note input { background: none; border-color: transparent; color: #a9b77f; font-style: italic; flex: 1; }
+.group header input[type=text]:hover, .note input:hover { border-color: var(--line); } .fold { background: none; border: 0; padding: 0 4px; color: var(--quiet); }
+.drop::before { content: ""; position: absolute; left: 0; right: 0; top: -4px; height: 2px; background: var(--accent); }
+#code { margin: 0; overflow: auto; border-left: 1px solid var(--line); background: var(--back); padding: 10px 14px 40vh; font: 12px/1.5 ui-monospace, monospace; user-select: text; } #code .on { background: #51401f; }
+.known { display: grid; grid-template-columns: minmax(0, 1fr) 78px 24px; gap: 4px; margin: 4px 0; } .known.box { grid-template-columns: minmax(0, 1fr) 24px; } .known .many { grid-column: 1 / -1; margin-bottom: 6px; } .known button { padding: 0; background: none; border: 0; color: var(--quiet); }
+#choose { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 14px; width: 560px; max-width: 94vw; box-shadow: 0 12px 40px #000a; } #choose::backdrop { background: #0007; }
+#choose input { width: 100%; padding: 7px 9px; } #kinds { height: 420px; overflow: auto; margin-top: 8px; } #kinds h3 { font-size: 12px; color: var(--quiet); margin: 12px 8px 3px; font-weight: 600; } #kinds button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 5px 8px; border-radius: 5px; } #kinds button:hover, #kinds button:focus { background: var(--raised); } #kinds b { color: var(--accent); font-weight: 500; }
+input::-webkit-calendar-picker-indicator { display: none !important; }
