@@ -1,6 +1,6 @@
 # How the PlayStation look and sound work
 
-What the first PlayStation did, how Lapix copies it, and where it differs. To just use it, read [The PlayStation look](ps1-look.md). To make pictures, models and sounds for it, read [making-ps1-art-and-sound.md](making-ps1-art-and-sound.md).
+What the first PlayStation did, how Lapix copies it, and where it differs. To just use it, read [The PlayStation look](ps1-look.md). To make pictures, models and sounds for it, read [Pictures, models and sounds](art.md).
 
 The numbers in brackets are the [sources](#sources) at the end.
 
@@ -56,33 +56,6 @@ The geometry chip adds three lights, one colour all around and fog [2]. Everythi
 | Red lamps on far towers | Sprites switched on and off |
 | Fades | A see-through surface over the picture |
 | Letters and menus from pixels | See [below](#text-and-menus): `add_textbox`, `add_menu` |
-
-### Look at the real thing first
-
-**Before anything is modelled or gets a texture, find photos of the real thing and look at them.**
-
-1. Find photos from several sides: for a car the side, the front and the back. Choose what really stands in the place where the game plays.
-2. Take shape and proportions from the photos: outlines, how round or angular it is, how large its parts are compared with each other. Not from memory. A modern car made from memory came out as a box.
-3. Photos that are only looked at may have any licence, but nothing of them goes into the game.
-4. Compare the finished model with the photos, side by side, before it goes into the game.
-
-### Making textures
-
-1. **Textures are made from photos.** They may be cut out, combined, straightened, recoloured and edited in any way.
-2. **Drawing is only for touch-ups.** A touch-up is a small fix on top of a photo that is already there: hiding a seam, adding dirt, wear or a shadow, cleaning up a cut-out edge, or adjusting colour and light. If you can tell what an object is only because somebody drew it, that is not a touch-up, and the object has to come from a photo.
-3. **Lettering on signs and painted lines on the road** may be added by hand.
-4. **Every texture that repeats tiles without a visible seam**, in each direction in which it stands beside itself.
-5. **A photo keeps its real size.** Never put it on a surface larger than what it shows. Oranges as large as heads and a door photo stretched to a gate look wrong at once. A repeating brick, tile or board has at least 8 dots, and neighbouring walls with the same picture have the same scale.
-6. **Single things are cut out.** A tool, a pot or a book comes without the background of its photo, and a round thing gets a round picture.
-7. **No photos taken at an angle.** Straighten them, or take another one.
-
-### Before a model goes into the game
-
-- Can one tell in a second what it is? If not, change it or leave it out.
-- Does the texture fit this kind of thing? A cardboard box is made of cardboard.
-- Has it the parts of the real one? A crate has boards, corners and an inside.
-- Does it overlap anything: beams, handrails, doors, notices? Does it float or sink in, also on slopes and stairs? Can one walk through it?
-- Does the same thing stand in sight already? The same object or notice twice in one view needs a reason.
 
 ### The television
 

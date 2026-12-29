@@ -11,14 +11,18 @@ lapix export GAME.py [linux] [web]
 lapix assets find WORDS      free pictures, with previews. Then: assets get NUMBER, add, check, credits (see lapix/library.py)
 lapix get-python [FILE]      the Python for browser games (7 MB, once). FILE: if you downloaded it yourself
 lapix get-monaco             the code editor that the Code page uses (15 MB, once)
-lapix link                   lets every Python script of yours  import lapix"""
+lapix link                   lets every Python script of yours  import lapix
+lapix install                the command and an entry in the menu, for you only
+lapix uninstall              takes them away again, and a Lapix that was installed
+lapix version"""
 import os
+import re
 import runpy
 import site
 import subprocess
 import sys
 
-from . import build, check, debug, editor, monaco, play, pythons, starter
+from . import build, check, debug, editor, install, monaco, play, pythons, starter
 from .game import Game
 
 def game_in(path):
@@ -75,6 +79,11 @@ def main(words):
         script, _, mistakes = events.Rules(events.load(rest[0])).write()
         print(script + "".join("event %d: %s\n" % one for one in mistakes), end="")
         return int(bool(mistakes))
+    elif command in ("install", "uninstall") and not rest:
+        getattr(install, command)()
+    elif command in ("version", "--version") and not rest:
+        with open(os.path.join(build.ENGINE, "Cargo.toml"), encoding="utf-8") as file:
+            print("Lapix", re.search(r'^version = "(.+?)"', file.read(), re.M)[1])
     elif command == "link" and not rest:
         folder = site.getusersitepackages()
         os.makedirs(folder, exist_ok=True)

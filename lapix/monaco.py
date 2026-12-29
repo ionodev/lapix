@@ -12,7 +12,7 @@ from . import build
 VERSION = "0.58.0"
 ADDRESS = "https://registry.npmjs.org/monaco-editor/-/monaco-editor-%s.tgz" % VERSION
 CHECK = "Lj5hlfT4zdM5GSG9VxTHslWnwibGBvO6d9Mq/+9zmb1CkTZnib4+uAZUKl1zg+tMHRgY2OGax6hHKZNBtldR1g=="       # SHA-512
-FOLDER = os.path.join(build.CACHE, "monaco-" + VERSION)
+FOLDER = os.path.join(build.READY, "monaco") if os.path.isdir(os.path.join(build.READY, "monaco")) else os.path.join(build.CACHE, "monaco-" + VERSION)
 WANTED = "package/min/vs/", "package/LICENSE", "package/ThirdPartyNotices.txt"
 
 

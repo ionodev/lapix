@@ -24,6 +24,10 @@ DOCS = {
     "_Mouse.y": "Where the mouse is, from the top.",
     "Player.speed": "How fast it walks, in units per second.",
     "Player.run": "Its speed while shift is held, or None.",
+    "Player.pad_turning": "Degrees a second when the right stick is all the way: to the side, up and down. A minus turns it around.",
+    "Player.pad_jump": "The button of a gamepad for jumping, or None.",
+    "Player.pad_run": "The button of a gamepad that switches running on and off, or None.",
+    "Player.pad_sink": "The button of a gamepad that goes down while flying, or None.",
     "Player.jump": "How fast it goes up when it jumps. 0: it can't jump.",
     "Player.gravity": "How much faster it falls each second.",
     "Player.height": "How high its eyes are.",
@@ -89,7 +93,7 @@ def _doc(owner, name, text):
 
 def _entry(group, owner, name, signature, kind, doc, insert, rules=False, example=None):
     full = "%s.%s" % (owner or "", name)
-    return {"group": group, "owner": owner, "name": name, "signature": signature, "kind": kind, "doc": doc, "insert": insert, "rules": rules, "example": example,
+    return {"group": group, "owner": owner, "name": name, "signature": re.sub(r", _\w+=[^,)]+", "", signature), "kind": kind, "doc": doc, "insert": insert, "rules": rules, "example": example,
             "words": " ".join(words for pattern, words in ALSO if re.search(pattern, full))}
 
 

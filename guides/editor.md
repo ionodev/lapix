@@ -1,4 +1,4 @@
-# The editor and the debugger
+# The editor
 
 ```bash
 lapix                    # Your games

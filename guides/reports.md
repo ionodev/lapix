@@ -61,12 +61,12 @@ press("f8"); type("This one floats"); click(0.1 * 960 + 0.8 * 480, 0.8 * 300); p
 
 | Where | What it copies |
 |---|---|
-| 3D frame, one thing chosen | Its name, place, settings and material, the script that makes it, and the code that has to do with it |
-| 3D frame, several things chosen | The area around them, these things, and what else stands there |
-| 3D frame, nothing chosen | The area that the flat view shows, with everything in it |
+| Level, one thing chosen | Its name, place, settings and material, the script that makes it, and the code that has to do with it |
+| Level, several things chosen | The area around them, these things, and what else stands there |
+| Level, nothing chosen | The area that the flat view shows, with everything in it |
 | Code | The chosen lines, or the one with the cursor: file, numbers, function, and mistakes that are marked there |
-| Code, Output | The last mistake of the game, and the code around it |
-| Code, Objects | A thing of the running game: its place and values now, and the code that has to do with it |
+| Output | The last mistake of the game, and the code around it |
+| Objects | A thing of the running game: its place and values now, and the code that has to do with it |
 
 ```
 Crate#2 in levels/town.frame3d
@@ -75,6 +75,6 @@ Crate: box, size (4, 4, 4)
 material Wood: picture wood.png
 Code that has to do with it:
   game.py:6: crate = lapix.objects["Crate"]
-The frame is opened in:
+The level is opened in:
   game.py:3: world = game.open_frame("levels/town.frame3d")
 ```

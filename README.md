@@ -35,29 +35,33 @@ if __name__ == "__main__":
 
 ## Install
 
+Linux on x86-64:
+
+```bash
+curl -LO https://github.com/ionodev/lapix/releases/latest/download/lapix-linux.run
+sh lapix-linux.run
+```
+
+`lapix uninstall` removes it.
+
+<details><summary>From source</summary>
+
 Debian, Ubuntu and Linux Mint, with [Rust](https://rustup.rs):
 
 ```bash
 sudo apt install git build-essential pkg-config libasound2-dev libudev-dev python3-pil python3-numpy
-git clone https://github.com/ionodev/lapix.git
-sudo ln -s "$PWD/lapix/bin/lapix" /usr/local/bin/lapix
-```
-
-For browser games:
-
-```bash
 rustup target add wasm32-unknown-unknown
 cargo install wasm-bindgen-cli
-lapix get-python
+git clone https://github.com/ionodev/lapix.git
+lapix/bin/lapix install
 ```
+
+</details>
 
 ## Use
 
 ```bash
-lapix
-```
-
-```bash
+lapix                                     # Opens the editor
 lapix new my_game
 lapix run my_game/game.py
 lapix export my_game/game.py linux web
@@ -65,15 +69,19 @@ lapix export my_game/game.py linux web
 
 ## Guides
 
-- [Example without code](examples/stars)
-- [Example with people](examples/people)
+- [Your first game](guides/first-game.md)
+- [The editor](guides/editor.md)
 - [Events](guides/events.md)
-- [Editor and debugger](guides/editor.md)
+- [Rules in Python](guides/rules.md)
+- [Everything there is](guides/reference.md)
 - [PlayStation look](guides/ps1-look.md)
-- [Art and sound](guides/making-ps1-art-and-sound.md)
+- [Pictures, models and sounds](guides/art.md)
 - [Shaders](guides/shaders.md)
-- [Engine](engine/README.md)
-- [Roadmap](ROADMAP.md)
+- [Bug reports](guides/reports.md)
+
+Examples: [without code](examples/stars), [people](examples/people), [shaders](examples/shaders)
+
+[Roadmap](ROADMAP.md) · [How the engine works](engine/README.md)
 
 ## Licence
 

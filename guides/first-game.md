@@ -1,0 +1,43 @@
+# Your first game
+
+Open Lapix, press **New game**, and give it a name. **Play** starts it: walk with W A S D and the mouse, and collect the lights.
+
+## The level
+
+Open `start.frame3d`. Click a crate and drag it, or add a **Ball** from the left. **Save** with Ctrl+S. A game that is running shows it at once.
+
+- Drag beside things to look around, and fly with W A S D, E and Q.
+- **Chosen** on the right has the numbers of what you clicked, **Materials** its colour or picture, **World** the sky, fog and light.
+- **Solid** stops the player.
+
+## The rules
+
+With **Events**, open `rules.events`. The third event reads: *Light is closer than 10 to Player*, and then *Destroy Light*, *Add 1 to found*. Press **+ Action** below it, and choose *Create thing at x, y, z*. More: [Events](events.md).
+
+With **Python**, open `rules.py`. This makes the lights go up and down:
+
+```python
+import lapix
+
+@lapix.every_frame
+def float_up_and_down():
+    for light in lapix.objects["Light"]:
+        light.y = 9 + 2 * (lapix.time() % 2 - 1) ** 2
+```
+
+More: [Rules in Python](rules.md).
+
+## Another level
+
+**New** beside *Levels* makes one. An event goes there: *The player looks at Door from less than 20* and *e is pressed*, then *Go to* your level. In Python:
+
+```python
+if lapix.key_pressed("e") and lapix.player.looks_at(lapix.objects["Door"][0]):
+    lapix.go_to("cellar")
+```
+
+With Python rules, `game.py` has to open the level as well: `game.open_frame("levels/cellar.frame3d")`.
+
+## Give it away
+
+**Export** makes folders for Linux and for browsers in `export`. The Linux game starts with `play.sh` and brings everything along. The one for browsers belongs on a web server; `play.sh` in it tries it on your computer.

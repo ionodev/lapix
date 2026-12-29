@@ -26,7 +26,7 @@ class CheckTest(unittest.TestCase):
     def test_rules(self):
         self.assertEqual(mistakes(), [])
         for line, wanted in (
-                ('lapix.objects["Lihgt"].x', "Did you mean Light?"), ("print(fuond)", "Did you mean found?"), ('lapix.key_down("spcae")', "no key 'spcae'"), ("lapix.player.on_ground = 5", "on_ground can't be changed"),
+                ('lapix.objects["Lihgt"].x', "Did you mean Light?"), ("print(fuond)", "Did you mean found?"), ('lapix.key_down("spcae")', "no key 'spcae'"), ('lapix.key_pressed("spcae")', "no key 'spcae'"), ("lapix.player.on_ground = 5", "on_ground can't be changed"),
                 ("lapix.player.explode()", "has no explode"), ("lapix.get_time()", "Did you mean time?"), ("x = = 2", "invalid syntax"), ("lapix.key_down()", "missing a required argument: 'key'"),
                 ("lapix.objects['Light'].move_to(1)", "It takes (x, y, z)"), ("World()", "belongs into the script that makes the game"), ('lapix.text("Hint")', "from at_start on")):
             found = mistakes(rules=starter.RULES + line + "\n")

@@ -53,6 +53,8 @@ def rules_classes():
                 else:
                     plain = ast.unparse(part.args)
                     members[part.name] = "method", "(%s)" % re.sub(r"^self(, )?", "", plain), doc
+            elif isinstance(part, ast.Assign) and node.name == "Player" and any(getattr(target, "id", "").startswith("pad_") or isinstance(target, ast.Tuple) for target in part.targets):       # pad_jump, pad_run = "a", ...
+                members.update({n.id: ("property", "", "") for target in part.targets for n in ast.walk(target) if isinstance(n, ast.Name) and n.id.startswith("pad_")})
             elif isinstance(part, ast.Assign) and any(isinstance(n, ast.Call) for n in ast.walk(part.value)):       # x, y = _field("x"), _field("y")
                 texts = [n.value for n in ast.walk(part.value) if isinstance(n, ast.Constant) and isinstance(n.value, str) and " " in n.value]
                 for target in part.targets:

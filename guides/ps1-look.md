@@ -31,13 +31,14 @@ world.first_person(street, height=14, step=4)
 | `blend="cutout"` | Holes, as in leaves |
 | `fog=(start, end)` | Fog in 16 steps, in the background's colour. `add_material(fog=False)` shines through it, for lights far away |
 | `add_model(looks=[...])` and `paint()` | Other pictures for the same model, such as closed eyes |
+| `add_light(moving=True)` | Lights scenery too, such as a lamp that somebody carries |
 | `add_model(moving=True)` | Cars, and what the player holds: cut, but not checked as scenery and not solid |
 | `add_shader`, `add_sky`, `add_panel`, `add_textbox`, `add_menu` | Stay as they are |
 
-Pictures should be small and have 16 colours. Positions on the screen count in the frame's pixels, so take them from `game.size` if a game has both looks.
+Pictures should be small and have 16 colours. Positions on the screen count in the picture's pixels: `lapix.frame_size()`.
 
 - [How it works, and where it differs](ps1-style.md), with sources
-- [Making pictures, models and sounds for it](making-ps1-art-and-sound.md), also for LLMs
+- [Making pictures, models and sounds for it](art.md)
 
 ## Surfaces that bend or show through others
 
@@ -59,7 +60,7 @@ This takes a few seconds, or up to half a minute for a whole city, and only afte
 | there is no floor under the player's start | `world.camera.look()` has to start above a floor of a `solid` file |
 | up to ... triangles in one picture | Only a hint: more than a PlayStation could draw |
 
-`ps1="warn"` builds the game anyway and only tells you. Moving things aren't checked. Scenery with several copies, or turned, is cut but not checked. It needs a C compiler, `sudo apt install gcc`, and NumPy.
+`ps1="warn"` builds the game anyway and only tells you. Moving things aren't checked. Scenery with several copies, or turned, is cut but not checked.
 
 ## Big worlds
 

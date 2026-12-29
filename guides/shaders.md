@@ -60,4 +60,4 @@ The check also makes sure that browsers without WebGPU can show it. If a mistake
 
 A game without shaders of its own is as fast as before. Each different shader is one more thing to change for the graphics card in every picture, so use one with values instead of three that are nearly the same. In `own()`, every `picture_at()` and every `sin()` counts, because it runs for each dot. What can be the same for a whole triangle belongs into `own_corner()`, or into the rules.
 
-Three examples to take from: [water](../engine/tests/shaders/shaders/water.wgsl), [television](../engine/tests/shaders/shaders/television.wgsl) and [something that burns away](../engine/tests/shaders/shaders/dissolve.wgsl), used in [this small game](../engine/tests/shaders/game.py).
+Three examples to take from: [water](../examples/shaders/shaders/water.wgsl), [television](../examples/shaders/shaders/television.wgsl) and [something that burns away](../examples/shaders/shaders/dissolve.wgsl), used in [this small game](../examples/shaders/game.py).

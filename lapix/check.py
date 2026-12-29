@@ -190,13 +190,13 @@ def rules(frame, script, where):
                 say(node, "%s: %s. It takes %s" % (ast.unparse(node.func), wrong, signature))
         if isinstance(node, ast.Call) and node.args and isinstance(node.args[0], ast.Constant):
             first, name = node.args[0].value, node.func.attr if isinstance(node.func, ast.Attribute) else ""
-            if name == "key_down" and isinstance(first, str) and first.lower() not in keys() and not (len(first) == 1 and first.isascii() and first.isalnum()):
+            if name in ("key_down", "key_pressed") and isinstance(first, str) and first.lower() not in keys() and not (len(first) == 1 and first.isascii() and first.isalnum()):
                 say(node, "there is no key %r: use a letter, a digit or one of %s" % (first, ", ".join(sorted(keys()))))
             reports = frame.project.reporter
-            if name == "key_down" and isinstance(first, str) and reports and reports[0] and making.REPORT_KEYS.get(first.lower()) == reports[0]:
+            if name in ("key_down", "key_pressed") and isinstance(first, str) and reports and reports[0] and making.REPORT_KEYS.get(first.lower()) == reports[0]:
                 say(node, "%s opens the bug reporter while you make the game, so the rules don't hear of it: choose another key with game.add_reporter()" % first.upper(), False)
             types.line = node.lineno - 1
-            if isinstance(first, str) and first.lower() not in pad_buttons() and (name == "pad_down" or name == "down" and types.node(node.func.value) == "_Pad"):
+            if isinstance(first, str) and first.lower() not in pad_buttons() and (name in ("pad_down", "pad_pressed") or name == "down" and types.node(node.func.value) == "_Pad"):
                 say(node, "a gamepad has no button %r%s. There are %s" % (first, _close(first.lower(), pad_buttons()), ", ".join(pad_buttons())))
     return found
 

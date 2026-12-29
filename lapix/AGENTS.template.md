@@ -45,7 +45,7 @@ world.add_light("Sun", at=(50, 200, -100))
 world.add_textbox("Hint", 16, 16, 200, 24)                                  # Words, see below
 world.camera.look((0, 14, -80), (0, 14, 0))                                 # Where the player starts, and looks
 world.first_person(floor, wall, speed=40)                                   # Mouse, W A S D and space
-world.add_python("Rules", "rules.py")                                       # Last
+world.add_python("Rules", "rules.py")
 
 if __name__ == "__main__":
     game.run()
@@ -93,12 +93,12 @@ A picture on the screen is a panel: `world.add_panel("Map", 0, 0.3, 0.6, 0.1, "m
 
 ## More that it can do
 
-- `Game(name, 960, 720, ps1=True)` gives the look of the first PlayStation. Read guides/ps1-style.md in the engine's folder first.
+- `Game(name, 960, 720, ps1=True)` gives the look of the first PlayStation. guides/art.md in the engine's folder says how its pictures and models are made.
 - Models: `world.add_model("Tree", "tree.ply", at=(0, 0, 20), material=bark)`. Figures that move are `.b3d` files, with `animated=True`.
 - Sounds: `game.add_sound("bell.wav")`, and in the rules `lapix.sounds["bell"].play()`.
-- `lantern.attach_to(person, "Hand.R")` hangs a thing on another or on a bone. `lapix.ray(start, direction, far)` and `lapix.under_mouse()` tell what is there. `world.add_body("Crate", weight=20)` makes things fall, roll and push each other.
+- `lamp.attach_to(person, "Hand.R")` hangs a thing on another or on a bone. `lapix.ray(start, direction, far)` and `lapix.under_mouse()` tell what is there. `world.add_body("Crate", weight=20)` makes things fall, roll and push each other.
 - `gate.glide_to(x, y, z, speed)` moves what the player can't walk through. `lapix.player.frozen = True` stops the player, `lapix.player.position = (0, 14, -80)` moves them.
-- Saved games: `lapix.save("evening", {"lanterns": 3})`, `lapix.load("evening", {"lanterns": 0})`, `lapix.saves()`, `lapix.forget("evening")`.
+- Saved games: `lapix.save("evening", {"keys": 3})`, `lapix.load("evening", {"keys": 0})`, `lapix.saves()`, `lapix.forget("evening")`.
 - Keys: `lapix.key_down("e")`. Gamepads work by themselves for `first_person()` and menus; for the rest `lapix.pad_down("a")` and `lapix.pad.left`.
 - Shaders of your own in WGSL: guides/shaders.md in the engine's folder.
 - A place made in the level editor (`{lapix} edit .`): `world = game.open_frame("levels/yard.frame3d")` and `world["Door"]`. Don't rewrite these files unasked.
@@ -113,7 +113,7 @@ Moments, also for rules in Python: `lapix.key_pressed("e")` is true only when th
 
 ## Several levels
 
-`cellar = World(game.add_level("Cellar"))` makes another level, or a second `game.open_frame(...)`. Call `add_python()` once, after all worlds are finished. Panels, texts and menus are there in all levels. In the rules:
+`cellar = World(game.add_level("Cellar"))` makes another level, or a second `game.open_frame(...)`. Panels, texts and menus are there in all levels. In the rules:
 
 ```python
 lapix.go_to("Cellar", at=(0, 14, 5))          # Before the next tick. Without at: where the player was the last time
@@ -151,4 +151,4 @@ look(100, 0); picture("turned")                   # 12 degrees to the right
 - Keeping a thing after `destroy()`. Ask `thing.exists`, or loop over `lapix.objects[...]` again.
 - `while True` or `time.sleep()` in the rules: the game stands still. Count ticks instead.
 - Object names longer than 23 characters.
-- Python files next to `rules.py` can't be imported in a finished game: keep the rules in one file.
+- Python files next to `rules.py` can't be imported in a finished game. Several `add_python()` share their names, as if they were one file.
