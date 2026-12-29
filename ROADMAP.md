@@ -3,7 +3,6 @@
 ## 0.5
 - Windows and Mac
 - Exports without compiling
-- Changes to rules and levels show in the running game
 
 ## 0.7
 - One program for levels, code, pictures and playing

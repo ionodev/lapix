@@ -20,6 +20,7 @@ game = Game("Evening", 960, 720, ps1=True)
 | `src/particles.rs` | Fire, smoke, sparks, rain: where they come from and how they fly |
 | `src/model.rs`, `src/figure.rs` | Models from `.ply`, and people that move from `.b3d` |
 | `src/voices.rs`, `src/sound.rs` | What can be heard, from where and how loud, and playing it |
+| `src/live.rs`, `python/live.py` | Changes while the game runs, only under `lapix run` |
 | `src/debugger.rs` | For `lapix run --debug` and the editor. Only the program `lapix-debug` has it, never a finished game |
 | `src/app.rs` | The window, keys, mouse and time |
 | `python/fast.py` | What every tick does, with as few questions to the engine as possible: that is what browsers are slow at |
@@ -40,6 +41,15 @@ cargo test --lib
 ```
 
 With `ps1=True`, scenery has its light baked in. `add_light(..., moving=True)` lights it too, such as a lantern that somebody carries.
+
+## Changes while it runs
+
+`lapix run` watches the game's folder. A saved file shows in the running game after about a second.
+
+- Changed functions and values of the rules: the game goes on, with everything it counted.
+- Things, places, materials, light, fog: the same. What the rules moved stays there, unless its place in the level changed.
+- Anything else, such as bodies, joints or a line that only runs at the start: the game starts again, with the player where they stood.
+- A file with a mistake: its line is printed, and the game goes on as it was.
 
 ## Levels
 

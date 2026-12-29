@@ -130,15 +130,15 @@ pub enum Drawn {
 }
 
 /// A level while the player is somewhere else
-struct Resting {
-    how: Level,
+pub(crate) struct Resting {
+    pub(crate) how: Level,
     shine: Option<crate::mirror::Shine>,
     #[cfg(feature = "bodies")]
     bodies: Option<Box<crate::bodies::Bodies>>,
     /// Where the camera was, where it looked, and how much fog there was. None if nobody was there yet
     left: Option<(Vec3, Vec3, Value)>,
-    view: f32,
-    far: f32,
+    pub(crate) view: f32,
+    pub(crate) far: f32,
 }
 
 pub struct World {
@@ -147,14 +147,18 @@ pub struct World {
     pub things: BTreeMap<i64, Thing>,
     next: i64,
     /// Different levels can have things of the same name
-    by_name: HashMap<String, Vec<usize>>,
+    pub(crate) by_name: HashMap<String, Vec<usize>>,
+    /// The things that the project itself put there, by their kinds
+    pub(crate) placed: Vec<Vec<i64>>,
+    /// The pictures that the rules chose for materials
+    pub(crate) chosen: HashMap<usize, String>,
     /// Where the player is now
     pub level: usize,
     /// The things of all other levels
-    asleep: BTreeMap<i64, Thing>,
+    pub(crate) asleep: BTreeMap<i64, Thing>,
     /// What the other levels are like. None for the one where the player is
-    resting: Vec<Option<Resting>>,
-    materials: HashMap<String, usize>,
+    pub(crate) resting: Vec<Option<Resting>>,
+    pub(crate) materials: HashMap<String, usize>,
     pub target: Vec3,
     target_was: Vec3,
     /// Which moment between the last tick and this one is drawn. 1 is now
@@ -191,6 +195,32 @@ pub struct World {
 
 fn short(name: &str) -> String { name.chars().take(LONGEST_NAME).collect() }
 
+/// The kinds of things and the materials by their names
+pub(crate) fn index(project: &Project) -> Result<(HashMap<String, Vec<usize>>, HashMap<String, usize>), String> {
+    let (mut by_name, mut materials) = (HashMap::new(), HashMap::new());
+    for (n, material) in project.materials.iter().enumerate() {
+        if materials.insert(material.name.clone(), n).is_some() {
+            return Err(format!("there are two materials called {}", material.name));
+        }
+    }
+    for (n, thing) in project.things.iter().enumerate() {
+        let same: &mut Vec<usize> = by_name.entry(short(&thing.name)).or_default();
+        let twice = same.iter().any(|k| { let other = &project.things[*k]; other.everywhere || thing.everywhere || other.level == thing.level });
+        same.push(n);
+        if thing.level > project.levels.len() { return Err(format!("{} is in a level that isn't there", thing.name)) }
+        if thing.name == "Camera" || twice {
+            return Err(format!("there are two things called {}", thing.name));
+        }
+        if let Some(name) = thing.material.as_ref().filter(|m| !materials.contains_key(*m)) {
+            return Err(format!("{} has the unknown material {name}", thing.name));
+        }
+        for (shape, there) in [("light", thing.light.is_some()), ("particles", thing.particles.is_some()), ("water", thing.water.is_some()), ("text", thing.text.is_some())] {
+            if (thing.shape == shape) != there { return Err(format!("{}: it needs its {shape}", thing.name)) }
+        }
+    }
+    Ok((by_name, materials))
+}
+
 impl World {
     /// What is under this place of the window, both in dots of the game's picture: the glass of an old television bulges. As show_dot() in ps1.wgsl
     pub fn on_glass(&self, at: [f32; 2]) -> [f32; 2] {
@@ -202,37 +232,16 @@ impl World {
     }
 
     pub fn new(project: Project, files: Files) -> Result<World, String> {
-        let (camera, mut by_name, mut materials) = (project.camera.clone(), HashMap::new(), HashMap::new());
-        for (n, material) in project.materials.iter().enumerate() {
-            if materials.insert(material.name.clone(), n).is_some() {
-                return Err(format!("there are two materials called {}", material.name));
-            }
-        }
-        for (n, thing) in project.things.iter().enumerate() {
-            let same: &mut Vec<usize> = by_name.entry(short(&thing.name)).or_default();
-            let twice = same.iter().any(|k| { let other = &project.things[*k]; other.everywhere || thing.everywhere || other.level == thing.level });
-            same.push(n);
-            if thing.level > project.levels.len() { return Err(format!("{} is in a level that isn't there", thing.name)) }
-            if thing.name == "Camera" || twice {
-                return Err(format!("there are two things called {}", thing.name));
-            }
-            if let Some(name) = thing.material.as_ref().filter(|m| !materials.contains_key(*m)) {
-                return Err(format!("{} has the unknown material {name}", thing.name));
-            }
-            for (shape, there) in [("light", thing.light.is_some()), ("particles", thing.particles.is_some()), ("water", thing.water.is_some()), ("text", thing.text.is_some())] {
-                if (thing.shape == shape) != there { return Err(format!("{}: it needs its {shape}", thing.name)) }
-            }
-        }
+        let ((by_name, materials), camera) = (index(&project)?, project.camera.clone());
         let resting = std::iter::once(None).chain(project.levels.iter().map(|l| Some(Resting { how: l.clone(), shine: None, #[cfg(feature = "bodies")] bodies: None, left: None, view: l.camera.view, far: l.camera.far }))).collect();
         let mut world = World {
-            things: BTreeMap::new(), next: CAMERA, by_name, level: 0, asleep: BTreeMap::new(), resting, materials, target: camera.target.into(), target_was: camera.target.into(), part: 1.0, view: camera.view, far: camera.far, input: Input::default(), time: 0.0,
+            things: BTreeMap::new(), next: CAMERA, by_name, placed: vec![], chosen: HashMap::new(), level: 0, asleep: BTreeMap::new(), resting, materials, target: camera.target.into(), target_was: camera.target.into(), part: 1.0, view: camera.view, far: camera.far, input: Input::default(), time: 0.0,
             caught: false, locked: None, listens: false, fullscreen: false, pointer_shown: true, over: false, drawn: vec![], voices: Voices::default(), lengths: HashMap::new(), lines: vec![], screenshot: None, shine: None, reach: 1.0, crt: 0.0, links: Default::default(), rays: Default::default(), #[cfg(feature = "bodies")] bodies: None, project, files,
         };
         world.add(None, Place { at: camera.at, turned: [0.0; 3], scale: [1.0; 3] });
         for n in 0..world.project.things.len() {
-            for place in world.project.things[n].places.clone() {
-                world.add(Some(n), place);
-            }
+            let placed = world.project.things[n].places.clone().into_iter().map(|place| world.add(Some(n), place)).collect();
+            world.placed.push(placed);
         }
         world.sort_levels();
         world.begin()?;
@@ -263,7 +272,7 @@ impl World {
     }
 
     /// Things of other levels sleep, those of this one wake up
-    fn sort_levels(&mut self) {
+    pub(crate) fn sort_levels(&mut self) {
         let now = self.level;
         let go: Vec<i64> = self.things.iter().filter(|(_, t)| t.level.is_some_and(|l| l != now)).map(|(id, _)| *id).collect();
         for id in go { let thing = self.things.remove(&id).unwrap(); self.asleep.insert(id, thing); }
@@ -315,7 +324,7 @@ impl World {
     /// The number that the next thing gets
     pub fn next_number(&self) -> i64 { self.next }
 
-    fn add(&mut self, kind: Option<usize>, place: Place) -> i64 {
+    pub(crate) fn add(&mut self, kind: Option<usize>, place: Place) -> i64 {
         let known = kind.map(|n| &self.project.things[n]);
         let material = known.and_then(|t| t.material.as_ref()).map(|m| self.materials[m]);
         let mut values = BTreeMap::new();
@@ -687,7 +696,11 @@ impl World {
             "show pointer" => self.pointer_shown = true,
             "hide pointer" => self.pointer_shown = false,
             "load picture" => match self.materials.get(text(1)) {
-                Some(&n) => self.drawn.push(Drawn::Picture(n, text(2).replace('\\', "/"))),
+                Some(&n) => {
+                    let name = text(2).replace('\\', "/");
+                    self.chosen.insert(n, name.clone());
+                    self.drawn.push(Drawn::Picture(n, name));
+                }
                 None => return Value::Nothing,
             },
             _ => return Value::Nothing,

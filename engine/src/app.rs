@@ -102,6 +102,8 @@ pub struct App {
     reporter: Option<Reporter>,
     /// In a browser: how many pictures the game still waits for the mouse, after the reporter was closed
     regains: u32,
+    #[cfg(not(target_arch = "wasm32"))]
+    live: Option<crate::live::Live>,
     #[cfg(feature = "debugger")]
     debugger: crate::debugger::Debugger,
 }
@@ -205,6 +207,8 @@ impl App {
         App {
             #[cfg(feature = "debugger")]
             debugger: crate::debugger::Debugger::new(),
+            #[cfg(not(target_arch = "wasm32"))]
+            live: crate::live::Live::new(),
             rules, proxy, window: None, stage: None, last: None, left: 0.0, rhythm: Rhythm::default(), catching: Catching::default(), caught: false, full: false, shown: true, ctrl: false, pads: Default::default(), away: false, sounds: with(|w| Sounds::new(w)), touched: false, problem: None, reporter: with(|w| Reporter::new(w)), regains: 0,
         }
     }
@@ -240,6 +244,17 @@ impl App {
         }
         #[cfg(target_arch = "wasm32")]
         { self.regains = if crate::web::has_pointer() { 0 } else { self.regains.saturating_sub(1) } }
+        #[cfg(not(target_arch = "wasm32"))]
+        if let (Some(live), Some(stage)) = (&mut self.live, &mut self.stage) {
+            if live.is_due() {
+                match live.change(&mut self.rules, &mut stage.renderer) {
+                    Ok(true) => (self.sounds, self.reporter) = (with(|w| Sounds::new(w)), with(|w| Reporter::new(w))),
+                    Ok(false) => {}
+                    Err(problem) => eprintln!("lapix: the change isn't in the game: {problem}"),
+                }
+                self.last = None;                               // It took time that no tick has to catch up with
+            }
+        }
         let waits = self.waits();
         let mut done = false;
         while self.left >= TICK - 1e-5 {

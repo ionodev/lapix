@@ -3,6 +3,8 @@ pub mod app;
 pub mod attach;
 #[cfg(feature = "bodies")]
 pub mod bodies;
+#[cfg(not(target_arch = "wasm32"))]
+pub mod live;
 pub mod mirror;
 #[cfg(feature = "debugger")]
 pub mod debugger;

@@ -103,6 +103,8 @@ A picture on the screen is a panel: `world.add_panel("Map", 0, 0.3, 0.6, 0.1, "m
 - Shaders of your own in WGSL: guides/shaders.md in the engine's folder.
 - A place made in the level editor (`{lapix} edit .`): `world = game.open_frame("levels/yard.frame3d")` and `world["Door"]`. Don't rewrite these files unasked.
 
+While `{lapix} run game.py` is open, saved files show in the running game. `print()` in the rules and mistakes appear in its terminal.
+
 ## Several levels
 
 `cellar = World(game.add_level("Cellar"))` makes another level, or a second `game.open_frame(...)`. Call `add_python()` once, after all worlds are finished. Panels, texts and menus are there in all levels. In the rules:

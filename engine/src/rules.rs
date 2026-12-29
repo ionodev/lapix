@@ -19,6 +19,8 @@ pub trait Rules {
     fn tick(&mut self);
     /// The value of a piece of Python as JSON: {"value": its text} or {"problem": what went wrong}
     fn ask(&mut self, _code: &str) -> String { String::new() }
+    /// The rules or the world were changed while the game runs, see live.rs and python/live.py
+    fn live(&mut self, _what: &str, _with: &str) -> String { String::new() }
     /// Which functions ran since the last time, for the debugger, as JSON
     fn report(&mut self, _logging: bool) -> String { String::new() }
 }
@@ -85,6 +87,9 @@ pub mod desktop {
                 let library = CString::new(LIBRARY).expect("the library has no zeros");
                 py.run(&library, Some(&names), Some(&names))?;
                 py.run(host, Some(&names), Some(&names))?;
+                if std::env::var_os("LAPIX_LIVE").is_some() {
+                    py.run(&CString::new(include_str!("../python/live.py")).expect("no zeros"), Some(&names), Some(&names))?;
+                }
                 let dispatch = names.get_item("_dispatch")?.expect("the library has _dispatch");
                 let iid: i64 = dispatch.call1(("new",))?.extract()?;
                 dispatch.call1(("start", iid, code))?;
@@ -105,6 +110,10 @@ pub mod desktop {
 
         fn ask(&mut self, code: &str) -> String {
             Python::attach(|py| self.dispatch.bind(py).call1(("debug_ask", self.iid, code)).and_then(|a| a.extract()).unwrap_or_else(|p| { p.print(py); String::new() }))
+        }
+
+        fn live(&mut self, what: &str, with: &str) -> String {
+            Python::attach(|py| self.dispatch.bind(py).call1((format!("live_{what}"), self.iid, with)).and_then(|a| a.extract()).unwrap_or_else(|p| { p.print(py); "it couldn't be changed in place".into() }))
         }
 
         fn report(&mut self, logging: bool) -> String {

@@ -18,7 +18,7 @@ pub struct Links {
     /// Those that others hang on come first
     all: Vec<Link>,
     /// The bones of figures that something hangs on, by their kind
-    figures: HashMap<usize, Figure>,
+    pub(crate) figures: HashMap<usize, Figure>,
 }
 
 impl Links {

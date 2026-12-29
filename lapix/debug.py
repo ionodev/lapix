@@ -9,7 +9,7 @@ import sys
 import threading
 import time
 
-from . import build
+from . import build, live
 
 HELP = """  objects [NAME]        what is in the frame          show NAME[#2]     everything about one
   info                  FPS and ticks                 set NAME.x 100    changes something, see below
@@ -191,9 +191,11 @@ def about(game):
 
 def start(game, **how):
     """Builds a game with the debugger in it, starts it and gives both."""
+    if live.is_again():
+        live.again(game, True)
     folder = build.make(game, "linux", debug=True)
     debugger = Debugger(about(game))
-    program = subprocess.Popen(["bash", os.path.join(folder, "play.sh")], env={**os.environ, **debugger.environment}, **how)
+    program = live.start(game, folder, env={**os.environ, **debugger.environment}, **how)
     return program, debugger.connect(program)
 
 

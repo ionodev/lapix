@@ -38,7 +38,7 @@ def say(*words):
 
 ENGINE = os.path.join(ROOT, "engine")
 READY = os.path.join(ROOT, "ready")                          # In a download: what others have to compile, see tools/package.py
-OURS = {"lapix", "lapix-debug", "play.sh", "build.txt", ".lapix", "index.html", "play.js", "lapix.js", "lapix_bg.wasm"}                    # What build.py puts beside a game
+OURS = {"lapix", "lapix-debug", "play.sh", "build.txt", ".lapix", "live.txt", "index.html", "play.js", "lapix.js", "lapix_bg.wasm"}                    # What build.py puts beside a game
 
 
 def replace(path, content):
@@ -193,7 +193,7 @@ def make(game, target, to=None, debug=False):
         raise BuildError("Lapix can't make games for %s yet, only for linux and web" % target)
     since, own = time.monotonic(), not to
     brings = None if target == "linux" and own else pythons.folder(target)       # Told before the engine is compiled
-    to = to or os.path.join(CACHE, "games", re.sub(r"\W+", "_", game.name) + "-" + hashlib.sha1(game.script.encode()).hexdigest()[:8], "lapix" + "-web" * (target == "web") + "-debug" * debug)
+    to = to or os.environ.get("LAPIX_AGAIN") or os.path.join(CACHE, "games", re.sub(r"\W+", "_", game.name) + "-" + hashlib.sha1(game.script.encode()).hexdigest()[:8], "lapix" + "-web" * (target == "web") + "-debug" * debug)
     if os.path.isdir(to) and os.listdir(to) and not os.path.exists(os.path.join(to, ".lapix")):
         raise BuildError("%s has files that Lapix didn't make: choose another folder" % to)
     os.makedirs(to, exist_ok=True)
@@ -223,19 +223,9 @@ def make(game, target, to=None, debug=False):
             replace(os.path.join(to, "build.txt"), b"%x\n" % time.time_ns())
         replace(os.path.join(to, "play.sh"), SERVE if target == "web" else b'#!/bin/bash\ncd "$(dirname "$(realpath "$0")")"\nexec ./lapix%s . "$@"\n' % (b"-debug" * debug))
         os.chmod(os.path.join(to, "play.sh"), 0o755)
-    say("%s: ready for %s in %.1f seconds" % (game.name, target, time.monotonic() - since))
+    if "LAPIX_AGAIN" not in os.environ:
+        say("%s: ready for %s in %.1f seconds" % (game.name, target, time.monotonic() - since))
     return to
-
-
-def start(folder, wait=True):
-    program = subprocess.Popen(["bash", os.path.join(folder, "play.sh")])
-    if not wait:
-        return program
-    try:
-        return program.wait()
-    except KeyboardInterrupt:
-        program.terminate()
-        return program.wait()
 
 
 from . import pythons  # noqa: E402  (it uses what is above)

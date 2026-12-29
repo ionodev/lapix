@@ -11,7 +11,7 @@ import re
 import sys
 
 from . import debug as debugging
-from . import assets, bodies, build, frame3d, joins, ps1, shapes
+from . import assets, bodies, build, frame3d, joins, live, ps1, shapes
 
 FORMAT = 1
 REPORT_KEYS = {**{"f%d" % n: 0x6F + n for n in range(1, 13)}, "insert": 0x2D, "home": 0x24, "end": 0x23, "page up": 0x21, "page down": 0x22, "left of 1": 0xC0}       # Those that nobody needs for writing
@@ -785,11 +785,20 @@ class Game:
         return whole
 
     def run(self, wait=True, debug=False):
-        """Starts the game. debug: with a debugger that takes commands in the terminal, see lapix/debug.py. Finished games never have it."""
+        """Starts the game. While it runs, files that you save show in it. debug: with a debugger that takes commands in the terminal, see lapix/debug.py. Finished games never have it."""
+        if live.is_again():
+            live.again(self, debug)
         if debug:
             program, debugger = debugging.start(self)
             return debugging.terminal(program, debugger) if wait else (program, debugger)
-        return build.start(build.make(self, "linux"), wait)
+        program = live.start(self, build.make(self, "linux"))
+        if not wait:
+            return program
+        try:
+            return program.wait()
+        except KeyboardInterrupt:
+            program.terminate()
+            return program.wait()
 
     def export(self, *targets, to=None):
         """Finished games for "linux" and "web", in the folder `to` (normally "export"). Returns their folders."""

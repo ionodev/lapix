@@ -1,32 +1,17 @@
 use lapix::app::{App, Message};
-use lapix::project::{Files, Project};
+use lapix::live::{read, rules, Live};
+use lapix::project::Project;
 use lapix::render::Renderer;
 use lapix::reporter::Reporter;
-use lapix::rules::{desktop::Python3, give, with, Rules};
-use lapix::world::World;
+use lapix::rules::{give, with, Rules};
 use std::time::Instant;
-
-/// The game in the folder where the engine is now
-fn read() -> Result<World, String> {
-    let get = |name: &str| std::fs::read(name).map_err(|p| format!("{name}: {p}"));
-    let project = Project::read(&get("game.json")?)?;
-    let files = project.needs().into_iter().map(|name| get(&name).map(|data| (name, data))).collect::<Result<Files, _>>()?;
-    World::new(project, files)
-}
-
-fn rules() -> Result<Option<Box<dyn Rules>>, String> {
-    let code = with(|w| w.project.rules.as_ref().map(|name| String::from_utf8_lossy(&w.files[name]).into_owned()));
-    Ok(match code {
-        Some(code) => Some(Box::new(Python3::start(&code)?)),
-        None => None,
-    })
-}
 
 /// A game without a window: everything happens as fast as it can
 struct Hidden {
     renderer: Renderer,
     rules: Option<Box<dyn Rules>>,
     reporter: Option<Reporter>,
+    live: Option<Live>,
 }
 
 impl Hidden {
@@ -39,7 +24,7 @@ impl Hidden {
         let (device, queue) = pollster::block_on(adapter.request_device(&Default::default())).map_err(|p| p.to_string())?;
         give(read()?);
         let renderer = with(|w| Renderer::new(device, queue, w))?;
-        Ok(Hidden { renderer, rules: rules()?, reporter: with(|w| Reporter::new(w)) })
+        Ok(Hidden { renderer, rules: rules()?, reporter: with(|w| Reporter::new(w)), live: Live::new() })
     }
 
     fn tick(&mut self) {
@@ -105,6 +90,7 @@ impl Hidden {
             }
             "look" => with(|w| if w.caught { w.input.moved[0] += number("x"); w.input.moved[1] += number("y") }),
             "ask" => return Ok(self.rules.as_mut().ok_or("the game has no rules")?.ask(&text("code")).into()),
+            "change" => return Ok(self.live.as_mut().ok_or("this game can't be changed")?.change(&mut self.rules, &mut self.renderer)?.into()),
             "picture" => self.picture(&text("path"))?,
             other => return Err(format!("unknown order {other}")),
         }

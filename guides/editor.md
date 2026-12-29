@@ -85,6 +85,8 @@ It reports values, pictures, what the game printed and its mistakes, and exits w
 
 `lapix check GAME.py` finds mistakes without building: names and objects that don't exist, wrong keys, missing files. It can't find mistakes that depend on what happens in the game.
 
+While a game runs, saved levels and rules show in it.
+
 ## Debugging
 
 `lapix run --debug GAME.py` does the same in a terminal. Type `help` for its commands.
