@@ -9,6 +9,9 @@ An event has conditions and actions. It is asked 60 times a second, from top to 
 - **New condition** shows the objects. Click one and choose from its menu.
 - Drag a mark, a condition or a column to another place. With Ctrl a copy goes there.
 - A **child event** only happens when its parent does, with the objects that its parent picked.
+- **Else** is the first condition of an event. It is true when the event before it wasn't. With more conditions after it, several events in a row are one choice.
+- **Repeat** lets an event happen so many times in a frame.
+- **Close window has been selected** keeps the window open until the events end the application.
 - The timer counts from the start of the frame.
 - **ƒ** beside a value opens the expression editor: functions, the values of every object, and whether it is valid.
 - **OR operator** in the menu of a condition: one of the parts is enough. *Filtered*: actions act on what the true part picked. *Logical*: on all of an object that no true part picked.
@@ -40,6 +43,19 @@ They are made in the properties, while an event list is open.
 | **Menus** | With a *correct* row a menu is a question |
 | **Arrays** | Many numbers or texts, by up to three positions |
 | **INI files** | Values that stay: file, group, item. They need no making |
+
+## Players
+
+Score, lives, name and keys belong to players 1 to 4. A movement that keys steer says in its properties which player it listens to. Each player has a gamepad, in the order they were plugged in.
+
+| Player | Moves with | Jumps with |
+|---|---|---|
+| 1 | Arrow keys | Space |
+| 2 | W A S D | Q |
+| 3 | I J K L | U |
+| 4 | T F G H | R |
+
+The application's properties, or **Set key**, change them.
 
 ## Calculations
 

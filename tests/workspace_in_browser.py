@@ -87,12 +87,16 @@ def main(pictures):
         plus("New node")
         put("Node 1 x", "12")
         put("Qualifiers", "Good, Tall")
+        run("const s = document.querySelector('#about [aria-label=Force]'); s.selectedIndex = [...s.options].findIndex(o => o.textContent === 'Treadmill'); s.onchange()")
+        time.sleep(0.3)
+        put("Strength", "35")
         plus("New behaviour")
         until("shell.shown === 'behaviours/house.events'")
         run("shell.save_all()")
         time.sleep(0.8)
         house = frame3d.load(os.path.join(folder, "levels", "start.frame3d"))["objects"]["House"]
         assert house["values"] == {"health": 7, "awake": False} and house["qualifiers"] == ["Good", "Tall"] and house["events"] == ["behaviours/house.events"], house
+        assert house["force"] == {"strength": 35, "way": "to the right", "kind": "carry"}, house
         assert house["movements"][0]["kind"] == "path" and house["movements"][0]["nodes"] == [{"at": [12, 0, 30]}], house["movements"]
         run("shell.show('')")
         # -- The application: a value for all frames, a key, the window
@@ -102,9 +106,11 @@ def main(pictures):
         time.sleep(0.4)
         put("score", "25")
         put("Key jump", "e")
+        put("Key up of player 2", "o")
+        put("Frame rate", "30")
         run("const c = document.querySelector('#about [aria-label=Resizable]'); c.checked = false; c.onchange()")
         time.sleep(0.4)
-        assert app()["values"] == {"score": 25} and app()["keys"] == {"jump": "e"} and app()["resizable"] is False, app()
+        assert app()["values"] == {"score": 25} and app()["keys"] == {"jump": "e"} and app()["resizable"] is False and app()["keys of others"] == {"2": {"up": "o"}} and app()["frame rate"] == 30, app()
         # -- Find all, and what somebody prefers
         run("shell.pressed({key: 'F', ctrlKey: true, shiftKey: true, preventDefault() {}, stopPropagation() {}})")
         run("const i = document.querySelector('dialog[open] input'); i.value = 'light'; i.oninput()")

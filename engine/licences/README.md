@@ -21,6 +21,7 @@ All of them allow selling a game. MPL-2.0 asks for one thing: whoever changes fi
 | [alsa](https://github.com/diwic/alsa-rs) 0.11.0 | Apache-2.0 OR MIT | linux |
 | [alsa-sys](https://github.com/diwic/alsa-sys) 0.4.0 | MIT | linux |
 | [approx](https://github.com/brendanzab/approx) 0.5.1 | Apache-2.0 | linux, web |
+| [arboard](https://github.com/1Password/arboard) 3.7.0 | MIT OR Apache-2.0 | linux |
 | [arrayref](https://github.com/droundy/arrayref) 0.3.9 | BSD-2-Clause | linux |
 | [arrayvec](https://github.com/bluss/arrayvec) 0.7.9 | MIT OR Apache-2.0 | linux, web |
 | [as-raw-xcb-connection](https://github.com/psychon/as-raw-xcb-connection) 1.0.1 | MIT OR Apache-2.0 | linux |

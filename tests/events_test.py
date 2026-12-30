@@ -33,6 +33,8 @@ class Writing(unittest.TestCase):
         more = dict(values={"points": 0}, texts={"Hint": [0, 0, 100, 20]}, controls={"Go": {"kind": "button"}, "Name": {"kind": "field"}, "Rows": {"kind": "list"}, "Count": {"kind": "counter"}, "Best": {"kind": "best"}, "Tick": {"kind": "check"}, "Pick": {"kind": "radio"}, "Box": {"kind": "combo"}, "Face": {"kind": "picture"}}, arrays={"Map": {"size": [10, 1, 1]}}, menus={"Pause": {"rows": ["Quit"]}})
         group = {"group": "Later", "called": True, "events": [{"if": [], "do": []}]}
         for kind, (_, words, fields) in events.CONDITIONS.items():
+            if kind == "else":                      # Only after another event: test_play_else_players_forces
+                continue
             given = {name: usual.get(field, value) if field in usual and field != "someone" else value for name, (field, value) in fields.items()}
             for turned in {}, {"not": True}, {"to": "Star"} if "to" in fields else {}:
                 python({"if": [{"is": kind, **given, **turned}], "do": [{"do": "destroy", "thing": "Crate"}]}, group, **more)
@@ -250,7 +252,7 @@ press("r"); wait(0.2); expect(count("Light") == 3 and ask("begun") == 3, "again"
         """Each condition and each action once in a running game: none may stop with a mistake."""
         level, data = self.full()
         given = lambda known, kind: {name: self.USUAL.get(field, usual) if field in self.USUAL and (not usual or field == "someone") else usual or "Hello" for name, (field, usual) in known[kind][2].items()}
-        conditions = [kind for kind in events.CONDITIONS if kind not in ("python",)]
+        conditions = [kind for kind in events.CONDITIONS if kind not in ("python", "else")]
         actions = [kind for kind in events.ACTIONS if kind not in self.LEFT]
         data["events"] = [{"group": "Later", "called": True, "events": [{"if": [], "do": []}]},
                           *({"if": [{"is": "value", "value": "n", "how": "=", "number": str(number)}, {"is": kind, **given(events.CONDITIONS, kind)}], "do": [{"do": "add", "value": "points", "number": "1"}]} for number, kind in enumerate(conditions, 1)),
@@ -384,6 +386,52 @@ at = lambda name: ask("[round(v, 1) for v in lapix.objects['%s'][0].position]" %
 wait(1.5); expect(at("Weight")[1] > 70, "it hangs on a rope: %s" % at("Weight")); low = at("Crate")[1]; press("u"); wait(0.3); expect(at("Crate")[1] > low + 5, "pushed up: %s" % at("Crate"))
 press("f"); wait(0.1); press("f"); wait(0.1); expect(ask("runs") == 1, "once"); press("g"); wait(0.3); expect(ask("ends") == 1, "the end of the frame"); press("f"); wait(0.1); expect(ask("runs") == 2, "and once more in the frame that began again: %s" % ask("runs"))
 press("t"); wait(0.1); expect(ask("lapix.objects['Hook'][0].transparency") == 0.5, "half see-through")
+"""), 0)
+
+    @unittest.skipUnless("play" in sys.argv, "needs the engine")
+    def test_play_else_players_forces(self):
+        level = json.loads(json.dumps(starter.LEVEL))
+        level["world"] = {**level.get("world", {}), "gravity": -40}
+        def put(name, at, **more):
+            level["objects"][name] = {"kind": "box", "size": [4, 4, 4], "material": "wood", **more}
+            level["things"].append({"object": name, "at": at})
+        falls = {"kind": "falls", "weight": 1, "bounce": 0, "grip": 0.5, "shape": "box"}
+        put("Belt", [200, 0, 0], size=[80, 4, 20], solid="moves", body={"kind": "still"}, force={"kind": "carry", "strength": 20, "way": "to the right"})
+        put("Parcel", [180, 4.2, 0], body=falls)
+        put("Fan", [0, 2, 200], size=[20, 4, 20], body={"kind": "still"})
+        put("Feather", [0, 8, 200], body=falls)
+        put("Magnet", [-200, 60, 0], body={"kind": "still"}, force={"kind": "pull", "strength": 400, "reach": 60, "off": True})
+        put("Shelf", [-200, 24, 0], size=[20, 4, 20], body={"kind": "still"})
+        put("Nail", [-200, 28.2, 0], body=falls)
+        put("Second", [300, 50, 100], movements=[{"kind": "eight", "speed": 40, "gain": 1000, "loss": 1000, "camera": False, "player": 2}])
+        plus = lambda name: {"do": "add", "value": name, "number": "1"}
+        press = lambda key, *do, more=(): {"if": [{"is": "pressed", "key": key}, *more], "do": list(do)}
+        is_ = lambda number: {"is": "value", "value": "n", "how": "=", "number": str(number)}
+        data = {"values": {**dict.fromkeys(("n", "ones", "twos", "others", "kids", "elses", "threes", "saved"), 0), "words": ""}, "texts": {"Hint": [20, 20, 200, 24]}, "controls": {"Name": {"kind": "field", "at": [20, 60, 120, 20], "shown": False}, "Rows": {"kind": "list", "at": [20, 100, 120, 60], "rows": ["Ash", "Birch"], "shown": False}}, "events": [
+            {"if": [is_(1)], "do": [plus("ones")]}, {"if": [{"is": "else"}, is_(2)], "do": [plus("twos")]}, {"if": [{"is": "else"}], "do": [plus("others")]},
+            {"if": [is_(3)], "do": [], "children": [{"if": [{"is": "compare", "number": "ones", "how": ">", "other": "9999"}], "do": [plus("kids")]}, {"if": [{"is": "else"}], "do": [plus("elses")]}]},
+            {"if": [{"is": "held", "key": "x"}, {"is": "repeat", "times": "3"}], "do": [plus("threes")]},
+            press("b", {"do": "blow", "thing": "Fan", "strength": "200", "reach": "80", "way": "up"}), press("m", {"do": "force on", "thing": "Magnet"}),
+            press("p", {"do": "add score", "player": "2", "number": "30"}, {"do": "set lives", "player": "3", "number": "8"}, {"do": "set string", "value": "words", "words": "{score(2)} {lives(3)} {system()} {bit_and(6, 3)} {find_row(Rows, 'birch')}"}),
+            press("c", {"do": "to clipboard", "words": "from the game"}, {"do": "show control", "control": "Name"}, {"do": "clear field", "control": "Name"}, {"do": "paste field", "control": "Name"}),
+            press("r", {"do": "frame rate", "number": "20"}, {"do": "write", "text": "Hint", "words": "Red"}, {"do": "text colour", "text": "Hint", "colour": "#ff2020"}),
+            press("v", {"do": "save frame", "words": "here"}), {"if": [{"is": "frame saved"}], "do": [plus("saved")]}, press("k", {"do": "player key", "player": "2", "way": "forward", "key": "o"})]}
+        self.assertEqual(self.play(self.make(data, level), """
+from PIL import Image
+at = lambda name: ask("[round(v, 1) for v in lapix.objects['%s'][0].position]" % name)
+number = lambda n: (ask("globals().update(n=%d)" % n), wait(0.2), ask("[ones, twos, others]"))[-1]
+a = number(1); b = number(2); c = number(5); expect(b[0] > a[0] - 1 and b[1] > a[1], "the second: %s %s" % (a, b)); expect(c[2] > b[2], "neither of both: %s" % c)
+before = ask("[ones, twos, others]"); d = number(1); expect(d[0] > before[0] and d[2] - before[2] <= 2, "the first keeps both others away: %s %s" % (before, d))
+number(3); expect(ask("kids") == 0 and ask("elses") > 5, "Else of a child event: %s" % ask("[kids, elses]"))
+hold("x", 0.4); expect(ask("threes") == 3, "three times: %s" % ask("threes"))
+expect(at("Parcel")[0] > 190, "the treadmill: %s" % at("Parcel")); low = at("Feather")[1]; press("b"); wait(0.6); expect(at("Feather")[1] > low + 5, "the fan: %s %s" % (low, at("Feather")))
+low = at("Nail")[1]; press("m"); wait(0.6); expect(at("Nail")[1] > low + 5, "the magnet: %s %s" % (low, at("Nail")))
+z = at("Second")[2]; hold("up", 0.3); expect(at("Second")[2] == z, "not the keys of the first player"); hold("w", 0.3); expect(at("Second")[2] > z + 5, "but its own: %s" % at("Second"))
+press("k"); wait(0.05); z = at("Second")[2]; hold("o", 0.3); expect(at("Second")[2] > z + 5, "another key")
+press("p"); wait(0.1); expect(ask("words") == "30 8 Linux 2 2", "players and functions: %s" % ask("words"))
+press("v"); wait(0.1); expect(ask("saved") == 1, "just saved: %s" % ask("saved"))
+press("r"); wait(0.2); shown = Image.open(picture("red")).convert("RGB"); red = sum(p[0] > 200 and p[1] < 90 for p in shown.getdata()); expect(red > 20, "red words: %s dots" % red); expect(ask("lapix.frame_rate()") == 20, "the frame rate")
+press("c"); wait(0.2); expect(ask("lapix.field('Name').value") == "from the game", "copied and pasted")
 """), 0)
 
     @unittest.skipUnless("play" in sys.argv, "needs the engine")

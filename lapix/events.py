@@ -34,7 +34,7 @@ WAYS = {"to the right": (1, 0, 0), "to the left": (-1, 0, 0), "up": (0, 1, 0), "
 # What can be chosen: name -> (whose menu / submenu / entry, words, {field: (kind, usual)}). The words say it as a sentence, with the fields in {}.
 # The names stay as they are: they stand in the files. "Object" is every thing in the world, each with a menu of its own
 PLACE = {"x": ("number", "0"), "y": ("number", "10"), "z": ("number", "0")}
-THING, TO, LIMIT = {"thing": ("thing", "")}, {"to": ("someone", "Player")}, ("once", "one time", "restrict")
+THING, TO, LIMIT = {"thing": ("thing", "")}, {"to": ("someone", "Player")}, ("once", "one time", "restrict", "repeat")
 CONDITIONS = {
     "always": ("Special/Always", "Always", {}),
     "never": ("Special/Never", "Never", {}),
@@ -42,6 +42,7 @@ CONDITIONS = {
     "value": ("Special/Compare to a global value", "{value} {how} {number}", {"value": ("value", ""), "how": ("compare", "="), "number": ("any", "0")}),
     "string": ("Special/Compare to a global string", "{value} = {words}", {"value": ("value", ""), "words": ("words", "")}),
     "compare": ("Special/Compare two general values", "{number} {how} {other}", {"number": ("any", "0"), "how": ("compare", "="), "other": ("any", "0")}),
+    "else": ("Special/Else", "Else", {}),
     "one time": ("Special/Limit conditions/Run this event once", "Run this event once", {}),
     "once": ("Special/Limit conditions/Only one action when event loops", "Only one action when event loops", {}),
     "restrict": ("Special/Limit conditions/Restrict actions", "Restrict actions for {seconds} seconds", {"seconds": ("number", "1")}),
@@ -115,8 +116,8 @@ ACTIONS = {
     "put player": ("Player/Position/Select position", "Set position at ({x}, {y}, {z})", {**PLACE, "y": ("number", "14")}),
     "player speed": ("Player/Movement/Set speed", "Set speed to {number}", {"number": ("number", "40")}),
     "player jump": ("Player/Movement/Set jump strength", "Set jump strength to {number}", {"number": ("number", "60")}),
-    "freeze": ("Player/Player control/Ignore control", "Ignore control", {}),
-    "unfreeze": ("Player/Player control/Restore control", "Restore control", {}),
+    "freeze": ("Player/Player control/Ignore control", "Ignore control of player {player}", {"player": ("player", "1")}),
+    "unfreeze": ("Player/Player control/Restore control", "Restore control of player {player}", {"player": ("player", "1")}),
     "halt": ("Object/Movement/Stop", "{thing}: Stop", THING),
     "glide": ("Object/Movement/Move to a position", "{thing}: Move to ({x}, {y}, {z}) with speed {speed}", {**THING, **PLACE, "speed": ("number", "20")}),
     "glide to": ("Object/Movement/Move to another object", "{thing}: Move to {to} with speed {speed}", {**THING, **TO, "speed": ("number", "20")}),
@@ -361,6 +362,23 @@ class Calculation(ast.NodeTransformer):
         return ast.parse(code, mode="eval").body
 
 
+def elses(events, numbers):
+    """For events that begin with Else: ({id of the event: the number of the one before it}, {id of the one before it: its number})"""
+    after, watched, before = {}, {}, None
+    for event in events:
+        for inside in event.get("events", ()), event.get("children", ()):
+            more = elses(inside, numbers)
+            after.update(more[0])
+            watched.update(more[1])
+        if "note" in event or "group" in event:
+            continue
+        if event.get("if") and event["if"][0].get("is") == "else" and before is not None and not event.get("off"):
+            after[id(event)], watched[id(before)] = numbers[id(before)], numbers[id(before)]
+        if not event.get("off"):
+            before = event
+    return after, watched
+
+
 # --- One event -------------------------------------------------------------------
 
 def _word(name):
@@ -441,6 +459,8 @@ class Event:
             return self.number_(value)
         if kind == "words":
             return self.words(value)
+        if kind == "player":
+            return str(value) if str(value) in "1234" and value else self.wrong("there are the players 1 to 4")
         if kind == "compare":
             return OPERATORS.get(value) or self.wrong("there is no comparison %r" % value)
         if kind == "colour":
@@ -617,7 +637,7 @@ class Event:
             self.picked = dict(before)
             self.say("def part_%d():" % number)
             self.deep += 1
-            self.ask({"if": conditions})
+            self.ask_all({"if": conditions})
             self.say("return {%s}" % ", ".join("%r: %s" % (thing, many) for thing, many in self.picked.items()))
             self.deep -= 1
             known += [thing for thing in self.picked if thing not in known]
@@ -633,6 +653,23 @@ class Event:
             self.picked[thing] = many
 
     def ask(self, event):
+        """The conditions. An event with Else after it writes down that it happened."""
+        rules, number, conditions = self.rules, self.rules.numbers.get(id(event)), event.get("if", [])
+        before = rules.after.get(id(event))
+        if any(one.get("is") == "else" for one in conditions[1:]) or before is None and conditions and conditions[0].get("is") == "else":
+            raise EventError("Else is the first condition of an event, and the event before it is the one that is meant")
+        if before is not None:
+            say = "%s in %s" % (before, rules.ran_name)
+            self.say("if %s:" % say)
+            if id(event) in rules.watched:                              # Else, else: once one of them happened, none of the others does
+                self.say("    %s.add(%s)" % (rules.ran_name, number))
+            self.say("    return")
+            event = {**event, "if": conditions[1:]}
+        self.ask_all(event)
+        if number is not None and number in rules.watched.values():
+            self.say("%s.add(%s)" % (rules.ran_name, number))
+
+    def ask_all(self, event):
         conditions = event.get("if", [])
         if any(condition.get("is") in OR for condition in conditions):
             return self.either(event)
@@ -819,9 +856,11 @@ class Event:
         elif kind in ("player speed", "player jump"):
             say("lapix.player.%s = %s" % (kind[7:], number(given["number"])))
         elif kind in ("freeze", "unfreeze"):
-            say("lapix.players[1].ignored = %s" % (kind == "freeze"))
-            say("if lapix.player:")
-            say("    lapix.player.frozen = %s" % (kind == "freeze"))
+            who = self.given("player", given["player"])
+            say("lapix.players[%s].ignored = %s" % (who, kind == "freeze"))
+            if who == "1":
+                say("if lapix.player:")
+                say("    lapix.player.frozen = %s" % (kind == "freeze"))
         elif kind == "level":
             fade = number(given["fade"])
             say("lapix.go_to(%r%s)" % (self.rules.level(given["level"]), "" if fade == "0" else ", fade=" + fade))
@@ -899,6 +938,8 @@ class Event:
             name, kept, ending = "child_%d_%d" % (self.deep, number), dict(self.picked), self.ending
             self.say("def %s(%s):" % (name, ", ".join("%s=%s" % (many, many) for many in dict.fromkeys(self.picked.values()))))
             self.deep, self.ending, waits, self.waits, asked = self.deep + 1, [], self.waits, [], len(self.lines)
+            if id(child) in self.rules.watched:
+                self.say("%s.discard(%s)" % (self.rules.ran_name, self.rules.numbers[id(child)]))
             self.ask(child)
             for action in child.get("do", ()):
                 if action.get("do") == "wait":
@@ -921,6 +962,8 @@ class Event:
         self.ending = []
 
     def write(self, event, name, given="", first=()):
+        if id(event) in self.rules.watched:
+            self.say("%s.discard(%s)" % (self.rules.ran_name, self.rules.numbers[id(event)]))
         for line in first:
             self.say(line)
         if self.of:
@@ -1058,6 +1101,9 @@ class Rules:
     @property
     def groups_name(self): return self.own + "groups"
 
+    @property
+    def ran_name(self): return self.own + "events_that_happened"
+
     def numbers_of_frames(self):
         frames = list(self.levels or ())
         return {"frame_number": "(%r.index(lapix.level) + 1 if lapix.level in %r else 0)" % (frames, frames), "frames_count": str(len(frames))}
@@ -1073,6 +1119,8 @@ class Rules:
     def write(self):
         """(the Python, [the number of the event for each line])"""
         parts, calls, mistakes = [], {name: [] for name, group in self.groups.items() if group.get("called")}, []
+        self.numbers = {id(event): number for number, event, _ in numbered(self.data["events"])}
+        self.after, self.watched = elses(self.data["events"], self.numbers)
         owned = {}                                                              # Groups that belong to a thing: where their function goes, and their events
         children = offspring(self.data["events"])
         for number, event, inside in numbered(self.data["events"]):
@@ -1133,6 +1181,7 @@ class Rules:
         head = ["import lapix", *("import " + name for name in sorted(self.imports))]
         head += ["", *("%s = %r" % one for one in self.values.items() if one[0] not in self.others)] if set(self.values) - self.others else []
         head += ["", self.groups_name + " = %r" % {name: not group.get("starts off") for name, group in self.groups.items()}] if self.groups else []
+        head += ["", self.ran_name + " = set()"] if self.watched else []
         head += ["", "ran = {}", "", "", "def again(name, seconds):", "    now = lapix.time()", "    if name in ran and now < ran[name] + seconds:", "        return False",
                  "    ran[name] = now", "    return True", "", "", "@lapix.on_leave()", "def forget_what_ran():", "    ran.clear()"] if self.restricts else []
         head += ["", "", "def as_number(words):", "    try:", "        return float(words)", "    except ValueError:", "        return 0"] if self.reads_numbers else []
@@ -1195,7 +1244,7 @@ def add(world, file, frame=None, of=None):
             kind = how.get("kind", "button")
             chosen = lambda *keys: {key: how[key] for key in keys if key in how}
             more = {"button": {"words": how.get("words", name)}, "field": chosen("hint", "value", "most"), "list": {"rows": how.get("rows", [])}, "check": {"words": how.get("words", name), **chosen("checked")}, "radio": {"rows": how.get("rows", [])},
-                    "combo": {"rows": how.get("rows", [])}, "counter": chosen("value", "low", "high", "look", "of", "digits", "places", "colour", "second", "words"), "best": chosen("rows", "count"), "picture": {"picture": how.get("picture") or ""}}.get(kind)
+                    "combo": {"rows": how.get("rows", [])}, "counter": chosen("value", "low", "high", "look", "of", "player", "digits", "places", "colour", "second", "words"), "best": chosen("rows", "count"), "picture": {"picture": how.get("picture") or ""}}.get(kind)
             if more is None:
                 raise EventError("%s: there is no kind %r of control" % (name, kind), file=short)
             x, y, width, height = how.get("at", (110, 100, 100, 24))

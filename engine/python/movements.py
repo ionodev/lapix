@@ -23,7 +23,7 @@ class _Mover:
         self.number = number = int(number) % len(self.kinds)
         given = self.kinds[number]
         self.kind = given.get("kind", "static")
-        for name, usual in {"speed": 0, "gain": 0, "loss": 0, "turning": 0, "gravity": 0, **_MOVES[self.kind], **given}.items():
+        for name, usual in {"speed": 0, "gain": 0, "loss": 0, "turning": 0, "gravity": 0, "player": 1, **_MOVES[self.kind], **given}.items():
             setattr(self, name, usual)
         self.top, self.running, self.falling, self.start, self.at, self.waits, self.back = float(self.speed), given.get("running", True), 0.0, self.thing.position, 0, 0.0, False
         self.goal_node, self.round, self.way, self.nodes = None, 0.0, None, list(getattr(self, "nodes", ()))
@@ -117,7 +117,7 @@ class _Mover:
         self.on_ground = bool(met) and met.far <= half + 0.05 and self.falling <= 0
         if self.on_ground:
             self.falling = 0.0
-            if _pressing("jump", True):
+            if _pressing("jump", True, player=self.player):
                 self.falling, self.on_ground = float(self.jump), False
         else:
             self.falling -= self.gravity * _STEP
@@ -151,16 +151,16 @@ class _Mover:
                 part = 1 if not self.smooth else min(1, _STEP * 60 / (1 + self.smooth))
                 thing.position = thing.x + (x - thing.x) * part, thing.y, thing.z + (z - thing.z) * part
         elif kind == "eight":
-            self._walk(_pressing("right") - _pressing("left"), _pressing("up") - _pressing("down"), self.turns)
+            self._walk(_pressing("right", player=self.player) - _pressing("left", player=self.player), _pressing("up", player=self.player) - _pressing("down", player=self.player), self.turns)
         elif kind == "platform":
-            self._walk(_pressing("right") - _pressing("left"), _pressing("up") - _pressing("down"), True)
+            self._walk(_pressing("right", player=self.player) - _pressing("left", player=self.player), _pressing("up", player=self.player) - _pressing("down", player=self.player), True)
             self._fall()
         elif kind == "race":
-            gas = _pressing("up") - _pressing("down")
+            gas = _pressing("up", player=self.player) - _pressing("down", player=self.player)
             self.speed = max(-self.top / 3, min(self.top, self.speed + (self.gain if gas > 0 else -self.gain * 2 if gas < 0 else 0) * _STEP))
             if not gas:
                 self.speed = math.copysign(max(0.0, abs(self.speed) - self.loss * _STEP), self.speed)
-            thing.yaw += (_pressing("right") - _pressing("left")) * self.turning * _STEP * max(-1, min(1, self.speed / (self.top * 0.3 or 1)))
+            thing.yaw += (_pressing("right", player=self.player) - _pressing("left", player=self.player)) * self.turning * _STEP * max(-1, min(1, self.speed / (self.top * 0.3 or 1)))
             turn, sign = math.radians(thing.yaw), 1 if self.speed >= 0 else -1
             way = math.sin(turn) * sign, 0, math.cos(turn) * sign
             met, far = self._free(way, abs(self.speed) * _STEP)

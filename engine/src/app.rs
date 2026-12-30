@@ -137,6 +137,9 @@ struct Rhythm {
     period: f32,
     owed: f32,
     since: u32,
+    /// How many pictures a second at most, and when the last one was drawn
+    most: f32,
+    drawn: Option<Instant>,
 }
 
 impl Rhythm {
@@ -169,6 +172,16 @@ impl Rhythm {
     /// In a browser: at a fast screen every second or third picture, always the same. An even rhythm looks better than more pictures.
     /// Elsewhere the graphics card waits for the screen by itself
     fn wants_picture(&mut self) -> bool {
+        if self.most > 0.0 {
+            let (each, now) = (1.0 / self.most, Instant::now());
+            let passed = self.drawn.map_or(each, |last| (now - last).as_secs_f32());
+            if passed < each - 0.001 {
+                #[cfg(not(target_arch = "wasm32"))]             // Nothing else would make it wait
+                std::thread::sleep(std::time::Duration::from_secs_f32((each - passed).min(0.004)));
+                return false
+            }
+            self.drawn = Some(now);
+        }
         if !cfg!(target_arch = "wasm32") || self.period == 0.0 { return true }
         let each = ((1.0 / self.period + 2.0) / 60.0).floor().max(1.0) as u32;
         if self.since < each { return false }
@@ -241,6 +254,7 @@ impl App {
         #[cfg(feature = "debugger")]
         {
             self.debugger.listen(&mut self.rules);
+            if with(|w| std::mem::take(&mut w.wants_pause)) { self.debugger.paused = true }
         }
         #[cfg(target_arch = "wasm32")]
         { self.regains = if crate::web::has_pointer() { 0 } else { self.regains.saturating_sub(1) } }
@@ -287,11 +301,20 @@ impl App {
         }
         // The picture shows the moment between two ticks that fits its time, so that everything moves evenly on every screen
         with(|world| world.part = if waits { 1.0 } else { (self.left / TICK).clamp(0.0, 1.0) });
+        self.rhythm.most = with(|world| world.frame_rate);
         self.rhythm.wants_picture()
     }
 
     /// The window becomes what the rules want
     fn obey(&mut self, target: &ActiveEventLoop) {
+        let vsync = with(|w| w.vsync);
+        if let Some(stage) = &mut self.stage {
+            let mode = if vsync { wgpu::PresentMode::AutoVsync } else { wgpu::PresentMode::AutoNoVsync };
+            if stage.config.present_mode != mode {
+                stage.config.present_mode = mode;
+                stage.surface.configure(&stage.renderer.device, &stage.config);
+            }
+        }
         let Some(window) = &self.window else { return };
         let (caught, full, shown, over) = with(|w| (w.caught, w.fullscreen, w.pointer_shown && !w.caught, w.over));
         #[cfg(feature = "debugger")]
@@ -387,7 +410,8 @@ impl ApplicationHandler<Message> for App {
 
     fn window_event(&mut self, target: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
         match event {
-            WindowEvent::CloseRequested => target.exit(),
+            WindowEvent::CloseRequested => if with(|w| { w.close_asked = true; !w.asks_close || w.over }) { target.exit() },
+            WindowEvent::DroppedFile(path) => with(|w| w.dropped.push(path.to_string_lossy().into_owned())),
             WindowEvent::Resized(size) => if let Some(stage) = &mut self.stage { stage.resize(size.width, size.height) },
             WindowEvent::Focused(front) => {
                 self.away = !front;

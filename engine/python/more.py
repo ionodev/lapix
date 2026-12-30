@@ -475,7 +475,7 @@ def _launch(name, from_, speed, up=0):
 
 def _all_objects():
     """How many objects there are in this level."""
-    return sum(len(Things(name)) for name in lapix.objects if name != "Camera")
+    return sum(not isinstance(thing, Panel) for name in lapix.objects if name != "Camera" for thing in Things(name))
 
 
 # -- Arrays
@@ -566,7 +566,7 @@ def _ini(name="settings"):
 class Counter(Text):
     """A number on the screen, as digits or as a bar. Made by add_counter(). .value, .low and .high. of: "score" or "lives" of the first player instead."""
     value, low, high, look, of, digits, colour, second, _said_last = 0, 0, 100, "number", "", 0, (248, 200, 88), None, None
-    places, words = 0, ""
+    places, words, player = 0, "", 1
 
     def __setattr__(self, name, value):
         super().__setattr__(name, value)
@@ -575,7 +575,7 @@ class Counter(Text):
 
     def _tick(self):
         if self.of:
-            self.__dict__["value"] = max(self.low, min(self.high, getattr(lapix.players[1], self.of)))
+            self.__dict__["value"] = max(self.low, min(self.high, getattr(lapix.players[int(self.player)], self.of)))
         now = self.value, self.low, self.high, self.colour, self.second, self.words
         if now == self._said_last or self._off:
             return

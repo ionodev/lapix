@@ -178,6 +178,16 @@ pub struct World {
     pub listens: bool,
     pub fullscreen: bool,
     pub pointer_shown: bool,
+    /// The rules decide what happens when somebody closes the window, and whether somebody did
+    pub asks_close: bool,
+    pub close_asked: bool,
+    /// Files that were dropped on the window
+    pub dropped: Vec<String>,
+    /// How many pictures a second at most, 0 for as many as the screen shows, and whether they wait for the screen
+    pub frame_rate: f32,
+    pub vsync: bool,
+    /// The rules want the debugger to stop the game
+    pub wants_pause: bool,
     /// Nothing moves by itself, see lapix.pause_game()
     pub held: bool,
     pub over: bool,
@@ -246,7 +256,7 @@ impl World {
         let resting = std::iter::once(None).chain(project.levels.iter().map(|l| Some(Resting { how: l.clone(), shine: None, #[cfg(feature = "bodies")] bodies: None, left: None, view: l.camera.view, far: l.camera.far }))).collect();
         let mut world = World {
             things: BTreeMap::new(), next: CAMERA, by_name, placed: vec![], chosen: HashMap::new(), level: 0, asleep: BTreeMap::new(), resting, materials, target: camera.target.into(), target_was: camera.target.into(), part: 1.0, view: camera.view, far: camera.far, input: Input::default(), time: 0.0,
-            caught: false, locked: None, listens: false, fullscreen: false, pointer_shown: true, held: false, over: false, drawn: vec![], voices: Voices::default(), lengths: HashMap::new(), lines: vec![], screenshot: None, shine: None, reach: 1.0, crt: 0.0, fade: [0.0; 4], stands: None, links: Default::default(), rays: Default::default(), #[cfg(feature = "bodies")] bodies: None, project, files,
+            caught: false, locked: None, listens: false, fullscreen: false, pointer_shown: true, asks_close: false, close_asked: false, dropped: vec![], frame_rate: 0.0, vsync: true, wants_pause: false, held: false, over: false, drawn: vec![], voices: Voices::default(), lengths: HashMap::new(), lines: vec![], screenshot: None, shine: None, reach: 1.0, crt: 0.0, fade: [0.0; 4], stands: None, links: Default::default(), rays: Default::default(), #[cfg(feature = "bodies")] bodies: None, project, files,
         };
         world.add(None, Place { at: camera.at, turned: [0.0; 3], scale: [1.0; 3] });
         for n in 0..world.project.things.len() {
@@ -525,6 +535,16 @@ impl World {
             }
             "quit" => self.over = true,
             "hold" => self.held = whole(2) != 0,
+            "asks close" => self.asks_close = whole(2) != 0,
+            "close asked" => return Value::Int(std::mem::take(&mut self.close_asked) as i64),
+            "dropped" => return Value::Text(std::mem::take(&mut self.dropped).join("\n")),
+            "frame rate" => self.frame_rate = number(2).max(0.0) as f32,
+            "vsync" => self.vsync = whole(2) != 0,
+            "debugger pause" => self.wants_pause = true,
+            #[cfg(not(target_arch = "wasm32"))]
+            "clipboard" => return clipboard(None).map_or(Value::Nothing, Value::Text),
+            #[cfg(not(target_arch = "wasm32"))]
+            "to clipboard" => return if clipboard(Some(text(2))).is_some() { yes } else { Value::Nothing },
             "show pointer" => self.pointer_shown = whole(2) != 0,
             "background" => self.project.background = [2, 3, 4].map(|n| number(n) as f32),
             "wet" => if let Some(shine) = &mut self.shine { shine.wet = number(2) as f32; shine.again() },
@@ -761,6 +781,22 @@ impl World {
         #[cfg(target_arch = "wasm32")]
         None
     }
+}
+
+/// The text in the clipboard of the computer, after putting another one there. It stays open: on Linux the text is gone with whoever put it there
+#[cfg(not(target_arch = "wasm32"))]
+fn clipboard(new: Option<&str>) -> Option<String> {
+    thread_local! { static OPEN: std::cell::RefCell<Option<arboard::Clipboard>> = const { std::cell::RefCell::new(None) }; }
+    OPEN.with(|open| {
+        let mut open = open.borrow_mut();
+        if open.is_none() { *open = arboard::Clipboard::new().ok() }
+        let board = open.as_mut()?;
+        match new {
+            Some("") => board.clear().ok().map(|()| String::new()),
+            Some(words) => board.set_text(words).ok().map(|()| words.into()),
+            None => Some(board.get_text().unwrap_or_default()),
+        }
+    })
 }
 
 #[cfg(test)]

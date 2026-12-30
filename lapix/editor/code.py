@@ -10,7 +10,7 @@ import os
 import re
 
 LIBRARY, HOST, SAVES, PADS = (os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "engine", "python", name) for name in ("rules.py", "host.py", "saves.py", "pads.py"))
-FAST, LEVELS, MOMENTS, CONTROLS, BEHIND, MOVEMENTS, MORE = (os.path.join(os.path.dirname(HOST), name) for name in ("fast.py", "levels.py", "moments.py", "controls.py", "behind.py", "movements.py", "more.py"))
+FAST, LEVELS, MOMENTS, CONTROLS, BEHIND, MOVEMENTS, MORE, COMPUTER = (os.path.join(os.path.dirname(HOST), name) for name in ("fast.py", "levels.py", "moments.py", "controls.py", "behind.py", "movements.py", "more.py", "computer.py"))
 TEXTS = (".py", ".txt", ".md", ".json", ".toml", ".ini", ".cfg", ".csv")        # Files that the Code page opens
 # What the `lapix` module of a game's rules has: {name: class in rules.py, or None}
 RULES = {"objects": "_Objects", "materials": "_Materials", "sounds": "_Sounds", "mouse": "_Mouse", "player": "Player", "panel": None, "text": None, "menu": None, "settings": None, "key_down": None,
@@ -22,7 +22,7 @@ RULES = {"objects": "_Objects", "materials": "_Materials", "sounds": "_Sounds", 
 def _given():
     """What movements.py and more.py put into the module: {name: the function behind it, or ""}"""
     made = {}
-    for path in (MOVEMENTS, MORE):
+    for path in (MOVEMENTS, MORE, COMPUTER):
         with open(path, encoding="utf-8") as file:
             for node in ast.parse(file.read()).body:
                 if isinstance(node, ast.Assign):
@@ -47,7 +47,7 @@ def _first_line(text):
 def rules_classes():
     """{class of rules.py: {member: (kind, signature, doc)}}, read without running it."""
     body = []
-    for path in (LIBRARY, HOST, SAVES, PADS, FAST, LEVELS, MOMENTS, CONTROLS, BEHIND, MOVEMENTS, MORE):                            # Classes that both have: Lapix adds to what rules.py says
+    for path in (LIBRARY, HOST, SAVES, PADS, FAST, LEVELS, MOMENTS, CONTROLS, BEHIND, MOVEMENTS, MORE, COMPUTER):                            # Classes that both have: Lapix adds to what rules.py says
         with open(path, encoding="utf-8") as file:
             body += ast.parse(file.read()).body
     found, functions = {}, {}

@@ -623,10 +623,10 @@ class World:
         self.add_list(name + " list", x, y + height if y + height + long <= 240 else y - long, width, long, rows, shown=False)
         self._control(name, "combo", x, y, width, height, shown, words="", list=name + " list")
 
-    def add_counter(self, name, x, y, width=60, height=24, value=0, low=0, high=999999, look="number", of="", digits=0, places=0, colour=(248, 200, 88), second=None, words="", shown=True):
-        """A number on the screen. look: "number", "bar right", "bar left", "bar up", "bar down" or "hidden". of: "score" or "lives" of the player instead of a value of its own.
+    def add_counter(self, name, x, y, width=60, height=24, value=0, low=0, high=999999, look="number", of="", digits=0, places=0, colour=(248, 200, 88), second=None, words="", shown=True, player=1):
+        """A number on the screen. look: "number", "bar right", "bar left", "bar up", "bar down" or "hidden". of: "score" or "lives" of a player instead of a value of its own.
         digits: so many at least. places: after the point. colour, second: of the bar, from one to the other. In the rules: lapix.counter(name).value"""
-        self._control(name, "counter", x, y, width, height, shown, value=value, low=low, high=high, look=look, of=of, digits=digits, places=places, colour=tuple(colour), second=second and tuple(second), words=words)
+        self._control(name, "counter", x, y, width, height, shown, player=player, value=value, low=low, high=high, look=look, of=of, digits=digits, places=places, colour=tuple(colour), second=second and tuple(second), words=words)
 
     def add_high_scores(self, name, x, y, width=200, height=126, rows=(), count=8, shown=True):
         """A table of the best scores, which keeps itself. rows: [(score, name), ...] at first. In the rules: lapix.counter(name).add(score, name), .is_high(score), .ask(score, field)"""
@@ -765,7 +765,7 @@ class Game:
         if not parts and not self.moves:
             return None
         worlds = self.worlds
-        ends = [*(["lapix._start_movements(%r, %r)" % (self.moves.get("movements", {}), self.keys)] if self.moves.get("movements") or self.keys else []), *(["lapix._start_animations(%r)" % self.moves["animations"]] if self.moves.get("animations") else []),
+        ends = [*(["lapix._start_forces(%r)" % self.moves["forces"]] if self.moves.get("forces") else []), *(["lapix._start_movements(%r, %r)" % (self.moves.get("movements", {}), self.keys)] if self.moves.get("movements") or self.keys else []), *(["lapix._start_animations(%r)" % self.moves["animations"]] if self.moves.get("animations") else []),
                 *(line for world in worlds for line in world._panels), "lapix._start_levels(%r, %r)" % ([w.frame.name for w in worlds], [world._beginning() for world in worlds])]
         return Python("Rules", "".join("%s\n# lapix: %d %s\n" % (part.script.rstrip("\n"), *(part.origin or (1, "<%s>" % part.name))) for part in parts) + "\n".join(ends) + "\n" + worlds[0].frame.full_screen)
 

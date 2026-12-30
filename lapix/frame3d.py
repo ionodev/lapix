@@ -38,7 +38,7 @@ WORLD = {"background": [120, 170, 230], "ambient": [110, 110, 110], "fog": None,
 # What an object can have besides, only written down if it does:
 #   "hidden": invisible at the start. "absent": not there at the start, only when events create it. "values": {name: number, text, true or false}
 #   "movements": [{"kind": ..., settings of engine/python/movements.py}]. "animations": {name: [first frame, last frame, frames in a second, again and again]}
-#   "body": {"kind": "falls", "weight": 1, "bounce": 0, "grip": 0.5, "shape": "box"}. "qualifiers": [names]. "events": [event lists of its behaviour]
+#   "body": {"kind": "falls", "weight": 1, "bounce": 0, "grip": 0.5, "shape": "box"}. "force": {"kind": "blow", "pull" or "carry", "strength": 100, "reach": 60, "way": "up", "off": True}. "qualifiers": [names]. "events": [event lists of its behaviour]
 MOVEMENTS = "static", "ball", "path", "mouse", "eight", "race", "platform", "circle", "vector", "chase"
 PLAYER = {"on": True, "figure": "", "distance": 45, "speed": 30, "run": 60, "jump": 60, "gravity": 150, "height": 14, "step": 4, "turning": 0.12}
 SOLID_NAME = "Solid shapes"
@@ -277,6 +277,8 @@ def _more(world, name, thing, made):
     if thing.get("body"):
         body = dict(thing["body"])
         world.add_body(name, body.get("kind", "falls"), body.get("shape", "box"), body.get("weight", 1), body.get("bounce", 0), body.get("grip", 0.5))
+    if thing.get("force"):
+        game.moves.setdefault("forces", {})[name] = thing["force"]
     for value, first in (thing.get("values") or {}).items():
         game.start_values[name, value] = first
     for one in thing.get("qualifiers", ()):

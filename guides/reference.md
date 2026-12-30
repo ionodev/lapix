@@ -48,7 +48,7 @@ Made by `tools/reference.py`. In a terminal: `lapix features WORDS`.
 | `add_check(name, words, x, y, width, height=24, checked=False, shown=True)` | A box to tick, with words beside it. In the rules: lapix.button(name).checked |
 | `add_combo(name, x, y, width, height=24, rows=(), shown=True)` | A button that opens a list, and shows what was chosen. In the rules: lapix.button(name).value, .chosen, .rows and .changed |
 | `add_cone(name, width=10, height=10, at=(0, 0, 0), material=None, turned=(0, 0, 0), detail=24)` | at: the middle of its lower end. |
-| `add_counter(name, x, y, width=60, height=24, value=0, low=0, high=999999, look='number', of='', digits=0, places=0, colour=(248, 200, 88), second=None, words='', shown=True)` | A number on the screen. look: "number", "bar right", "bar left", "bar up", "bar down" or "hidden". of: "score" or "lives" of the player instead of a value of its own. digits: so many at least. places: after the point. colour, second: of the bar, from one to the other. In the rules: lapix.counter(name).value |
+| `add_counter(name, x, y, width=60, height=24, value=0, low=0, high=999999, look='number', of='', digits=0, places=0, colour=(248, 200, 88), second=None, words='', shown=True, player=1)` | A number on the screen. look: "number", "bar right", "bar left", "bar up", "bar down" or "hidden". of: "score" or "lives" of a player instead of a value of its own. digits: so many at least. places: after the point. colour, second: of the bar, from one to the other. In the rules: lapix.counter(name).value |
 | `add_cylinder(name, width=10, height=10, at=(0, 0, 0), material=None, turned=(0, 0, 0), detail=24)` | at: the middle of its lower end. |
 | `add_empty(name, at=(0, 0, 0))` | Something that is only a place, for the rules to find, or to attach things to. |
 | `add_events(*files)` | What happens in the game, from event lists: files that end in .events, which the editor makes. Text boxes, sounds and levels that they use and the game doesn't have yet are added. Rules in Python can stand beside them: add\_python(). |
@@ -171,7 +171,7 @@ Made by `tools/reference.py`. In a terminal: `lapix features WORDS`.
 | `run_program(words)` | Starts another program of the computer. Not in browsers. |
 | `set_loop(name, index)` | For loops of events: which number comes next. None ends the loop. |
 | `next_loop(name, now)` | Which number of a loop comes after this one, see set\_loop(). |
-| `set_player_key(way, key)` | Another key for the player: "forward", "back", "left", "right" or "jump". Also for movements that keys steer. |
+| `set_player_key(way, key, player=1)` | Another key for a player: "forward", "back", "left", "right" or "jump". Also for movements that keys steer. |
 | `look_from_player(x, y, z)` | Turns the player to a place. |
 | `high_score(table, place, what=0)` | The score at a place of a table, from 1, or with what=1 the name. |
 | `each_one()` | The object that a loop for each one of the events is at. |
@@ -211,6 +211,20 @@ Made by `tools/reference.py`. In a terminal: `lapix features WORDS`.
 | `paragraph(name, number)` | Shows a paragraph of a text, from 1. Gives which one it is. |
 | `background(red, green, blue)` | Another colour behind everything, each part from 0 to 255. |
 | `full_screen(on=True)` | The game fills the screen, or is in a window again. |
+| `close_wanted()` | Only in the moment when somebody closes the window. Where rules ask this, it stays open until they end the game. |
+| `dropped_files()` | Only in the moment when files are dropped on the window: where they are. |
+| `clipboard()` | The text in the clipboard of the computer. In browsers only what the game put there. |
+| `to_clipboard(words='')` | Puts a text into the clipboard, or empties it. |
+| `system()` | What the game runs on: "Linux", "Windows", "Mac" or "Browser". |
+| `frame_rate(most=None)` | How many pictures a second the game draws at most, 0 for as many as the screen shows. The rules always run 60 times a second. |
+| `vsync(on=None)` | Whether pictures wait for the screen. Without it they may be torn, but come sooner. |
+| `debugger_pause()` | Stands still in "lapix run --debug", until somebody goes on there. Does nothing in a finished game. |
+| `profile(on=True)` | Whether the profiler of the event editor counts from now on. |
+| `up_to(name, times)` | True only so many times in a frame. name: another one for each place that asks. |
+| `frame_saved()` | Only in the moment after save\_frame(). |
+| `force_of(thing)` | What thing.blow(), .pull() or .carry() made of it, or None. |
+| `sound_is(sound, what)` | The "volume", "pan" or "frequency" of a sound, by its name or channel, 0 for all. |
+| `player_key(way, player=1)` | Which key a player has for "forward", "back", "left", "right" or "jump". |
 
 ## In the rules: objects
 
@@ -269,6 +283,11 @@ Made by `tools/reference.py`. In a terminal: `lapix features WORDS`.
 | `swap(other)` | Changes places with another object. |
 | `is_in(x, y, z, width, height, depth)` | Whether it is inside this box: its middle, and how wide, high and deep it is. |
 | `is_on_line(start, end)` | Whether a straight line between two places goes through its box. |
+| `blow(strength, reach=60, way='up')` | It becomes a fan: bodies that fall are pushed away, less the farther they are. way: "up", "to the right" and so on. |
+| `pull(strength, reach=60)` | It becomes a magnet for bodies that fall. Below 0 it pushes them away. |
+| `carry(speed, way='to the right')` | It becomes a treadmill: what lies on it, and the player, go along with it. |
+| `switch_force(on=True)` | Switches off what blow(), pull() or carry() did, or on again. |
+| `on_screen` | Whether its middle is in the picture. Something else can still be in front of it. |
 | `create(*place)` | place: x, y, or x, y, z in a 3D world. |
 
 ## In the rules: the player
@@ -356,6 +375,7 @@ Made by `tools/reference.py`. In a terminal: `lapix features WORDS`.
 | *value* *how* *number* | `value`, `value`, `how`, `number` |
 | *value* = *words* | `string`, `value`, `words` |
 | *number* *how* *other* | `compare`, `number`, `how`, `other` |
+| Else | `else` |
 | Run this event once | `one time` |
 | Only one action when event loops | `once` |
 | Restrict actions for *seconds* seconds | `restrict`, `seconds` |
@@ -421,9 +441,9 @@ Made by `tools/reference.py`. In a terminal: `lapix features WORDS`.
 | Mouse wheel is moved up | `wheel up` |
 | Mouse wheel is moved down | `wheel down` |
 | Mouse cursor is displayed | `pointer shown` |
-| Score *how* *number* | `score`, `how`, `number` |
-| Number of lives *how* *number* | `lives`, `how`, `number` |
-| Number of lives reaches 0 | `no lives` |
+| Score of player *player* *how* *number* | `score`, `player`, `how`, `number` |
+| Number of lives of player *player* *how* *number* | `lives`, `player`, `how`, `number` |
+| Number of lives of player *player* reaches 0 | `no lives`, `player` |
 | Total number of objects *how* *number* | `total`, `how`, `number` |
 | No sample is playing | `no sound` |
 | Sample *sound* is not playing | `sound over`, `sound` |
@@ -461,6 +481,18 @@ Made by `tools/reference.py`. In a terminal: `lapix features WORDS`.
 | Selection of *control* has changed | `radio changed`, `control` |
 | Text of *control* = *words* | `field text`, `control`, `words` |
 | Index *axis* of *array* is at end | `array end`, `array`, `axis` |
+| Repeat *times* times | `repeat`, `times` |
+| Is running as *system* | `runs on`, `system` |
+| Close window has been selected | `closes` |
+| Files have been dropped | `dropped` |
+| Text is available in clipboard | `clipboard` |
+| Frame position has just been saved | `frame saved` |
+| V-Sync is enabled | `vsync` |
+| *thing* is in the picture | `on screen`, `thing` |
+| Force of *thing* is active | `force on`, `thing` |
+| *control* has been modified | `edited`, `control` |
+| Text of *control* is a number | `is number`, `control` |
+| *control* is double-clicked | `listed twice`, `control` |
 
 ## Actions of events
 
@@ -493,8 +525,8 @@ Made by `tools/reference.py`. In a terminal: `lapix features WORDS`.
 | Set position at (*x*, *y*, *z*) | `put player`, `x`, `y`, `z` |
 | Set speed to *number* | `player speed`, `number` |
 | Set jump strength to *number* | `player jump`, `number` |
-| Ignore control | `freeze` |
-| Restore control | `unfreeze` |
+| Ignore control of player *player* | `freeze`, `player` |
+| Restore control of player *player* | `unfreeze`, `player` |
 | *thing*: Stop | `halt`, `thing` |
 | *thing*: Move to (*x*, *y*, *z*) with speed *speed* | `glide`, `thing`, `x`, `y`, `z`, `speed` |
 | *thing*: Move to *to* with speed *speed* | `glide to`, `thing`, `to`, `speed` |
@@ -564,14 +596,14 @@ Made by `tools/reference.py`. In a terminal: `lapix features WORDS`.
 | Save a picture as *words* | `screenshot`, `words` |
 | Jump to frame number *number* | `frame number`, `number` |
 | Jump to the frame with password *words* | `password`, `words` |
-| Set score to *number* | `set score`, `number` |
-| Add *number* to score | `add score`, `number` |
-| Subtract *number* from score | `subtract score`, `number` |
-| Set number of lives to *number* | `set lives`, `number` |
-| Add *number* to number of lives | `add lives`, `number` |
-| Subtract *number* from number of lives | `subtract lives`, `number` |
-| Set player name to *words* | `player name`, `words` |
-| Set key for *way* to *key* | `player key`, `way`, `key` |
+| Set score of player *player* to *number* | `set score`, `player`, `number` |
+| Add *number* to score of player *player* | `add score`, `player`, `number` |
+| Subtract *number* from score of player *player* | `subtract score`, `player`, `number` |
+| Set number of lives of player *player* to *number* | `set lives`, `player`, `number` |
+| Add *number* to number of lives of player *player* | `add lives`, `player`, `number` |
+| Subtract *number* from number of lives of player *player* | `subtract lives`, `player`, `number` |
+| Set name of player *player* to *words* | `player name`, `player`, `words` |
+| Set key of player *player* for *way* to *key* | `player key`, `player`, `way`, `key` |
 | Look in the direction of (*x*, *y*, *z*) | `player looks`, `x`, `y`, `z` |
 | Play sample *sound* on channel *channel* | `sound on`, `sound`, `channel` |
 | Play sample *sound* on channel *channel*, *number* times | `loop on`, `sound`, `channel`, `number` |
@@ -676,3 +708,28 @@ Made by `tools/reference.py`. In a terminal: `lapix features WORDS`.
 | Set *item* in group *place* of file *words* to string *text* | `ini string`, `words`, `place`, `item`, `text` |
 | Delete *item* in group *place* of file *words* | `ini delete`, `words`, `place`, `item` |
 | Delete group *place* of file *words* | `ini delete group`, `words`, `place` |
+| Send *words* to clipboard | `to clipboard`, `words` |
+| Clear clipboard | `clear clipboard` |
+| Output *words* | `output`, `words` |
+| Pause in the debugger | `debugger pause` |
+| Start profiling | `profile` |
+| Stop profiling | `profile off` |
+| Set frame rate to *number* | `frame rate`, `number` |
+| V-Sync on | `vsync on` |
+| V-Sync off | `vsync off` |
+| *thing*: Blow *way* with strength *strength*, as far as *reach* | `blow`, `thing`, `strength`, `reach`, `way` |
+| *thing*: Pull with strength *strength*, from *reach* around | `pull`, `thing`, `strength`, `reach` |
+| *thing*: Carry *way* with speed *speed* | `carry`, `thing`, `way`, `speed` |
+| *thing*: Set its force on | `force on`, `thing` |
+| *thing*: Set its force off | `force off`, `thing` |
+| *text*: Set color *colour* | `text colour`, `text`, `colour` |
+| *text*: Flash every *seconds* seconds | `flash text`, `text`, `seconds` |
+| *control*: Copy | `copy field`, `control` |
+| *control*: Paste | `paste field`, `control` |
+| *control*: Clear | `clear field`, `control` |
+| *control*: Read only | `read only`, `control` |
+| *control*: Not read only | `not read only`, `control` |
+| *control*: Save as *words* | `save field`, `control`, `words` |
+| *control*: Load *words* | `load field`, `control`, `words` |
+| *control*: Save as *words* | `save list`, `control`, `words` |
+| *control*: Load *words* | `load list`, `control`, `words` |

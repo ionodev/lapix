@@ -67,7 +67,7 @@ world.add_python("Rules", "rules.py")               # A file with the rules, or 
 |---|---|
 | Runtime | Visible, and there at all, at the start |
 | Movement | How it moves by itself: bouncing ball, path with nodes, mouse, eight directions, race car, platform, circle, straight, or following something. Several, one at a time |
-| Physics | It falls, is moved by events, stands still, or only notices |
+| Physics | It falls, is moved by events, stands still, or only notices. **Force** makes a fan, a magnet or a treadmill of it |
 | Alterable values, strings, flags | What each one of it has |
 | Animations | Names for the frames of a model |
 | Events | Qualifiers, and behaviours: events that belong to the object, for each one of it |

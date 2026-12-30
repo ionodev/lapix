@@ -8,6 +8,8 @@ SPOT = {"x": ("number", "0"), "y": ("number", "0"), "width": ("number", "100"), 
 HOW = {"how": ("compare", "="), "number": NUMBER}
 SAMPLE = {"sound": ("sound", "")}
 CHANNEL = {"channel": ("number", "1")}
+WHO = {"player": ("player", "1")}
+FORCE = {**THING, "strength": ("number", "100"), "reach": ("number", "60")}
 ZONE_WORDS = "({x}, {y}, {z}), {width} x {height} x {depth}"
 
 CONDITIONS = {
@@ -32,9 +34,9 @@ CONDITIONS = {
     "wheel down": ("Keyboard/The mouse/When mouse wheel is moved down", "Mouse wheel is moved down", {}, "lapix.wheel() < 0"),
     "pointer shown": ("Keyboard/The mouse/Is mouse cursor displayed?", "Mouse cursor is displayed", {}, "lapix.pointer_shown()"),
     # Player
-    "score": ("Player/Compare to player's score", "Score {how} {number}", {"how": ("compare", "≥"), "number": ("number", "100")}, "lapix.players[1].score {how} {number}"),
-    "lives": ("Player/Compare to player's number of lives", "Number of lives {how} {number}", dict(HOW), "lapix.players[1].lives {how} {number}"),
-    "no lives": ("Player/When number of lives reaches 0", "Number of lives reaches 0", {}, "lapix.players[1].lives <= 0 and lapix.begins({name})"),
+    "score": ("Player/Compare to player's score", "Score of player {player} {how} {number}", {**WHO, "how": ("compare", "≥"), "number": ("number", "100")}, "lapix.players[{player}].score {how} {number}"),
+    "lives": ("Player/Compare to player's number of lives", "Number of lives of player {player} {how} {number}", {**WHO, **HOW}, "lapix.players[{player}].lives {how} {number}"),
+    "no lives": ("Player/When number of lives reaches 0", "Number of lives of player {player} reaches 0", dict(WHO), "lapix.players[{player}].lives <= 0 and lapix.begins({name})"),
     # Create
     "total": ("Create/Compare to total number of objects", "Total number of objects {how} {number}", {"how": ("compare", ">"), "number": ("number", "100")}, "lapix.all_objects() {how} {number}"),
     # Sound
@@ -76,6 +78,19 @@ CONDITIONS = {
     "radio changed": ("Radio/Has selection changed?", "Selection of {control} has changed", {"control": ("radio", "")}, "{control}.pressed"),
     "field text": ("Field/Compare to a text", "Text of {control} = {words}", {"control": ("field", ""), "words": ("words", "")}, "{control}.value == {words}"),
     "array end": ("Array/Is the index at end?", "Index {axis} of {array} is at end", {"array": ("array", ""), "axis": ("axis", "X")}, "{array}.at_end({axis})"),
+    # The computer, limits, fields and forces
+    "repeat": ("Special/Limit conditions/Repeat", "Repeat {times} times", {"times": ("number", "3")}, "lapix.up_to({name}, {times})"),
+    "runs on": ("Special/Is running as...", "Is running as {system}", {"system": ("system", "Linux")}, "lapix.system() == {system}"),
+    "closes": ("Special/Close window has been selected", "Close window has been selected", {}, "lapix.close_wanted()"),
+    "dropped": ("Special/Have files been dropped?", "Files have been dropped", {}, "bool(lapix.dropped_files())"),
+    "clipboard": ("Special/Is text available in clipboard?", "Text is available in clipboard", {}, "bool(lapix.clipboard())"),
+    "frame saved": ("Storyboard/Frame position has just been saved", "Frame position has just been saved", {}, "lapix.frame_saved()"),
+    "vsync": ("Storyboard/Is V-Sync enabled?", "V-Sync is enabled", {}, "lapix.vsync()"),
+    "on screen": ("Object/Position/Is in the picture?", "{thing} is in the picture", dict(THING), "{one}.on_screen"),
+    "force on": ("Object/Movement/Physics/Is fan, magnet or treadmill active?", "Force of {thing} is active", dict(THING), "bool(lapix.force_of({one}) and lapix.force_of({one}).on)"),
+    "edited": ("Field/Has the text been modified?", "{control} has been modified", {"control": ("field", "")}, "{control}.edited"),
+    "is number": ("Field/Is text a number?", "Text of {control} is a number", {"control": ("field", "")}, "{control}.is_number"),
+    "listed twice": ("List/Double clicked?", "{control} is double-clicked", {"control": ("list", "")}, "{control}.clicked_twice"),
 }
 
 SOUNDS = {"volume": ("Set volume", "Set volume of {} to {number}", "100"), "pan": ("Set pan", "Set pan of {} to {number}", "0"), "position": ("Set position", "Set position of {} to {number} seconds", "0"), "frequency": ("Set frequency", "Set frequency of {} to {number} times", "1")}
@@ -112,14 +127,14 @@ ACTIONS = {
     "frame number": ("Storyboard/Jump to frame by number", "Jump to frame number {number}", {"number": ("number", "1")}, None),
     "password": ("Storyboard/Jump to frame by password", "Jump to the frame with password {words}", {"words": ("words", "")}, None),
     # Player
-    "set score": ("Player/Score/Set score", "Set score to {number}", {"number": NUMBER}, "lapix.players[1].score = {number}"),
-    "add score": ("Player/Score/Add to score", "Add {number} to score", {"number": ("number", "10")}, "lapix.players[1].score += {number}"),
-    "subtract score": ("Player/Score/Subtract from score", "Subtract {number} from score", {"number": ("number", "10")}, "lapix.players[1].score -= {number}"),
-    "set lives": ("Player/Number of lives/Set number of lives", "Set number of lives to {number}", {"number": ("number", "3")}, "lapix.players[1].lives = {number}"),
-    "add lives": ("Player/Number of lives/Add to number of lives", "Add {number} to number of lives", {"number": ("number", "1")}, "lapix.players[1].lives += {number}"),
-    "subtract lives": ("Player/Number of lives/Subtract from number of lives", "Subtract {number} from number of lives", {"number": ("number", "1")}, "lapix.players[1].lives -= {number}"),
-    "player name": ("Player/Set player name", "Set player name to {words}", {"words": ("words", "")}, "lapix.players[1].name = {words}"),
-    "player key": ("Player/Player control/Set key", "Set key for {way} to {key}", {"way": ("control way", "forward"), "key": ("key", "w")}, "lapix.set_player_key({way}, {key})"),
+    "set score": ("Player/Score/Set score", "Set score of player {player} to {number}", {**WHO, "number": NUMBER}, "lapix.players[{player}].score = {number}"),
+    "add score": ("Player/Score/Add to score of player {player}", "Add {number} to score of player {player}", {**WHO, "number": ("number", "10")}, "lapix.players[{player}].score += {number}"),
+    "subtract score": ("Player/Score/Subtract from score of player {player}", "Subtract {number} from score of player {player}", {**WHO, "number": ("number", "10")}, "lapix.players[{player}].score -= {number}"),
+    "set lives": ("Player/Number of lives/Set number of lives", "Set number of lives of player {player} to {number}", {**WHO, "number": ("number", "3")}, "lapix.players[{player}].lives = {number}"),
+    "add lives": ("Player/Number of lives/Add to number of lives of player {player}", "Add {number} to number of lives of player {player}", {**WHO, "number": ("number", "1")}, "lapix.players[{player}].lives += {number}"),
+    "subtract lives": ("Player/Number of lives/Subtract from number of lives of player {player}", "Subtract {number} from number of lives of player {player}", {**WHO, "number": ("number", "1")}, "lapix.players[{player}].lives -= {number}"),
+    "player name": ("Player/Set player name", "Set name of player {player} to {words}", {**WHO, "words": ("words", "")}, "lapix.players[{player}].name = {words}"),
+    "player key": ("Player/Player control/Set key", "Set key of player {player} for {way} to {key}", {**WHO, "way": ("control way", "forward"), "key": ("key", "w")}, "lapix.set_player_key({way}, {key}, {player})"),
     "player looks": ("Player/Direction/Look in the direction of", "Look in the direction of ({x}, {y}, {z})", {"x": NUMBER, "y": ("number", "10"), "z": ("number", "100")}, "lapix.look_from_player({x}, {y}, {z})"),
     # Sound
     "sound on": ("Sound/Samples/Play sample on a specific channel", "Play sample {sound} on channel {channel}", {**SAMPLE, **CHANNEL}, "lapix.play_sample({sound}, {channel})"),
@@ -222,12 +237,39 @@ ACTIONS = {
     "ini string": ("Ini/Set string", "Set {item} in group {place} of file {words} to string {text}", {"words": ("words", "settings"), "place": ("words", "Group"), "item": ("words", "Item"), "text": ("words", "")}, "lapix.ini({words}).set({place}, {item}, {text})"),
     "ini delete": ("Ini/Delete item", "Delete {item} in group {place} of file {words}", {"words": ("words", "settings"), "place": ("words", "Group"), "item": ("words", "Item")}, "lapix.ini({words}).remove({place}, {item})"),
     "ini delete group": ("Ini/Delete group", "Delete group {place} of file {words}", {"words": ("words", "settings"), "place": ("words", "Group")}, "lapix.ini({words}).remove({place})"),
+    # The computer, forces, fields and lists
+    "to clipboard": ("Special/Clipboard/Send text to clipboard", "Send {words} to clipboard", {"words": ("words", "")}, "lapix.to_clipboard({words})"),
+    "clear clipboard": ("Special/Clipboard/Clear clipboard", "Clear clipboard", {}, "lapix.to_clipboard()"),
+    "output": ("Special/Debugger/Output text", "Output {words}", {"words": ("words", "")}, "print({words}, flush=True)"),
+    "debugger pause": ("Special/Debugger/Pause", "Pause in the debugger", {}, "lapix.debugger_pause()"),
+    "profile": ("Special/Profile/Start profiling", "Start profiling", {}, "lapix.profile()"),
+    "profile off": ("Special/Profile/Stop profiling", "Stop profiling", {}, "lapix.profile(False)"),
+    "frame rate": ("Storyboard/Set frame rate", "Set frame rate to {number}", {"number": ("number", "60")}, "lapix.frame_rate({number})"),
+    "vsync on": ("Storyboard/V-Sync/On", "V-Sync on", {}, "lapix.vsync(True)"),
+    "vsync off": ("Storyboard/V-Sync/Off", "V-Sync off", {}, "lapix.vsync(False)"),
+    "blow": ("Object/Movement/Physics/Fan", "{thing}: Blow {way} with strength {strength}, as far as {reach}", {**FORCE, "way": ("way", "up")}, "{one}.blow({strength}, {reach}, {way})"),
+    "pull": ("Object/Movement/Physics/Magnet", "{thing}: Pull with strength {strength}, from {reach} around", dict(FORCE), "{one}.pull({strength}, {reach})"),
+    "carry": ("Object/Movement/Physics/Treadmill", "{thing}: Carry {way} with speed {speed}", {**THING, "way": ("way", "to the right"), "speed": ("number", "20")}, "{one}.carry({speed}, {way})"),
+    "force on": ("Object/Movement/Physics/Set fan, magnet or treadmill on", "{thing}: Set its force on", dict(THING), "{one}.switch_force(True)"),
+    "force off": ("Object/Movement/Physics/Set fan, magnet or treadmill off", "{thing}: Set its force off", dict(THING), "{one}.switch_force(False)"),
+    "text colour": ("Text/Set color of text", "{text}: Set color {colour}", {"text": ("textbox", ""), "colour": ("colour", "#f8c858")}, "lapix.text({text}).set_colour({colour})"),
+    "flash text": ("Text/Flash text", "{text}: Flash every {seconds} seconds", {"text": ("textbox", ""), "seconds": ("number", "0.5")}, "lapix.text({text}).flash({seconds})"),
+    "copy field": ("Field/Editing/Copy", "{control}: Copy", {"control": ("field", "")}, "{control}.copy()"),
+    "paste field": ("Field/Editing/Paste", "{control}: Paste", {"control": ("field", "")}, "{control}.paste()"),
+    "clear field": ("Field/Editing/Clear", "{control}: Clear", {"control": ("field", "")}, "{control}.value = ''"),
+    "read only": ("Field/Read only/On", "{control}: Read only", {"control": ("field", "")}, "{control}.read_only = True"),
+    "not read only": ("Field/Read only/Off", "{control}: Not read only", {"control": ("field", "")}, "{control}.read_only = False"),
+    "save field": ("Field/Files/Save text file", "{control}: Save as {words}", {"control": ("field", ""), "words": ("words", "text")}, "{control}.save({words})"),
+    "load field": ("Field/Files/Load text file", "{control}: Load {words}", {"control": ("field", ""), "words": ("words", "text")}, "{control}.load({words})"),
+    "save list": ("List/Files/Save list file", "{control}: Save as {words}", {"control": ("list", ""), "words": ("words", "list")}, "{control}.save({words})"),
+    "load list": ("List/Files/Load list file", "{control}: Load {words}", {"control": ("list", ""), "words": ("words", "list")}, "{control}.load({words})"),
 }
 
 # Expressions: name -> (how many values, Python with {0}, {1}, ...; a name of something goes in as it is, see NAMED)
 NAMED = {"speed": "one", "fixed": "one", "width": "one", "height": "one", "depth": "one", "frame_of": "one", "transparency": "one", "movement_of": "one", "node_of": "one", "animation_of": "one",
          "counter": "counter", "low": "counter", "high": "counter", "best_score": "best", "best_name": "best", "array": "array", "index": "array", "words_of": "textbox", "paragraph": "textbox", "rows": "list", "row_text": "list",
-         "checked": "check", "picked_combo": "combo", "picked_radio": "radio", "volume": "sound", "position_of": "sound"}
+         "checked": "check", "picked_combo": "combo", "picked_radio": "radio", "volume": "sound", "position_of": "sound", "volume_of": "sound", "pan_of": "sound", "frequency_of": "sound",
+         "gain": "one", "loss": "one", "strength": "one", "find_row": "list"}
 FUNCTIONS = {
     "speed": (1, "lapix.movement({0}).speed"), "fixed": (1, "{0}.id"), "width": (1, "{0}.box[0]"), "height": (1, "{0}.box[1]"), "depth": (1, "{0}.box[2]"), "frame_of": (1, "{0}.frame"), "transparency": (1, "({0}.transparency * 100)"),
     "movement_of": (1, "lapix.movement({0}).number"), "node_of": (1, "lapix.movement({0}).node"), "animation_of": (1, "{0}.animation"),
@@ -238,4 +280,11 @@ FUNCTIONS = {
     "wheel": (0, "lapix.wheel()"), "argument": (1, "(lapix.arguments() + [''] * 99)[int({0}) - 1]"), "frame_number": (0, "{frame_number}"), "frames_count": (0, "{frames_count}"), "player_name": (0, "lapix.players[1].name"),
     "find": (2, "str({0}).find(str({1}))"), "hex": (1, "'%X' % int({0})"), "red": (1, "(int({0}) >> 16 & 255)"), "green": (1, "(int({0}) >> 8 & 255)"), "blue": (1, "(int({0}) & 255)"), "rgb": (3, "((int({0}) << 16) + (int({1}) << 8) + int({2}))"),
     "angle_between": (4, "math.degrees(math.atan2({2} - {0}, {3} - {1}))"), "clamp": (3, "min(max({0}, {1}), {2})"), "started": (0, "lapix.time()"),
+    "score": (1, "lapix.players[int({0})].score"), "lives": (1, "lapix.players[int({0})].lives"), "name_of": (1, "lapix.players[int({0})].name"), "key_of": (2, "lapix.player_key({1}, {0})"),
+    "clipboard": (0, "lapix.clipboard()"), "dropped": (0, "len(lapix.dropped_files())"), "dropped_file": (1, "(lapix.dropped_files() + [''] * 999)[int({0}) - 1]"), "system": (0, "lapix.system()"),
+    "command_line": (0, "' '.join(lapix.arguments())"), "frame_rate": (0, "lapix.frame_rate()"), "hours": (0, "int(lapix.frame_time() // 3600)"), "minutes": (0, "int(lapix.frame_time() // 60 % 60)"), "seconds": (0, "int(lapix.frame_time() % 60)"),
+    "volume_of": (1, "lapix.sound_is({0}, 'volume')"), "pan_of": (1, "lapix.sound_is({0}, 'pan')"), "frequency_of": (1, "lapix.sound_is({0}, 'frequency')"),
+    "gain": (1, "lapix.movement({0}).gain"), "loss": (1, "lapix.movement({0}).loss"), "strength": (1, "getattr(lapix.force_of({0}), 'strength', 0)"),
+    "find_row": (2, "{0}.find({1})"), "find_last": (2, "str({0}).rfind(str({1}))"), "binary": (1, "format(int({0}), 'b')"), "ln": (1, "math.log({0})"), "log10": (1, "math.log10({0})"),
+    "bit_and": (2, "(int({0}) & int({1}))"), "bit_or": (2, "(int({0}) | int({1}))"), "bit_xor": (2, "(int({0}) ^ int({1}))"), "bit_not": (1, "(~int({0}))"),
 }

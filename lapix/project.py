@@ -13,7 +13,7 @@ import sys
 
 FRAME = {"title": "", "events": [], "fade in": 0, "fade out": 0, "password": "", "global events": True}
 WHOLE = {"name": "Game", "window": [960, 540], "look": "plain", "full screen": False, "events": [], "frames": [],
-         "icon": "", "author": "", "copyright": "", "title bar": True, "resizable": True, "maximized": False, "score": 0, "lives": 3, "keys": {}, "values": {}}
+         "icon": "", "author": "", "copyright": "", "title bar": True, "resizable": True, "maximized": False, "score": 0, "lives": 3, "keys": {}, "keys of others": {}, "frame rate": 0, "values": {}}
 START = "LAPIX_FRAME"                                        # The frame that the editor plays alone
 
 
@@ -102,7 +102,10 @@ def open_game(path="game.lapix"):
         game.companions["about.txt"] = ("\n".join(filter(None, (data["name"], data["author"], data["copyright"]))) + "\n").encode()
     game.keys = {way: key for way, key in data["keys"].items() if key}
     first_values = ["import lapix", *("%s = %r" % one for one in data["values"].items()), "lapix.players[1].score, lapix.players[1].lives = %r, %r" % (data["score"], data["lives"])]
-    if data["values"] or data["score"] or data["lives"] != 3:
+    first_values += ["lapix.set_player_key(%r, %r, %d)" % (way, key, int(player)) for player, keys in data["keys of others"].items() for way, key in keys.items() if key]
+    if data["frame rate"]:
+        first_values.append("lapix.frame_rate(%r)" % data["frame rate"])
+    if data["values"] or data["score"] or data["lives"] != 3 or len(first_values) > 2 + len(data["values"]):
         worlds[0].add_python("Values", "\n".join(first_values) + "\n")
         game.values.update(dict.fromkeys(data["values"]))
     if any(frame["fade in"] or frame["fade out"] for frame in frames):
