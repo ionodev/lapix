@@ -1,9 +1,11 @@
-# The downloads for Linux, Windows and Mac. Started by hand, or by a tag such as v0.8.0, which also makes a draft of a release with them
+# The downloads for Linux, Windows and Mac. Started by hand, or by a tag such as v1.0.0, which also makes a draft of a release with them.
+# By hand with draft, the draft is called try and the number of the run. Only the owners see it, and it has no tag
 name: Downloads
 on:
   workflow_dispatch:
     inputs:
       parts_from: {description: The number of an earlier run whose engines are taken, default: ""}
+      draft: {description: Make a draft of a release to try that step, type: boolean, default: false}
   push:
     tags: ["v*"]
 permissions:
@@ -20,14 +22,14 @@ jobs:
     if: ${{ !inputs.parts_from }}
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with: {python-version: "3.12"}
       - run: pip install $NUMPY $PILLOW
       - run: rustup target add wasm32-unknown-unknown
       - run: cargo install wasm-bindgen-cli --locked --version "$(grep -A1 '^name = "wasm-bindgen"$' engine/Cargo.lock | sed -n 's/version = "\(.*\)"/\1/p')"
       - run: python tools/package.py web
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with: {name: parts-web, path: dist/parts, include-hidden-files: true}
 
   engine:
@@ -43,8 +45,8 @@ jobs:
     runs-on: ${{ matrix.on }}
     defaults: {run: {shell: bash}}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with: {python-version: "3.12"}
       - run: pip install "$NUMPY" "$PILLOW"
       - uses: ./.github/actions/python
@@ -58,7 +60,7 @@ jobs:
       - if: matrix.system != 'linux'
         run: python tools/package.py engine "$STANDALONE"
       - run: python tools/licences.py ${{ matrix.system }} dist/parts/licences
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with: {name: "parts-${{ matrix.system }}", path: dist/parts, include-hidden-files: true}
 
   download:
@@ -75,18 +77,18 @@ jobs:
     runs-on: ${{ matrix.on }}
     defaults: {run: {shell: bash}}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with: {python-version: "3.12"}
       - run: pip install "$NUMPY" "$PILLOW"
       - uses: ./.github/actions/python
         with: {triple: "${{ matrix.triple }}"}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with: {pattern: parts-*, path: dist/parts, merge-multiple: true, run-id: "${{ inputs.parts_from || github.run_id }}", github-token: "${{ github.token }}"}
       - run: |
           pip download --only-binary :all: --no-deps -d dist/wheels "$NUMPY" "$PILLOW"
           python tools/package.py app "$STANDALONE" dist/wheels
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with: {name: "lapix-${{ matrix.system }}", path: "dist/lapix-${{ matrix.system }}.*"}
       - if: matrix.system == 'linux'
         run: sudo apt-get update && sudo apt-get install -y libasound2 mesa-vulkan-drivers xvfb
@@ -94,12 +96,14 @@ jobs:
         run: python tools/try_download.py
 
   release:
-    if: startsWith(github.ref, 'refs/tags/v')
     needs: download
+    if: ${{ !cancelled() && needs.download.result == 'success' && (startsWith(github.ref, 'refs/tags/v') || inputs.draft) }}
     runs-on: ubuntu-latest
     permissions: {contents: write}
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with: {pattern: lapix-*, path: downloads, merge-multiple: true}
-      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --title "Lapix ${GITHUB_REF_NAME#v}" downloads/lapix-{linux.run,windows.exe,mac-arm64.dmg,mac-x86_64.dmg}*
+      - uses: actions/checkout@v6
+        with: {path: source, sparse-checkout: tools}
+      - run: bash source/tools/release.sh downloads
         env: {GH_TOKEN: "${{ github.token }}"}
