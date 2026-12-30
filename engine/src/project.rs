@@ -12,6 +12,11 @@ pub struct Project {
     pub size: [u32; 2],
     #[serde(default)]
     pub window: Option<[u32; 2]>,
+    /// How the window is: "fixed" size, "maximized", "bare" without a title bar, and the file of its picture
+    #[serde(default)]
+    pub window_is: Vec<String>,
+    #[serde(default)]
+    pub icon: Option<String>,
     /// "ps1", or "plain": every dot is lit by itself
     #[serde(default = "ps1")]
     pub look: String,

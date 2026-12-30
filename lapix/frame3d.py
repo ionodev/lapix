@@ -34,7 +34,12 @@ PAINTED = ("box", "sphere", "cylinder", "cone", "ground", "model", "terrain", "w
 SOLID = ("box", "sphere", "cylinder", "cone", "ground", "model", "terrain")
 MATERIAL = {"colour": [255, 255, 255], "picture": "", "shiny": 0, "glow": [0, 0, 0], "lit": True, "blend": "", "repeat": True,
             "pixels": False, "both_sides": False}
-WORLD = {"background": [120, 170, 230], "ambient": [110, 110, 110], "fog": None, "smooth_edges": 4, "far": 5000, "sky": ""}
+WORLD = {"background": [120, 170, 230], "ambient": [110, 110, 110], "fog": None, "smooth_edges": 4, "far": 5000, "sky": "", "gravity": -80}
+# What an object can have besides, only written down if it does:
+#   "hidden": invisible at the start. "absent": not there at the start, only when events create it. "values": {name: number, text, true or false}
+#   "movements": [{"kind": ..., settings of engine/python/movements.py}]. "animations": {name: [first frame, last frame, frames in a second, again and again]}
+#   "body": {"kind": "falls", "weight": 1, "bounce": 0, "grip": 0.5, "shape": "box"}. "qualifiers": [names]. "events": [event lists of its behaviour]
+MOVEMENTS = "static", "ball", "path", "mouse", "eight", "race", "platform", "circle", "vector", "chase"
 PLAYER = {"on": True, "figure": "", "distance": 45, "speed": 30, "run": 60, "jump": 60, "gravity": 150, "height": 14, "step": 4, "turning": 0.12}
 SOLID_NAME = "Solid shapes"
 
@@ -61,6 +66,9 @@ def complete(data):
             raise ValueError("%s: there is no material %r" % (name, thing["material"]))
         usual = {"kind": "", **({"material": ""} if thing["kind"] in PAINTED else {}), **({"solid": ""} if thing["kind"] in SOLID else {})}
         made["objects"][name] = fill({**usual, **KINDS[thing["kind"]]}, thing)
+        for move in thing.get("movements", ()):
+            if move.get("kind") not in MOVEMENTS:
+                raise ValueError("%s: there is no movement %r" % (name, move.get("kind")))
     for thing in data.get("things", []):
         if thing.get("object") not in made["objects"]:
             raise ValueError("there is no object %r" % (thing.get("object"),))
@@ -217,7 +225,7 @@ def build(frame, data, folder):
     from .game import World
     data = complete(data)
     settings = dict(data["world"])
-    sky = settings.pop("sky")
+    sky, _ = settings.pop("sky"), settings.pop("gravity")
     settings["fog"] = tuple(settings["fog"]) if settings["fog"] else None
     world = World(frame, **{k: tuple(v) if isinstance(v, list) else v for k, v in settings.items()})
     in_folder = lambda path: os.path.join(folder, path)
@@ -232,9 +240,12 @@ def build(frame, data, folder):
     solid = []
     for name_, thing in data["objects"].items():
         places = [{"at": t["at"], "turned": t["turned"], "scale": t["scale"]} for t in data["things"] if t["object"] == name_]
-        _add(world, name_, thing, places or None, folder)
+        made = _add(world, name_, thing, None if thing.get("absent") else places or None, folder)
+        _more(world, name_, thing, made)
         if thing.get("solid") == "moves":
             solid.append(name_)
+    if data["world"]["gravity"] != -80:
+        world.set_gravity(0, data["world"]["gravity"], 0)
     corners = _solid(data, folder)
     if corners:
         file = _file_name(frame.name) + ".solid"
@@ -252,6 +263,25 @@ def build(frame, data, folder):
         else:
             world.first_person(*world.solid, **player)
     return world
+
+
+def _more(world, name, thing, made):
+    """What an object has besides its shape."""
+    game = world.frame.project
+    if thing.get("hidden"):
+        made.how["hidden"] = True
+    if thing.get("movements"):
+        game.moves.setdefault("movements", {})[name] = thing["movements"]
+    if thing.get("animations"):
+        game.moves.setdefault("animations", {})[name] = thing["animations"]
+    if thing.get("body"):
+        body = dict(thing["body"])
+        world.add_body(name, body.get("kind", "falls"), body.get("shape", "box"), body.get("weight", 1), body.get("bounce", 0), body.get("grip", 0.5))
+    for value, first in (thing.get("values") or {}).items():
+        game.start_values[name, value] = first
+    for one in thing.get("qualifiers", ()):
+        game.qualifiers.setdefault(one, []).append(name)
+    game.behaviours += [(world, name, file) for file in thing.get("events", ())]
 
 
 def _file_name(name): return re.sub(r"[^\w-]+", "_", name)

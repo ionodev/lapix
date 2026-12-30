@@ -29,8 +29,8 @@ def python(*rows, **more):
 class Writing(unittest.TestCase):
     def test_every_kind(self):
         """Each condition and action by itself, with what it starts with, becomes Python."""
-        usual = {"thing": "Crate", "someone": "Star", "value": "points", "textbox": "Hint", "level": "cellar", "sound": "sounds/bell.ogg", "material": "wood", "group": "Later", "loop": "Later", "words": "Hello", "button": "Go", "field": "Name", "list": "Rows", "control": "Go", "menu": "Pause", "row": "Quit"}
-        more = dict(values={"points": 0}, texts={"Hint": [0, 0, 100, 20]}, controls={"Go": {"kind": "button"}, "Name": {"kind": "field"}, "Rows": {"kind": "list"}}, menus={"Pause": {"rows": ["Quit"]}})
+        usual = {"thing": "Crate", "someone": "Star", "value": "points", "textbox": "Hint", "level": "cellar", "sound": "sounds/bell.ogg", "material": "wood", "group": "Later", "loop": "Later", "animation": "walk", "counter": "Count", "best": "Best", "check": "Tick", "radio": "Pick", "combo": "Box", "array": "Map", "thing name": "Crate", "words": "Hello", "button": "Go", "field": "Name", "list": "Rows", "control": "Go", "menu": "Pause", "row": "Quit"}
+        more = dict(values={"points": 0}, texts={"Hint": [0, 0, 100, 20]}, controls={"Go": {"kind": "button"}, "Name": {"kind": "field"}, "Rows": {"kind": "list"}, "Count": {"kind": "counter"}, "Best": {"kind": "best"}, "Tick": {"kind": "check"}, "Pick": {"kind": "radio"}, "Box": {"kind": "combo"}}, arrays={"Map": {"size": [10, 1, 1]}}, menus={"Pause": {"rows": ["Quit"]}})
         group = {"group": "Later", "called": True, "events": [{"if": [], "do": []}]}
         for kind, (_, words, fields) in events.CONDITIONS.items():
             given = {name: usual.get(field, value) if field in usual and field != "someone" else value for name, (field, value) in fields.items()}
@@ -49,6 +49,21 @@ class Writing(unittest.TestCase):
         self.assertIn("for crate in crates:\n        crate.visible = False", made)
         self.assertIn("for big_light in lapix.objects['Big Light']:", made, "of these none were picked, so all are meant")
         self.assertLess(made.index("crate.visible"), made.index("star.destroy()"), "what goes away goes last")
+
+    def test_children(self):
+        made = python({"if": [{"is": "pressed", "key": "e"}, {"is": "near", "thing": "Crate", "far": "9", "to": "Player"}], "do": [], "children": [
+            {"if": [{"is": "own", "thing": "Crate", "value": "health", "how": "≤", "number": "0"}], "do": [{"do": "destroy", "thing": "Crate"}, {"do": "add", "value": "n", "number": "1"}]}]}, values={"n": 0})
+        self.assertIn("def child_1_1(crates=crates):\n        global n\n        crates = [crate for crate in crates if", made)
+
+    def test_expressions(self):
+        """Every function by itself."""
+        names = {"one": "Crate", "counter": "Count", "best": "Best", "array": "Map", "textbox": "Hint", "list": "Rows", "check": "Tick", "radio": "Pick", "combo": "Box", "sound": "bell"}
+        from lapix import events_more
+        for name, (many, _) in events_more.FUNCTIONS.items():
+            kind = events_more.NAMED.get(name)
+            given = ([names[kind]] if kind else []) + ["1"] * ((many or 2) - bool(kind) if many != 0 else 0)
+            python({"do": [{"do": "set", "value": "n", "number": "%s(%s)" % (name, ", ".join(given))}]}, values={"n": 0}, texts={"Hint": [0, 0, 100, 20]}, arrays={"Map": {"size": [10]}},
+                   controls={"Rows": {"kind": "list"}, "Count": {"kind": "counter"}, "Best": {"kind": "best"}, "Tick": {"kind": "check"}, "Pick": {"kind": "radio"}, "Box": {"kind": "combo"}})
 
     def test_or(self):
         near = lambda thing, far: {"is": "near", "thing": thing, "far": far, "to": "Player"}
@@ -209,6 +224,58 @@ expect(ask("[round(v) for v in lapix.player.position]") == [0, 14, -50] and ask(
 hold("w", 0.3); expect(ask("lapix.player.position[2]") > -49, "and it walks"); set("Camera.place", (24, 14, 22)); wait(0.2); press("p"); wait(0.1); expect(count("Light") == 0 and count("Crate") == 3, "logical: all lights: %s" % count("Light"))
 press("r"); wait(0.2); expect(count("Light") == 3 and ask("begun") == 3, "again")
 """), 0)
+
+    def full(self):
+        """A game that has one of everything, for trying all entries."""
+        level = json.loads(json.dumps(starter.LEVEL))
+        level["objects"]["Crate"].update(movements=[{"kind": "ball", "speed": 20}, {"kind": "path", "nodes": [{"at": [0, 0, 20], "name": "Hello"}]}], animations={"walk": [0, 20, 25, True]}, values={"health": 5, "speed": 1, "number": 2})
+        level["objects"]["Star"] = {"kind": "sphere", "radius": 2, "material": "shine"}
+        level["objects"]["Dust"] = {"kind": "particles", "material": "shine"}
+        level["things"].append({"object": "Star", "at": [0, 60, 0]})
+        controls = {"Go": {"kind": "button"}, "Name": {"kind": "field"}, "Rows": {"kind": "list", "rows": ["One", "Two"]}, "Count": {"kind": "counter", "at": [10, 40, 60, 24]}, "Best": {"kind": "best", "at": [10, 70, 200, 100]}, "Tick": {"kind": "check"},
+                    "Pick": {"kind": "radio", "rows": ["One", "Two"], "at": [110, 60, 100, 40]}, "Box": {"kind": "combo", "rows": ["One", "Two"]}}
+        for how in controls.values():
+            how.setdefault("at", [110, 60, 100, 40])
+            how["shown"] = False
+        return level, {"values": {"points": 0, "n": 0}, "texts": {"Hint": [12, 12, 190, 24]}, "controls": controls, "menus": {"Pause": {"at": [80, 60, 160, 66], "title": "Pause", "rows": ["Quit"]}}, "arrays": {"Map": {"size": [10, 10, 10]}},
+                       "paragraphs": {"Hint": ["First", "Second"]}, "events": []}
+
+    USUAL = {"thing": "Crate", "someone": "Star", "value": "points", "textbox": "Hint", "level": "start", "sound": "sounds/bell.wav", "material": "wood", "group": "Later", "loop": "Later", "animation": "walk", "counter": "Count", "best": "Best", "check": "Tick",
+             "radio": "Pick", "combo": "Box", "array": "Map", "thing name": "Star", "button": "Go", "field": "Name", "list": "Rows", "control": "Go", "menu": "Pause", "row": "Quit"}
+    # What ends or stops the game, or needs something that a test hasn't
+    LEFT = {"quit", "restart game", "pause", "pause any", "program", "level", "frame number", "next frame", "previous frame", "password", "restart", "join", "shader", "light", "reach", "burst", "emit", "words of", "record demo", "play demo", "screenshot", "push", "throw", "body speed", "body spin", "gravity"}
+
+    @unittest.skipUnless("play" in sys.argv, "needs the engine")
+    def test_play_every_entry(self):
+        """Each condition and each action once in a running game: none may stop with a mistake."""
+        level, data = self.full()
+        given = lambda known, kind: {name: self.USUAL.get(field, usual) if field in self.USUAL and (not usual or field == "someone") else usual or "Hello" for name, (field, usual) in known[kind][2].items()}
+        conditions = [kind for kind in events.CONDITIONS if kind not in ("python",)]
+        actions = [kind for kind in events.ACTIONS if kind not in self.LEFT]
+        data["events"] = [{"group": "Later", "called": True, "events": [{"if": [], "do": []}]},
+                          *({"if": [{"is": "value", "value": "n", "how": "=", "number": str(number)}, {"is": kind, **given(events.CONDITIONS, kind)}], "do": [{"do": "add", "value": "points", "number": "1"}]} for number, kind in enumerate(conditions, 1)),
+                          *({"if": [{"is": "value", "value": "n", "how": "=", "number": str(number)}], "do": [{"do": kind, **given(events.ACTIONS, kind)}]} for number, kind in enumerate(actions, 1001))]
+        next(one for one in data["events"] if one.get("do", [{}])[0].get("do") == "create named")["do"][0]["words"] = "Star"
+        path = self.make(data, level)
+        os.makedirs(os.path.join(os.path.dirname(path), "sounds"))
+        import wave
+        with wave.open(os.path.join(os.path.dirname(path), "sounds", "bell.wav"), "wb") as file:
+            file.setparams((1, 2, 8000, 0, "NONE", ""))
+            file.writeframes(bytes(16000))
+        self.assertEqual(self.play(path, """
+import json
+conditions, actions = json.loads(%r)
+wait(0.3); wrong = []
+for start, all_ in (1, conditions), (1001, actions):
+    for number, kind in enumerate(all_, start):
+        try:
+            ask("globals().update(n=%%d)" %% number); wait(0.05)
+        except Exception as problem:
+            wrong.append((kind, str(problem)[-300:]))
+    ask("globals().update(n=0)")
+for one in wrong: print("WRONG", one)
+expect(not wrong, "%%d entries ran" %% (len(conditions) + len(actions)))
+""" % json.dumps([conditions, actions])), 0)
 
     @unittest.skipUnless("play" in sys.argv, "needs the engine")
     def test_play_frames(self):

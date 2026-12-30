@@ -328,6 +328,17 @@ impl ApplicationHandler<Message> for App {
         let (name, size) = with(|w| (w.project.name.clone(), w.project.window.unwrap_or(w.project.size)));
         #[allow(unused_mut)]
         let mut wanted = Window::default_attributes().with_title(name).with_inner_size(winit::dpi::LogicalSize::new(size[0], size[1]));
+        let (is, icon) = with(|w| (w.project.window_is.clone(), w.project.icon.as_ref().and_then(|file| crate::world::World::read_file(&w.files, file))));
+        let is = |what: &str| is.iter().any(|one| one == what);
+        wanted = wanted.with_resizable(!is("fixed")).with_maximized(is("maximized")).with_decorations(!is("bare"));
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(Ok(picture)) = icon.map(|data| image::load_from_memory(&data)) {
+            let picture = picture.to_rgba8();
+            let (wide, high) = picture.dimensions();
+            wanted = wanted.with_window_icon(winit::window::Icon::from_rgba(picture.into_raw(), wide, high).ok());
+        }
+        #[cfg(target_arch = "wasm32")]
+        let _ = icon;
         #[cfg(target_arch = "wasm32")]
         {
             wanted.inner_size = None;                       // As large as the page

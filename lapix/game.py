@@ -609,6 +609,29 @@ class World:
         """Rows to choose from, 15 pixels each and 6 more. It scrolls if there are more. In the rules: lapix.list(name).rows, .chosen, .value, .pressed and .add()."""
         self._control(name, "list", x, y, width, height, shown, rows=list(rows))
 
+    def add_check(self, name, words, x, y, width, height=24, checked=False, shown=True):
+        """A box to tick, with words beside it. In the rules: lapix.button(name).checked"""
+        self._control(name, "check", x, y, width, height, shown, words=words, checked=checked)
+
+    def add_radio(self, name, x, y, width, height, rows=(), shown=True):
+        """Rows of which one is chosen, with a mark before each. In the rules: lapix.button(name).chosen, .value and .pressed"""
+        self._control(name, "radio", x, y, width, height, shown, rows=list(rows))
+
+    def add_combo(self, name, x, y, width, height=24, rows=(), shown=True):
+        """A button that opens a list, and shows what was chosen. In the rules: lapix.button(name).value, .chosen, .rows and .changed"""
+        long = min(len(rows) or 1, 6) * 15 + 6
+        self.add_list(name + " list", x, y + height if y + height + long <= 240 else y - long, width, long, rows, shown=False)
+        self._control(name, "combo", x, y, width, height, shown, words="", list=name + " list")
+
+    def add_counter(self, name, x, y, width=60, height=24, value=0, low=0, high=999999, look="number", of="", digits=0, places=0, colour=(248, 200, 88), second=None, words="", shown=True):
+        """A number on the screen. look: "number", "bar right", "bar left", "bar up", "bar down" or "hidden". of: "score" or "lives" of the player instead of a value of its own.
+        digits: so many at least. places: after the point. colour, second: of the bar, from one to the other. In the rules: lapix.counter(name).value"""
+        self._control(name, "counter", x, y, width, height, shown, value=value, low=low, high=high, look=look, of=of, digits=digits, places=places, colour=tuple(colour), second=second and tuple(second), words=words)
+
+    def add_high_scores(self, name, x, y, width=200, height=126, rows=(), count=8, shown=True):
+        """A table of the best scores, which keeps itself. rows: [(score, name), ...] at first. In the rules: lapix.counter(name).add(score, name), .is_high(score), .ask(score, field)"""
+        self._control(name, "best", x, y, width, height, shown, rows=[tuple(row) for row in rows], count=count)
+
     def add_menu(self, name, x, y, width, height, tab=None):
         """A menu, for pauses and settings. Give it one line for the title and one for each row. While it is open, the world is
         darker and the player stands still. In the rules: lapix.menu(name).open(title, rows), .close() and .is_open."""
@@ -675,6 +698,7 @@ class Game:
         self.files, self.used_files, self.companions, self.sounds, self.worlds, self.starts_full = [], [], {}, {}, [], False
         self.frames = [Frame(self, level, self.size)]
         self.reporter = REPORT_KEYS["f8"], False
+        self.passwords, self.window_is, self.icon, self.start_values, self.moves, self.qualifiers, self.behaviours, self.keys = {}, [], None, {}, {}, {}, [], {}     # Of the application, see project.py
         self.order, self.values = None, {}                                     # The frames in the order of the application, and what events call values
 
     @property
@@ -732,10 +756,11 @@ class Game:
     def _rules(self):
         """All rules together, or None. A line after each part tells where it comes from, see _parts_of() in engine/python/rules.py."""
         parts = [script[0] for frame in self.frames for script in frame.scripts]
-        if not parts:
+        if not parts and not self.moves:
             return None
         worlds = self.worlds
-        ends = [*(line for world in worlds for line in world._panels), "lapix._start_levels(%r, %r)" % ([w.frame.name for w in worlds], [world._beginning() for world in worlds])]
+        ends = [*(["lapix._start_movements(%r, %r)" % (self.moves.get("movements", {}), self.keys)] if self.moves.get("movements") or self.keys else []), *(["lapix._start_animations(%r)" % self.moves["animations"]] if self.moves.get("animations") else []),
+                *(line for world in worlds for line in world._panels), "lapix._start_levels(%r, %r)" % ([w.frame.name for w in worlds], [world._beginning() for world in worlds])]
         return Python("Rules", "".join("%s\n# lapix: %d %s\n" % (part.script.rstrip("\n"), *(part.origin or (1, "<%s>" % part.name))) for part in parts) + "\n".join(ends) + "\n" + worlds[0].frame.full_screen)
 
     def pack(self):
@@ -775,7 +800,7 @@ class Game:
         def about(world):
             return dict(background=world.background, ambient=world.ambient, fog=world.fog and list(world.fog), camera=dict(at=world.camera.eye, target=world.camera.target, view=VIEW, far=world.far),
                         sky=world.sky, mirror=getattr(world, "mirror", None), physics=world._physics())
-        return tidy(dict(format=FORMAT, name=self.name, size=self.size, window=self.window, look="ps1" if self.ps1 else "plain", smooth=4 if first.smooth and not self.ps1 else 0, level=first.frame.name,
+        return tidy(dict(format=FORMAT, name=self.name, size=self.size, window=self.window, window_is=self.window_is or None, icon=self.icon, look="ps1" if self.ps1 else "plain", smooth=4 if first.smooth and not self.ps1 else 0, level=first.frame.name,
                          levels=[tidy(dict(name=world.frame.name, **about(world))) for world in self.worlds[1:]] or None, **about(first), materials=materials, things=things,
                          sounds=[dict(name=s.name, file=s.file) for s in self.sounds.values()], rules="rules.py" if self._rules() else None))
 

@@ -54,6 +54,8 @@ pub struct Thing {
     speed: f32,
     /// The frames of a figure that are played: first, last, how many in a second
     pub frames: (f32, f32, f32),
+    /// It stops at the last one
+    pub once: bool,
     pub frame: f32,
     pub light: Option<Light>,
     pub cloud: Option<Cloud>,
@@ -174,6 +176,8 @@ pub struct World {
     pub listens: bool,
     pub fullscreen: bool,
     pub pointer_shown: bool,
+    /// Nothing moves by itself, see lapix.pause_game()
+    pub held: bool,
     pub over: bool,
     pub drawn: Vec<Drawn>,
     pub voices: Voices,
@@ -240,7 +244,7 @@ impl World {
         let resting = std::iter::once(None).chain(project.levels.iter().map(|l| Some(Resting { how: l.clone(), shine: None, #[cfg(feature = "bodies")] bodies: None, left: None, view: l.camera.view, far: l.camera.far }))).collect();
         let mut world = World {
             things: BTreeMap::new(), next: CAMERA, by_name, placed: vec![], chosen: HashMap::new(), level: 0, asleep: BTreeMap::new(), resting, materials, target: camera.target.into(), target_was: camera.target.into(), part: 1.0, view: camera.view, far: camera.far, input: Input::default(), time: 0.0,
-            caught: false, locked: None, listens: false, fullscreen: false, pointer_shown: true, over: false, drawn: vec![], voices: Voices::default(), lengths: HashMap::new(), lines: vec![], screenshot: None, shine: None, reach: 1.0, crt: 0.0, fade: [0.0; 4], stands: None, links: Default::default(), rays: Default::default(), #[cfg(feature = "bodies")] bodies: None, project, files,
+            caught: false, locked: None, listens: false, fullscreen: false, pointer_shown: true, held: false, over: false, drawn: vec![], voices: Voices::default(), lengths: HashMap::new(), lines: vec![], screenshot: None, shine: None, reach: 1.0, crt: 0.0, fade: [0.0; 4], stands: None, links: Default::default(), rays: Default::default(), #[cfg(feature = "bodies")] bodies: None, project, files,
         };
         world.add(None, Place { at: camera.at, turned: [0.0; 3], scale: [1.0; 3] });
         for n in 0..world.project.things.len() {
@@ -356,7 +360,7 @@ impl World {
         }
         let thing = Thing {
             kind, level: known.filter(|t| !t.everywhere).map(|t| t.level), at: place.at.into(), turned: place.turned.into(), scale: place.scale.into(), visible: known.is_some_and(|t| !t.hidden), material, values,
-            path: VecDeque::new(), speed: 0.0, frames: (0.0, f32::MAX, 25.0), frame: 0.0,
+            path: VecDeque::new(), speed: 0.0, frames: (0.0, f32::MAX, 25.0), once: false, frame: 0.0,
             light: known.and_then(|t| t.light.clone()), cloud: known.and_then(|t| t.particles.as_ref()).map(|p| Cloud::new(p, self.next)), words: known.and_then(|t| t.text.as_ref()).map(|t| t.words.clone()), was: None, fixed: None, kept: Cell::new(None),
         };
         let id = self.next;
@@ -413,6 +417,7 @@ impl World {
         self.time += TICK as f64;
         self.input.tapped.clear();
         self.input.pads.tick();
+        if self.held { self.time -= TICK as f64; return }
         for thing in self.things.values_mut() {
             let mut left = thing.speed * TICK;
             while left > 0.0 {
@@ -429,6 +434,7 @@ impl World {
             let (first, last, speed) = thing.frames;
             if last > first && last < f32::MAX {
                 thing.frame += speed * TICK;
+                if thing.once && thing.frame >= last { thing.frame = last; continue }
                 while thing.frame > last { thing.frame -= last - first }
                 while thing.frame < first { thing.frame += last - first }
             }
@@ -516,6 +522,9 @@ impl World {
                 return Value::Text(std::mem::take(&mut self.input.typed));
             }
             "quit" => self.over = true,
+            "hold" => self.held = whole(2) != 0,
+            "show pointer" => self.pointer_shown = whole(2) != 0,
+            "background" => self.project.background = [2, 3, 4].map(|n| number(n) as f32),
             "wet" => if let Some(shine) = &mut self.shine { shine.wet = number(2) as f32; shine.again() },
             "reach" => self.reach = number(2) as f32,
             "fade" => self.fade = [number(2), number(3), number(4), number(5) * 255.0].map(|v| (v as f32 / 255.0).clamp(0.0, 1.0)),
@@ -691,7 +700,12 @@ impl World {
                 let (first, last) = (number(1), number(2));
                 thing.frame = first;
                 thing.frames = (first, last, number(3));
+                thing.once = number(4) != 0.0;
             }
+            // Which frame it shows, from which to which it goes, and how fast. Changes the frame or the speed
+            "frame of" => return Value::Text(format!("{}|{}|{}|{}", thing.frame, thing.frames.0, if thing.frames.1 == f32::MAX { -1.0 } else { thing.frames.1 }, thing.frames.2)),
+            "to frame" => thing.frame = number(1),
+            "frame speed" => thing.frames.2 = number(1),
             "glide" | "follow" => {
                 let between = text(5).split('|').filter_map(|p| {
                     let v: Vec<f32> = p.split(',').filter_map(|w| w.parse().ok()).collect();

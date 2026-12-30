@@ -11,8 +11,9 @@ import os
 import re
 import sys
 
-FRAME = {"title": "", "events": [], "fade in": 0, "fade out": 0}
-WHOLE = {"name": "Game", "window": [960, 540], "look": "plain", "full screen": False, "events": [], "frames": []}
+FRAME = {"title": "", "events": [], "fade in": 0, "fade out": 0, "password": "", "global events": True}
+WHOLE = {"name": "Game", "window": [960, 540], "look": "plain", "full screen": False, "events": [], "frames": [],
+         "icon": "", "author": "", "copyright": "", "title bar": True, "resizable": True, "maximized": False, "score": 0, "lives": 3, "keys": {}, "values": {}}
 START = "LAPIX_FRAME"                                        # The frame that the editor plays alone
 
 
@@ -92,11 +93,24 @@ def open_game(path="game.lapix"):
     if first in game.order:                                  # Played alone: the game begins with it
         frames = sorted(frames, key=lambda frame: name_of(frame["file"]) != first)
     worlds = [game.open_frame(frame["file"]) for frame in frames]
+    game.passwords = {frame["password"]: name_of(frame["file"]) for frame in frames if frame["password"]}
+    game.window_is = [word for word, on in (("fixed", not data["resizable"]), ("maximized", data["maximized"]), ("bare", not data["title bar"])) if on]
+    if data["icon"]:
+        game.icon = data["icon"]
+        game.add_files(data["icon"])
+    game.keys = {way: key for way, key in data["keys"].items() if key}
+    first_values = ["import lapix", *("%s = %r" % one for one in data["values"].items()), "lapix.players[1].score, lapix.players[1].lives = %r, %r" % (data["score"], data["lives"])]
+    if data["values"] or data["score"] or data["lives"] != 3:
+        worlds[0].add_python("Values", "\n".join(first_values) + "\n")
+        game.values.update(dict.fromkeys(data["values"]))
     if any(frame["fade in"] or frame["fade out"] for frame in frames):
         worlds[0].add_python("Transitions", TRANSITIONS % {name_of(frame["file"]): (frame["fade in"], frame["fade out"]) for frame in frames})
     from . import events
+    everywhere = [name_of(frame["file"]) for frame in frames if frame["global events"]]
     for file in data["events"]:
-        events.add(worlds[0], file)
+        events.add(worlds[0], file, None if len(everywhere) == len(frames) else everywhere)
+    for world, name, file in game.behaviours:
+        events.add(world, file, world.frame.name, name)
     for frame, world in zip(frames, worlds):
         for file in frame["events"]:
             events.add(world, file, name_of(frame["file"]))
