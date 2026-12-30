@@ -1,4 +1,5 @@
 # -- Several levels in one game. After fast.py ------------------------------------
+_codes, _fresh = {}, False                                  # What each level begins with, and whether this one begins again
 _walkers, _firsts, _comers, _going = {}, {}, {}, None        # By the levels' names: their players, what they begin with, and the rules for arriving
 lapix.level = ""
 
@@ -7,10 +8,17 @@ def _go_to(level, at=None, looking=None):
     """To another level, before the next tick. Everything there is as it was left, and what the player carries with attach_to() comes along.
 
     at: where the player's eyes are then. Without it the player is where they were the last time, or at the level's start. looking: (turn, tilt)."""
-    global _going
+    global _going, _fresh
     if level not in _firsts:
         raise LapixError(f"there is no level {level!r}. There are: {', '.join(_firsts)}")
-    _going = level, at, looking
+    _going, _fresh = (level, at, looking), False
+
+
+def _restart():
+    """This level from its beginning, before the next tick: its things, the player and all that waits are as at the start. What the rules remember stays,
+    such as a score, and so do texts and menus."""
+    global _going, _fresh
+    _going, _fresh = (lapix.level, None, None), True
 
 
 def _on_enter(level):
@@ -28,9 +36,21 @@ def _begin_level(level):
 
 
 def _arrive():
-    global _going
+    global _going, _fresh
     (level, at, looking), _going = _going, None
-    if level != lapix.level:
+    if _fresh:
+        _fresh = False
+        _send_moves()
+        told = _access(_owner().iid, "restart", "")
+        if told != 1:
+            raise LapixError(told)
+        _found.clear()
+        for thing in _things.values():
+            if not isinstance(thing, Panel):
+                thing.refresh()
+        lapix.player, _firsts[level] = None, _codes[level]
+        _begin_level(level)
+    elif level != lapix.level:
         _send_moves()
         _walkers[lapix.level] = lapix.player
         told = _access(_owner().iid, "go to", level)
@@ -62,6 +82,7 @@ def _start_levels(names, codes):
     """The last line of the rules: all levels of the game, and what each of them begins with."""
     lapix.level = names[0]
     _firsts.update(zip(names, codes))
+    _codes.update(_firsts)
     _begin_level(names[0])
     for level in _comers:
         if level not in _firsts:
@@ -83,4 +104,4 @@ def _tick_between(iid, _tick=API["tick"]):
 
 
 API["tick"] = _tick_between
-lapix.go_to, lapix.on_enter, lapix._start_levels = _go_to, _on_enter, _start_levels
+lapix.go_to, lapix.restart, lapix.on_enter, lapix._start_levels = _go_to, _restart, _on_enter, _start_levels

@@ -30,14 +30,14 @@ function move(by) {
 // --- Fields inside a sentence ------------------------------------------------------------------
 const letters = [..."abcdefghijklmnopqrstuvwxyz0123456789"];
 function options(kind) {
-  const boxes = [...new Set([...Object.keys(data().texts), ...start.boxes])], groups = rows().filter(r => "group" in r.event).map(r => r.event.group);
+  const boxes = [...new Set([...Object.keys(data().texts), ...start.boxes])], groups = rows().filter(r => "group" in r.event).map(r => r.event.group), loops = [...new Set([...rows().filter(r => r.event.called).map(r => r.event.group), ...rows().flatMap(r => (r.event.if ?? []).filter(c => c.is === "on loop" && c.loop).map(c => c.loop))])];
   const mine = data(), of = kind => [...new Set([...Object.entries(mine.controls).filter(([, how]) => !kind || how.kind === kind).map(([name]) => name), ...Object.entries(start.controls).filter(([, k]) => !kind || k === kind).map(([name]) => name)])];
   const things = [...Object.keys(mine.kinds), ...start.things];
   return {thing: things, someone: ["Player", ...things], button: of("button"), field: of("field"), list: of("list"), control: of(""), menu: [...new Set([...Object.keys(mine.menus), ...start.menus])], key: [...letters, ...start.keys.filter(k => k.length > 1)], pad: start.pad, mouse: ["left", "right", "middle"], compare: start.compare, part: start.parts, way: start.ways,
-    value: [...new Set([...Object.keys(data().values).filter(v => !v.includes(".")), ...Object.keys(start.shared)])], textbox: boxes, material: start.materials, level: start.levels, sound: start.sounds, group: groups}[kind];
+    value: [...new Set([...Object.keys(data().values).filter(v => !v.includes(".")), ...Object.keys(start.shared)])], textbox: boxes, material: start.materials, level: start.levels, sound: start.sounds, group: groups, loop: loops}[kind];
 }
 const shown = (kind, value) => ["level", "sound"].includes(kind) ? value.split("/").at(-1).replace(/\.\w+$/, "") : value;
-const NEW = {value: "New value…", textbox: "New text…", group: "New group…", button: "New button…", field: "New field…", list: "New list…", menu: "New menu…"};
+const NEW = {value: "New value…", textbox: "New text…", group: "New group…", loop: "New loop…", button: "New button…", field: "New field…", list: "New list…", menu: "New menu…"};
 const SCREEN = ["button", "field", "list"];
 function control(one, name, how, key) {
   if (how.kind === "row") {                               // Which rows there are depends on the menu beside it
@@ -54,19 +54,21 @@ function control(one, name, how, key) {
     box.onchange = () => { if (box.value !== "\0") return set(box.value); const made = make(how.kind); if (made) set(made); else box.value = now; }; return box;
   }
   const long = ["words", "code"].includes(how.kind), box = el("input", {type: "text", value: now, spellcheck: false, className: now || how.kind === "words" ? "" : "empty", ...more, onchange() { set(this.value); }, onkeydown(e) { if (e.key === "Enter") this.blur(); if (e.key === "Escape") { this.value = now; this.blur(); } }});
-  if (!long) box.setAttribute("list", how.kind === "own" ? "own" : "sums"); const fit = () => box.style.width = `calc(${Math.max(long ? 10 : 2, Math.min(60, box.value.length + 1))}ch + 16px)`; box.addEventListener("input", fit); fit(); return box;
+  if (!long) box.setAttribute("list", how.kind === "own" ? "own" : "sums"); const fit = () => box.style.width = `calc(${Math.max(long ? 10 : 2, Math.min(60, box.value.length + 1))}ch + 16px)`; box.addEventListener("input", fit); fit();
+  if (how.kind === "code" || how.kind === "own") return box;
+  return el("span", {className: "calc"}, box, el("button", {type: "button", className: "sum", textContent: "ƒ", "aria-label": "Expression editor: " + name, onclick(e) { e.stopPropagation(); expression(name, String(one[name] ?? usual), how.kind === "words", set); }}));
 }
 function make(kind) {
-  const name = prompt({value: "The new value:", textbox: "The new text:", group: "The new group:", button: "The new button:", field: "The new field:", list: "The new list:", menu: "The new menu:", kind: "The new qualifier:"}[kind], {value: "score", textbox: "Hint", group: "Group", button: "Play", field: "Name", list: "Choices", menu: "Pause", kind: "Enemy"}[kind])?.trim(); if (!name) return "";
+  const name = prompt({value: "The new value:", textbox: "The new text:", group: "The new group:", loop: "The new loop:", button: "The new button:", field: "The new field:", list: "The new list:", menu: "The new menu:", kind: "The new qualifier:"}[kind], {value: "score", textbox: "Hint", group: "Group", loop: "loop", button: "Play", field: "Name", list: "Choices", menu: "Pause", kind: "Enemy"}[kind])?.trim(); if (!name) return "";
   if (kind === "kind") { if (options("thing").includes(name)) { tell(`${name} is there already`, true); return ""; } data().kinds[name] = []; return name; }
-  if (options(kind).includes(name)) return name;
+  if (options(kind).includes(name) || kind === "loop") return name;
   if (kind === "value") { if (!/^[A-Za-z_]\w*$/.test(name)) { tell("Letters, digits and _ only", true); return ""; } data().values[name] = 0; } else if (kind === "textbox") data().texts[name] = [12, 12 + 28 * Object.keys(data().texts).length, 190, 24]; else if (kind === "group") data().events.push({group: name, called: true, events: []});
   else if (kind === "menu") data().menus[name] = {at: [90, 60, 140, 81], title: name, rows: ["Go on", "Quit"], escape: !Object.keys(data().menus).length};
   else { const n = Object.keys(data().controls).length; data().controls[name] = {kind, at: [110, Math.min(180, 60 + 30 * n), 100, kind === "list" ? 51 : 24], ...(kind === "button" ? {words: name} : kind === "list" ? {rows: ["One", "Two"]} : {hint: name})}; }
   return name;
 }
 function sentence(one, known, word, key) {
-  const kind = known[one[word]]; if (!kind) return [el("span", {textContent: `${one[word]}?`})];
+  if (/^or/.test(one[word])) return [el("strong", {textContent: one[word] === "or" ? "OR" : "OR (logical)"})]; const kind = known[one[word]]; if (!kind) return [el("span", {textContent: `${one[word]}?`})];
   return kind.words.split(/(\{\w+\})/).filter(Boolean).map(part => { const name = part.match(/^\{(\w+)\}$/)?.[1]; return name ? control(one, name, kind.fields[name], `${key}.${name}`) : el("span", {textContent: part.trim()}); })
     .concat(one[word] === "run" ? (rows().find(r => r.event.group === one.group)?.event.takes ?? []).flatMap(take => { one.with ??= {}; return [el("span", {textContent: `, ${take}:`}), control(one.with, take, {kind: "number", usual: ""}, `${key}.with.${take}`)]; }) : []);
 }
@@ -75,9 +77,9 @@ function sentence(one, known, word, key) {
 const icon = (textContent, label, onclick, on = false) => el("button", {className: "act" + (on ? " on" : ""), textContent, "aria-label": label, onclick(e) { e.stopPropagation(); onclick(); }});
 function lines(event, name, known, word, number) {
   const all = event[name] ??= [], box = el("div", {});
-  if (name === "if" && all.length > 1) box.append(el("div", {className: "line"}, el("div", {className: "words"}, el("select", {"aria-label": "How many must be true", "data-key": `${number}.any`, onchange() { if (this.value) event.any = true; else delete event.any; work.done(); }}, el("option", {value: "", textContent: "All are true", selected: !event.any}), el("option", {value: "1", textContent: "One is true", selected: !!event.any})))));
+  if (name === "if" && event.any) box.append(el("div", {className: "line"}, el("div", {className: "words"}, el("select", {"aria-label": "How many must be true", "data-key": `${number}.any`, onchange() { if (this.value) event.any = true; else delete event.any; work.done(); }}, el("option", {value: "", textContent: "All are true", selected: !event.any}), el("option", {value: "1", textContent: "One is true", selected: !!event.any})))));
   for (const [n, one] of all.entries()) box.append(el("div", {className: "line", oncontextmenu(e) { if (e.target.closest("input")) return; choose(number); one_menu(e, event, name, n, known, word); }},
-    word === "is" ? icon("not", "Not", () => { if (one.not) delete one.not; else one.not = true; work.done(); }, !!one.not) : null, el("div", {className: "words"}, ...sentence(one, known, word, `${number}.${name}.${n}`)),
+    word === "is" && !/^or/.test(one.is) ? icon("not", "Not", () => { if (one.not) delete one.not; else one.not = true; work.done(); }, !!one.not) : null, el("div", {className: "words"}, ...sentence(one, known, word, `${number}.${name}.${n}`)),
     n ? icon("↑", "Up", () => { all.splice(n - 1, 0, all.splice(n, 1)[0]); work.done(); }) : null, icon("×", "Remove", () => { all.splice(n, 1); work.done(); })));
   box.append(el("button", {className: "plus", "data-key": `${number}.${name}.+`, textContent: name === "if" ? "+ New condition" : "+ New action", onclick() { choose(number); add(all, known, word); }})); return box;
 }
@@ -119,7 +121,7 @@ function show_python() { const box = $("code"), top = box.scrollTop; box.replace
 let soon = 0, turn = 0;
 function look_soon() { clearTimeout(soon); soon = setTimeout(async () => { const mine = ++turn; try { const got = await (await send("read_events", {data: data(), file})).json(); if (mine === turn) { read = got; marks(); } } catch {} }, 250); }
 function helpers() {
-  const part = name => name.replaceAll(" ", "_"), plain = start.things.filter(t => /^[A-Za-z_][\w ]*$/.test(t)).map(part), own = [...new Set(Object.keys(data().values).filter(v => v.includes(".")).map(v => v.split(".").at(-1)))];
+  const plain = start.things.filter(t => /^[A-Za-z_][\w ]*$/.test(t)).map(part), own = [...new Set(Object.keys(data().values).filter(v => v.includes(".")).map(v => v.split(".").at(-1)))];
   const sums = [...options("value"), ...["Player", ...plain].flatMap(t => ["x", "y", "z", "yaw"].map(p => `${t}.${p}`)), "random(1, 6)", "time", ...options("field").map(f => `typed(${part(f)})`), ...options("list").map(l => `chosen(${part(l)})`), ...plain.map(t => `count(${t})`), ...plain.map(t => `picked(${t})`), "loop"];
   let box = $("sums"); if (!box) { box = el("datalist", {id: "sums"}); document.body.append(box, el("datalist", {id: "own"})); }
   const text = sums.join("\n"); if (box.dataset.now !== text) { box.dataset.now = text; box.replaceChildren(...sums.slice(0, 600).map(value => el("option", {value}))); } $("own").replaceChildren(...(own.length ? own : ["health"]).map(value => el("option", {value})));
@@ -171,9 +173,9 @@ function entries(object, known, take) {
 const needs_more = (made, known, word) => Object.keys(known[made[word]].fields).some(name => !["thing", "text", "control", "menu"].includes(name));
 
 // --- Choosing a condition or an action: first the object, then from its menu ---------------------------------
-function add(all, known, word, fresh = null, at = all.length, instead = 0) {
+function add(all, known, word, fresh = null, at = all.length, instead = 0, first = []) {
   const box = $("choose"), search = el("input", {type: "search", "aria-label": "Find"}), found = el("div", {id: "kinds"}); let taken = false;
-  const take = (kind, object) => { taken = true; const made = made_of(kind, known, word, object); all.splice(at, instead, made); box.close(); work.done(); if (word === "do" && grid && needs_more(made, known, word)) edit_actions(); };
+  const take = (kind, object) => { taken = true; const made = made_of(kind, known, word, object); all.splice(at, instead, ...first, made); box.close(); work.done(); if (word === "do" && grid && needs_more(made, known, word)) edit_actions(); };
   const show = () => {
     const parts = search.value.toLowerCase().split(/\s+/).filter(Boolean); found.className = parts.length ? "" : "objects";
     if (!parts.length) return found.replaceChildren(...objects().filter(o => mine(o, known).length).map(o => { const go = e => menu(e.clientX ? e : {preventDefault() {}, stopPropagation() {}, clientX: e.target.getBoundingClientRect().right, clientY: e.target.getBoundingClientRect().top}, entries(o, known, kind => take(kind, o))); return el("button", {type: "button", onclick: go, oncontextmenu: go}, badge(o), el("span", {textContent: o.name})); }));
@@ -183,6 +185,34 @@ function add(all, known, word, fresh = null, at = all.length, instead = 0) {
   found.onkeydown = e => { const way = {ArrowDown: "nextElementSibling", ArrowUp: "previousElementSibling"}[e.key]; if (!way) return; e.preventDefault(); let to = document.activeElement[way]; while (to && to.tagName !== "BUTTON") to = to[way]; (to || search).focus(); };
   box.onclose = () => { if (!taken && fresh && !fresh.if.length && !fresh.do.length) { const r = row_of(fresh); if (r) { r.list.splice(r.at, 1); chosen = []; work.done(); } } };       // Nothing chosen: no empty event
   box.replaceChildren(el("h2", {textContent: word === "is" ? "New condition" : "New action"}), el("form", {onsubmit(e) { e.preventDefault(); if (search.value) found.querySelector("button")?.click(); }}, search), found); show(); box.showModal(); search.focus();
+}
+
+// --- The expression editor: a field, a keypad, functions, and the values of every object ------------------------------
+const part = name => name.replaceAll(" ", "_");
+// The values that an object can give, as a menu
+function values_of(object, put) {
+  const n = part(object.name), one = (label, words) => ({label, act: () => put(words)}), some = (label, items) => ({label, items}), own = [...new Set(Object.keys(data().values).filter(v => v.includes(".")).filter(v => part(v.slice(0, v.lastIndexOf("."))) === n || object.kind === "Object").map(v => v.split(".").at(-1)))];
+  for (const {event} of rows()) for (const o of [...event.if ?? [], ...event.do ?? []]) if (o.thing === object.name && /own|flag|string/.test(o.is ?? o.do) && o.value && !own.includes(o.value)) own.push(o.value);
+  const xyz = prefix => ["x", "y", "z"].map(a => one(`${a.toUpperCase()} coordinate`, `${prefix}.${a}`));
+  return {Special: () => [some("Random numbers", [one("Random number within range", "random(1, 6)")]), some("Retrieve a global value", options("value").map(v => one(v, v))), one("Loop index", "loop"), one("Distance between two objects", `distance(${part(start.things[0] ?? "Player")}, Player)`),
+      some("Strings", [one("Convert number to string", "text(0)"), one("Convert string to number", 'number("0")'), one("Left part", 'left("Hello", 2)'), one("Right part", 'right("Hello", 2)'), one("Middle part", 'mid("Hello", 1, 3)'), one("Length", 'length("Hello")'), one("Upper case", 'upper("Hello")'), one("Lower case", 'lower("Hello")')])],
+    Storyboard: () => [one("Current frame", "level")], Timer: () => [one("Seconds since the start", "time")], Keyboard: () => [one("X position of the mouse", "Mouse.x"), one("Y position of the mouse", "Mouse.y")],
+    Player: () => [some("Position", xyz("Player")), some("Direction", [one("Angle", "Player.yaw"), one("Up and down", "Player.pitch")]), some("Movement", [one("Speed", "Player.speed"), one("Falling speed", "Player.falling"), one("Distance walked", "Player.walked")])],
+    Object: () => [some("Position", xyz(n)), some("Angle", [one("Around", `${n}.yaw`), one("Up and down", `${n}.pitch`), one("Sideways", `${n}.roll`)]), some("Distance", [one("To the player", `distance(${n}, Player)`)]), some("Count", [one("Number of objects", `count(${n})`), one("Number of selected objects", `picked(${n})`)]), some("Alterable values", (own.length ? own : ["health"]).map(v => one(v, `${n}.${v}`)))],
+    Field: () => [one("Get text", `typed(${n})`)], List: () => [one("Get text of the selected line", `chosen(${n})`), one("Get number of the selected line", `row(${n})`)]}[object.kind]?.();
+}
+function expression(name, now, in_words, done) {
+  const box = $("sum"), input = el("textarea", {value: now, rows: 3, spellcheck: false, "aria-label": "Expression"}), state = el("p", {className: "valid", role: "status"}), ok = el("button", {className: "on", textContent: "OK"}); let turn = 0;
+  const check = async () => { const mine = ++turn; try { const {problem} = await (await send("check_expression", {words: input.value, data: data(), kind: in_words ? "words" : "number", file})).json(); if (mine === turn) { state.textContent = problem || "Valid expression"; state.classList.toggle("bad", !!problem); } } catch {} };
+  const put = words => {                                // What was put in has its first number or word chosen, to change it at once
+    const [a, b] = [input.selectionStart, input.selectionEnd], before = input.value.slice(0, a), inside = before.lastIndexOf("{") > before.lastIndexOf("}"), full = in_words && !inside && words.length > 1 ? `{${words}}` : words; input.setRangeText(full, a, b, "end");
+    const first = full.match(/\(("?)([^,()"]+)/); if (first) { const from = a + first.index + 1 + first[1].length; input.setSelectionRange(from, from + first[2].length); } input.focus(); check();
+  };
+  const key = (label, words = label) => el("button", {type: "button", textContent: label, onclick() { put(words); }}), pad = el("div", {className: "pad"}, ...["7", "8", "9", "-", "4", "5", "6", "+", "1", "2", "3", "/", "0", ".", ",", "*", "(", ")"].map(k => key(k, "-+*/".includes(k) ? ` ${k} ` : k === "," ? ", " : k)), key("Mod", " % "), key("^", " ** "));
+  const functions = el("div", {className: "functions"}, ...[["Sin", "sin(0)"], ["Cos", "cos(0)"], ["Tan", "tan(0)"], ["Pi", "pi"], ["Sqr", "sqrt(2)"], ["Log", "log(1)"], ["Exp", "exp(1)"], ["Abs", "abs(0)"], ["Floor", "floor(0)"], ["Ceil", "ceil(0)"], ["Round", "round(0)"], ["Angle", "atan2(0, 1)"], ["Min", "min(0, 1)"], ["Max", "max(0, 1)"], ["Random", "random(1, 6)"], ["Str", "text(0)"], ["Val", 'number("0")'], ["Left", 'left("Hello", 2)'], ["Mid", 'mid("Hello", 1, 3)'], ["Right", 'right("Hello", 2)'], ["Len", 'length("Hello")']].map(([label, words]) => key(label, words)));
+  const all = el("div", {id: "kinds", className: "objects"}, ...objects().map(o => [o, values_of(o, put)]).filter(([, items]) => items?.length).map(([o, items]) => { const go = e => menu(e, items); return el("button", {type: "button", onclick: go, oncontextmenu: go}, badge(o), el("span", {textContent: o.name})); }));
+  box.replaceChildren(el("h2", {textContent: name[0].toUpperCase() + name.slice(1)}), el("form", {onsubmit(e) { e.preventDefault(); box.close(); done(input.value.trim()); }}, input, state, el("div", {className: "keys"}, pad, functions), all, el("footer", {}, el("button", {type: "button", textContent: "Cancel", onclick() { box.close(); }}), ok)));
+  input.oninput = check; input.onkeydown = e => { if (e.key === "Enter" && !(in_words && e.shiftKey)) { e.preventDefault(); ok.click(); } }; const under = document.querySelector("dialog[open]:not(#sum)"); box.showModal(); void under; input.focus(); input.select(); check();
 }
 
 // --- The grid: conditions on the left, a column for each object, and a mark where it has actions -----------------
@@ -222,7 +252,8 @@ function edit_actions() {
 const held = word => { try { return JSON.parse(sessionStorage["held " + word] ?? "null"); } catch { return null; } };
 function one_menu(e, event, name, n, known, word) {
   const all = event[name], one = all[n], keep = () => sessionStorage["held " + word] = JSON.stringify(one), gone = () => { all.splice(n, 1); work.done(); }, line = e.currentTarget;
-  menu(e, [{label: "Edit", off: !Object.keys(known[one[word]]?.fields ?? {}).length, act() { line.querySelector(".words select, .words input")?.focus(); }}, {label: "Replace", act() { add(all, known, word, null, n, 1); }}, {label: "Insert", act() { add(all, known, word, null, n + 1); }}, ...(word === "is" ? [{label: "Negate", act() { if (one.not) delete one.not; else one.not = true; work.done(); }}] : []), null,
+  if (/^or/.test(one[word])) return menu(e, [{label: "OR operator (filtered)", act() { one.is = "or"; work.done(); }}, {label: "OR operator (logical)", act() { one.is = "or logical"; work.done(); }}, null, {label: "Delete", act: gone}]);
+  menu(e, [{label: "Edit", off: !Object.keys(known[one[word]]?.fields ?? {}).length, act() { line.querySelector(".words select, .words input")?.focus(); }}, {label: "Replace", act() { add(all, known, word, null, n, 1); }}, {label: "Insert", act() { add(all, known, word, null, n + 1); }}, ...(word === "is" ? [{label: "Negate", act() { if (one.not) delete one.not; else one.not = true; work.done(); }}, null, {label: "OR operator (filtered)", act() { delete event.any; add(all, known, word, null, n + 1, 0, [{is: "or"}]); }}, {label: "OR operator (logical)", act() { delete event.any; add(all, known, word, null, n + 1, 0, [{is: "or logical"}]); }}] : []), null,
     {label: "Cut", act() { keep(); gone(); }}, {label: "Copy", act: keep}, {label: "Paste", off: !held(word), act() { all.splice(n + 1, 0, held(word)); work.done(); }}, {label: "Delete", act: gone}]);
 }
 function event_menu(e, event) {

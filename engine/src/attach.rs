@@ -22,6 +22,8 @@ pub struct Links {
 }
 
 impl Links {
+    /// This one is away, and what hung on it is free
+    pub fn gone(&mut self, thing: i64) { self.all.retain(|l| l.what != thing && l.to != thing) }
     pub fn of(&self, thing: i64) -> Option<i64> { self.all.iter().find(|l| l.what == thing).map(|l| l.to) }
 }
 

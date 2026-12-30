@@ -57,7 +57,7 @@ def main(pictures):
         def pick(*labels):
             for label in labels:
                 page("[...document_.querySelectorAll('.menu .entry > button')].filter(b => b.offsetParent).find(b => b.textContent === %s).click()" % json.dumps(label))
-        def chosen(name): page("[...document_.querySelectorAll('#kinds.objects button')].find(b => b.textContent === %s).click()" % json.dumps(name))
+        def chosen(name): page("[...document_.querySelectorAll('#kinds.objects button')].find(b => b.lastChild.textContent === %s).click()" % json.dumps(name))
         first = data()
         assert page("return document_.querySelectorAll('.grid .cell.has').length") > 3
         shot("grid")
@@ -82,6 +82,26 @@ def main(pictures):
         shot("condition")
         pick("Negate")
         soon("w.editor.work.data.events.at(-1).if[0].not")
+        page("const l = document_.querySelector('.grid .erow.on .line'), r = l.getBoundingClientRect(); l.dispatchEvent(new w.MouseEvent('contextmenu', {bubbles: true, cancelable: true, clientX: r.x + 20, clientY: r.y + 10}))")
+        pick("OR operator (filtered)")
+        soon("w.document.querySelector('#choose[open] .objects button')")
+        chosen("Light")
+        pick("Position", "Compare distance to another object")
+        soon("w.editor.work.data.events.at(-1).if.length === 3")
+        assert [one["is"] for one in data()["events"][-1]["if"]] == ["pressed", "or", "near"]
+        # -- The expression editor: a wrong one says so, objects and functions put their words in
+        page("const c = document_.querySelector('.grid .erow.on [data-key$=far]').parentElement.querySelector('.sum'); c.click()")
+        soon("w.document.querySelector('#sum .valid')?.textContent === 'Valid expression'")
+        page("const i = document_.querySelector('#sum textarea'); i.value = 'Ligt.x'; i.oninput()")
+        soon("w.document.querySelector('#sum .valid.bad')")
+        page("const i = document_.querySelector('#sum textarea'); i.value = ''; [...document_.querySelectorAll('#sum .functions button')].find(b => b.textContent === 'Max').click()")
+        assert page("const i = document_.querySelector('#sum textarea'); return i.value.slice(i.selectionStart, i.selectionEnd)") == "0"
+        page("[...document_.querySelectorAll('#sum #kinds button')].find(b => b.textContent.endsWith('Crate')).click()")
+        shot("expression")
+        pick("Position", "Y coordinate")
+        soon("w.document.querySelector('#sum .valid')?.textContent === 'Valid expression'")
+        page("document_.querySelector('#sum .on').click()")
+        soon("w.editor.work.data.events.at(-1).if[2].far === 'max(Crate.y, 1)'")
         click(".grid .new")
         soon("w.document.querySelector('#choose[open]')")
         page("document_.querySelector('#choose').close()")

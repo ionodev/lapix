@@ -80,6 +80,8 @@ def _just_entered(level=None):
 
 def _arrive(_before=_arrive):
     global _entered
+    if _fresh:                              # Nothing waits any more, and every clock begins again
+        _later.clear(), _timers.clear(), _begun.clear()
     _before()
     _entered = _ticks + 1
 

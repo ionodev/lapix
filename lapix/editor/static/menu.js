@@ -23,7 +23,7 @@ function fit(box, sub) {                                  // Inside the window: 
   box.style.top = box.style.left = box.style.right = ""; if (sub) { if (box.getBoundingClientRect().right > innerWidth) { box.style.left = "auto"; box.style.right = "100%"; } const under = box.getBoundingClientRect().bottom - innerHeight; if (under > 0) box.style.top = `${-under - 6}px`; }
 }
 export function menu(e, items) {
-  e.preventDefault(); e.stopPropagation(); close_menu(); open = box_of(items); (document.querySelector("dialog[open]") ?? document.body).append(open);
+  e.preventDefault(); e.stopPropagation(); close_menu(); open = box_of(items); (e.target?.closest?.("dialog") ?? document.activeElement?.closest?.("dialog[open]") ?? [...document.querySelectorAll("dialog[open]")].at(-1) ?? document.body).append(open);
   const {width, height} = open.getBoundingClientRect(); open.style.left = `${Math.max(4, Math.min(e.clientX, innerWidth - width - 6))}px`; open.style.top = `${Math.max(4, Math.min(e.clientY, innerHeight - height - 6))}px`;
   addEventListener("pointerdown", outside, true); open.querySelector("button:not(:disabled)")?.focus();
 }

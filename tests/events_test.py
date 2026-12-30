@@ -29,7 +29,7 @@ def python(*rows, **more):
 class Writing(unittest.TestCase):
     def test_every_kind(self):
         """Each condition and action by itself, with what it starts with, becomes Python."""
-        usual = {"thing": "Crate", "someone": "Star", "value": "points", "textbox": "Hint", "level": "cellar", "sound": "sounds/bell.ogg", "material": "wood", "group": "Later", "words": "Hello", "button": "Go", "field": "Name", "list": "Rows", "control": "Go", "menu": "Pause", "row": "Quit"}
+        usual = {"thing": "Crate", "someone": "Star", "value": "points", "textbox": "Hint", "level": "cellar", "sound": "sounds/bell.ogg", "material": "wood", "group": "Later", "loop": "Later", "words": "Hello", "button": "Go", "field": "Name", "list": "Rows", "control": "Go", "menu": "Pause", "row": "Quit"}
         more = dict(values={"points": 0}, texts={"Hint": [0, 0, 100, 20]}, controls={"Go": {"kind": "button"}, "Name": {"kind": "field"}, "Rows": {"kind": "list"}}, menus={"Pause": {"rows": ["Quit"]}})
         group = {"group": "Later", "called": True, "events": [{"if": [], "do": []}]}
         for kind, (_, words, fields) in events.CONDITIONS.items():
@@ -49,6 +49,19 @@ class Writing(unittest.TestCase):
         self.assertIn("for crate in crates:\n        crate.visible = False", made)
         self.assertIn("for big_light in lapix.objects['Big Light']:", made, "of these none were picked, so all are meant")
         self.assertLess(made.index("crate.visible"), made.index("star.destroy()"), "what goes away goes last")
+
+    def test_or(self):
+        near = lambda thing, far: {"is": "near", "thing": thing, "far": far, "to": "Player"}
+        both = lambda kind: python({"if": [near("Star", "5"), {"is": kind}, near("Crate", "9"), {"is": "once"}], "do": [{"do": "destroy", "thing": "Star"}, {"do": "destroy", "thing": "Crate"}]})
+        self.assertIn("stars = merged(true_parts, 'Star')\n", both("or"))
+        self.assertIn("stars = merged(true_parts, 'Star') if any('Star' in part for part in true_parts) else lapix.objects['Star']", both("or logical"))
+        with self.assertRaises(events.EventError):
+            python({"if": [near("Star", "5"), {"is": "or"}], "do": []})
+
+    def test_loops(self):
+        made = python({"if": [{"is": "on loop", "loop": "rain"}], "do": [{"do": "create", "thing": "Star", "x": "loop"}]}, {"if": [{"is": "always"}], "do": [{"do": "run", "group": "rain", "number": "3"}]})
+        self.assertIn("def do_rain(loop):\n    event_1(loop)", made)
+        self.assertNotIn("@lapix.every_frame\ndef event_1", made)
 
     def test_kinds(self):
         made = python({"if": [{"is": "near", "thing": "Enemy", "far": "5", "to": "Player"}], "do": [{"do": "hide", "thing": "Enemy"}]}, kinds={"Enemy": ["Crate", "Star"]})
@@ -167,6 +180,34 @@ press("f"); wait(1.9); expect(ask("score") == 23, "twice a hit: %s" % ask("score
 expect(ask("lapix.text('Hint').said") == "Over: 23", "and later the end"); wait(1); expect(ask("score") == 23, "the group is off again")
 set("Camera.place", (24, 14, 22)); wait(0.5); expect(ask("score") == 1023, "only once while it is true: %s" % ask("score")); sizes = sorted(ask("[round(c.scale[0], 2) for c in lapix.objects['Crate']]")); expect(sizes[0] == 0.9 and sizes[-1] == 1.8, "only the near one is large")
 press("g"); wait(0.2); expect(ask("lapix.level") == "cellar" and ask("score") == 1123, "another level, which no line of code opened: %s" % ask("score"))
+"""), 0)
+
+    @unittest.skipUnless("play" in sys.argv, "needs the engine")
+    def test_play_or_flags_restart(self):
+        level = json.loads(json.dumps(starter.LEVEL))
+        near = lambda thing, far: {"is": "near", "thing": thing, "far": far, "to": "Player"}
+        data = {"values": {"score": 0, "begun": 0, "name": "", "right": 0}, "events": [
+            {"if": [{"is": "frame starts"}], "do": [{"do": "add", "value": "begun", "number": "1"}]},
+            {"if": [{"is": "pressed", "key": "o"}, near("Crate", "12"), {"is": "or"}, {"is": "pressed", "key": "o"}, near("Light", "12")], "do": [{"do": "destroy", "thing": "Crate"}, {"do": "destroy", "thing": "Light"}]},
+            {"if": [{"is": "pressed", "key": "p"}, near("Crate", "12"), {"is": "or logical"}, {"is": "pressed", "key": "p"}, near("Light", "1")], "do": [{"do": "destroy", "thing": "Light"}]},
+            {"if": [{"is": "pressed", "key": "f"}, near("Crate", "30")], "do": [{"do": "toggle", "thing": "Crate", "value": "awake"}, {"do": "set own string", "thing": "Crate", "value": "title", "words": "box {1 + 1}"}]},
+            {"if": [{"is": "pressed", "key": "g"}, {"is": "flag", "thing": "Crate", "value": "awake"}, {"is": "own string", "thing": "Crate", "value": "title", "words": "box 2"}], "do": [{"do": "add", "value": "score", "number": "picked(Crate)"}]},
+            {"if": [{"is": "pressed", "key": "h"}], "do": [{"do": "set string", "value": "name", "words": "{upper(left('abc', 2))}!"}]},
+            {"if": [{"is": "string", "value": "name", "words": "AB!"}, {"is": "one time"}], "do": [{"do": "add", "value": "right", "number": "1"}]},
+            {"if": [{"is": "pressed", "key": "j"}], "do": [{"do": "run", "group": "count", "number": "4"}]},
+            {"if": [{"is": "on loop", "loop": "count"}], "do": [{"do": "add", "value": "score", "number": "loop * 100"}]},
+            {"if": [{"is": "pressed", "key": "c"}], "do": [{"do": "create", "thing": "Crate"}, {"do": "hide", "thing": "Lamp"}]},
+            {"if": [{"is": "pressed", "key": "r"}], "do": [{"do": "restart"}]}]}
+        self.assertEqual(self.play(self.make(data, level, starter.script("T", events=True)), """
+wait(0.2); expect(ask("begun") == 1 and count("Crate") == 3 and count("Light") == 3, "at the start")
+set("Camera.place", (24, 14, 22)); wait(0.2); press("f"); wait(0.1); press("g"); wait(0.1); expect(ask("score") == 3, "flags and strings of each: %s" % ask("score"))
+press("h"); wait(0.1); expect(ask("name") == "AB!" and ask("right") == 1, "strings"); press("j"); wait(0.1); expect(ask("score") == 1003, "on loop: %s" % ask("score"))
+press("o"); wait(0.1); left = count("Crate"); expect(left < 3 and count("Light") == 3, "filtered: only what the true part picked: %s crates, %s lights" % (left, count("Light")))
+press("c"); wait(0.1); expect(count("Crate") == left + 1, "one more"); hold("s", 0.4); away = ask("lapix.player.position")
+press("r"); wait(0.2); expect(count("Crate") == 3 and count("Light") == 3 and ask("begun") == 2 and ask("score") == 1003, "the frame from its beginning, and the values stay: %s" % ask("[begun, score]"))
+expect(ask("[round(v) for v in lapix.player.position]") == [0, 14, -50] and ask("lapix.objects['Lamp'][0].visible"), "the player and the lamp too: %s" % ask("[round(v) for v in lapix.player.position]"))
+hold("w", 0.3); expect(ask("lapix.player.position[2]") > -49, "and it walks"); set("Camera.place", (24, 14, 22)); wait(0.2); press("p"); wait(0.1); expect(count("Light") == 0 and count("Crate") == 3, "logical: all lights: %s" % count("Light"))
+press("r"); wait(0.2); expect(count("Light") == 3 and ask("begun") == 3, "again")
 """), 0)
 
     @unittest.skipUnless("play" in sys.argv, "needs the engine")

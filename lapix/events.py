@@ -28,7 +28,7 @@ OPERATORS = {"=": "==", "≠": "!=", "<": "<", "≤": "<=", ">": ">", "≥": ">=
 PLACES = {"x": 0, "y": 1, "z": 2}
 PARTS = ("x", "y", "z", "yaw", "pitch", "roll")                       # What every thing has. Any other name is a value of its own
 COLOURS = {"", "white", "gold", "grey", "red", "green", "blue"}      # {gold} in a text box is a colour
-RESERVED = {"lapix", "math", "random", "time", "count", "picked", "typed", "chosen", "row", "distance", "loop", "groups", "level"} | set(keyword.kwlist) | {"abs", "again", "ran", "min", "max", "round", "int", "str", "len", "range", "float", "bool", "list", "dict", "set", "any", "all", "sum", "print", "sorted"}
+RESERVED = {"lapix", "math", "random", "time", "count", "picked", "typed", "chosen", "row", "distance", "loop", "groups", "level"} | set(keyword.kwlist) | {"abs", "again", "ran", "as_number", "merged", "true_parts", "pi", "min", "max", "round", "int", "str", "len", "range", "float", "bool", "list", "dict", "set", "any", "all", "sum", "print", "sorted"}
 WAYS = {"to the right": (1, 0, 0), "to the left": (-1, 0, 0), "up": (0, 1, 0), "down": (0, -1, 0), "away": (0, 0, 1), "closer": (0, 0, -1)}
 
 # What can be chosen: name -> (whose menu / submenu / entry, words, {field: (kind, usual)}). The words say it as a sentence, with the fields in {}.
@@ -40,11 +40,13 @@ CONDITIONS = {
     "never": ("Special/Never", "Never", {}),
     "chance": ("Special/X chances out of 100 at random", "{percent} chances out of 100 at random", {"percent": ("number", "50")}),
     "value": ("Special/Compare to a global value", "{value} {how} {number}", {"value": ("value", ""), "how": ("compare", "="), "number": ("any", "0")}),
+    "string": ("Special/Compare to a global string", "{value} = {words}", {"value": ("value", ""), "words": ("words", "")}),
     "compare": ("Special/Compare two general values", "{number} {how} {other}", {"number": ("any", "0"), "how": ("compare", "="), "other": ("any", "0")}),
     "one time": ("Special/Limit conditions/Run this event once", "Run this event once", {}),
     "once": ("Special/Limit conditions/Only one action when event loops", "Only one action when event loops", {}),
     "restrict": ("Special/Limit conditions/Restrict actions", "Restrict actions for {seconds} seconds", {"seconds": ("number", "1")}),
     "group on": ("Special/Group of events/Check for activation", "Group {group} is activated", {"group": ("group", "")}),
+    "on loop": ("Special/On loop", "On loop {loop}", {"loop": ("loop", "")}),
     "python": ("Special/Python", "Python: {code}", {"code": ("code", "True")}),
     "frame starts": ("Storyboard/Start of frame", "Start of frame", {}),
     "start": ("Storyboard/Start of application", "Start of application", {}),
@@ -75,6 +77,8 @@ CONDITIONS = {
     "count": ("Object/Pick or count/Compare to the number of objects", "Number of {thing} {how} {number}", {**THING, "how": ("compare", "="), "number": ("number", "0")}),
     "visible": ("Object/Visibility/Is visible?", "{thing} is visible", THING),
     "own": ("Object/Compare to one of the alterable values", "{value} of {thing} {how} {number}", {**THING, "value": ("own", "health"), "how": ("compare", "≤"), "number": ("number", "0")}),
+    "own string": ("Object/Compare to one of the alterable strings", "{value} of {thing} = {words}", {**THING, "value": ("own", "title"), "words": ("words", "")}),
+    "flag": ("Object/Flags/Is a flag on?", "Flag {value} of {thing} is on", {**THING, "value": ("own", "awake")}),
     "says": ("Text/Is still writing?", "{text} is still writing", {"text": ("textbox", "")}),
     "button": ("Button/Button clicked?", "Button {control} clicked", {"control": ("button", "")}),
     "entered": ("Field/Is Enter pressed?", "Enter pressed in {control}", {"control": ("field", "")}),
@@ -87,9 +91,10 @@ ACTIONS = {
     "set": ("Special/Change a global value/Set", "Set {value} to {number}", {"value": ("value", ""), "number": ("any", "0")}),
     "add": ("Special/Change a global value/Add to", "Add {number} to {value}", {"value": ("value", ""), "number": ("number", "1")}),
     "subtract": ("Special/Change a global value/Subtract from", "Subtract {number} from {value}", {"value": ("value", ""), "number": ("number", "1")}),
+    "set string": ("Special/Set global string", "Set {value} to {words}", {"value": ("value", ""), "words": ("words", "")}),
     "group on": ("Special/Group of events/Activate", "Activate group {group}", {"group": ("group", "")}),
     "group off": ("Special/Group of events/Deactivate", "Deactivate group {group}", {"group": ("group", "")}),
-    "run": ("Special/Fast loops/Start loop", "Start loop {group} {number} times", {"group": ("group", ""), "number": ("number", "1")}),
+    "run": ("Special/Fast loops/Start loop", "Start loop {group} {number} times", {"group": ("loop", ""), "number": ("number", "1")}),
     "python": ("Special/Python", "Python: {code}", {"code": ("code", "pass")}),
     "sound": ("Sound/Play sample", "Play sample {sound}", {"sound": ("sound", "")}),
     "loop": ("Sound/Play and loop sample", "Play and loop sample {sound}", {"sound": ("sound", "")}),
@@ -98,6 +103,7 @@ ACTIONS = {
     "next frame": ("Storyboard/Next frame", "Next frame", {}),
     "previous frame": ("Storyboard/Previous frame", "Previous frame", {}),
     "level": ("Storyboard/Jump to frame", "Jump to frame {level}, fade {fade} seconds", {"level": ("level", ""), "fade": ("number", "0")}),
+    "restart": ("Storyboard/Restart the current frame", "Restart the current frame", {}),
     "quit": ("Storyboard/End the application", "End the application", {}),
     "fade out": ("Storyboard/Transitions/Fade out", "Fade out in {seconds} seconds to {colour}", {"seconds": ("number", "1"), "colour": ("colour", "#000000")}),
     "fade in": ("Storyboard/Transitions/Fade in", "Fade in in {seconds} seconds", {"seconds": ("number", "1")}),
@@ -135,6 +141,10 @@ ACTIONS = {
     "set own": ("Object/Alterable values/Set", "{thing}: Set {value} to {number}", {**THING, "value": ("own", "health"), "number": ("any", "0")}),
     "add own": ("Object/Alterable values/Add to", "{thing}: Add {number} to {value}", {**THING, "value": ("own", "health"), "number": ("number", "1")}),
     "subtract own": ("Object/Alterable values/Subtract from", "{thing}: Subtract {number} from {value}", {**THING, "value": ("own", "health"), "number": ("number", "1")}),
+    "set own string": ("Object/Alterable strings/Set", "{thing}: Set {value} to {words}", {**THING, "value": ("own", "title"), "words": ("words", "")}),
+    "flag on": ("Object/Flags/Set on", "{thing}: Set flag {value} on", {**THING, "value": ("own", "awake")}),
+    "flag off": ("Object/Flags/Set off", "{thing}: Set flag {value} off", {**THING, "value": ("own", "awake")}),
+    "toggle": ("Object/Flags/Toggle", "{thing}: Toggle flag {value}", {**THING, "value": ("own", "awake")}),
     "size": ("Object/Scale/Multiply scale", "{thing}: Multiply scale by {number}", {**THING, "number": ("number", "2")}),
     "destroy": ("Object/Destroy", "{thing}: Destroy", THING),
     "write": ("Text/Set text", "{text}: Set text to {words}", {"text": ("textbox", ""), "words": ("words", "")}),
@@ -149,6 +159,10 @@ ACTIONS = {
     "open menu": ("Menu/Open", "{menu}: Open", {"menu": ("menu", "")}),
     "close menu": ("Menu/Close", "{menu}: Close", {"menu": ("menu", "")}),
 }
+# Between the conditions of an event: one of the parts is enough. After "or" only objects that a true part picked are meant, and after "or logical" all of an
+# object that no true part picked
+OR = "or", "or logical"
+
 
 class EventError(ValueError):
     """A mistake in an event list."""
@@ -214,7 +228,9 @@ def numbered(events, inside=(), count=None):
 
 # --- Calculations ----------------------------------------------------------------
 
-FUNCTIONS = {"random": 2, "count": 1, "picked": 1, "typed": 1, "chosen": 1, "row": 1, "distance": 2, "abs": 1, "min": None, "max": None, "round": None, "int": 1, "sin": 1, "cos": 1, "sqrt": 1}
+FUNCTIONS = {"random": 2, "count": 1, "picked": 1, "typed": 1, "chosen": 1, "row": 1, "distance": 2, "abs": 1, "min": None, "max": None, "round": None, "int": 1, "sin": 1, "cos": 1, "sqrt": 1,
+             "tan": 1, "asin": 1, "acos": 1, "atan2": 2, "floor": 1, "ceil": 1, "exp": 1, "log": 1, "text": 1, "number": 1, "left": 2, "right": 2, "mid": 3, "length": 1, "upper": 1, "lower": 1}
+TEXTS = {"text": "lapix.as_text(%s)", "number": "as_number(%s)", "left": "(%s)[:int(%s)]", "mid": "(%s)[int(%s):][:int(%s)]", "right": "(%s)[::-1][:int(%s)][::-1]", "length": "len(%s)", "upper": "(%s).upper()", "lower": "(%s).lower()"}
 ALLOWED = (ast.BinOp, ast.UnaryOp, ast.Compare, ast.BoolOp, ast.IfExp, ast.Add, ast.Sub, ast.Mult, ast.Div, ast.FloorDiv, ast.Mod, ast.Pow, ast.USub, ast.UAdd, ast.Not, ast.And, ast.Or,
            ast.Eq, ast.NotEq, ast.Lt, ast.LtE, ast.Gt, ast.GtE, ast.Load)
 
@@ -252,6 +268,8 @@ class Calculation(ast.NodeTransformer):
             return node
         if node.id == "time":
             return self.made("lapix.time()")
+        if node.id == "pi":
+            return self.made("math.pi")
         if node.id == "level":
             return self.made("lapix.level")
         if self.rules.thing(node.id, False):
@@ -287,9 +305,14 @@ class Calculation(ast.NodeTransformer):
             self.rules.imports.add("random")
             whole = all(isinstance(one, ast.Constant) and isinstance(one.value, int) for one in node.args)
             return self.made("random.%s(%s)" % ("randint" if whole else "uniform", ", ".join(given)))
-        if name in ("sin", "cos"):
+        if name in ("sin", "cos", "tan"):
             return self.made("math.%s(math.radians(%s))" % (name, given[0]))
-        return self.made("%s(%s)" % ("math.sqrt" if name == "sqrt" else name, ", ".join(given)))
+        if name in ("asin", "acos", "atan2"):                                   # In degrees, like all angles
+            return self.made("math.degrees(math.%s(%s))" % (name, ", ".join(given)))
+        if name in TEXTS:
+            self.rules.reads_numbers |= name == "number"
+            return self.made(TEXTS[name] % tuple(given))
+        return self.made("%s(%s)" % ("math." + name if name in ("sqrt", "floor", "ceil", "exp", "log") else name, ", ".join(given)))
 
     def made(self, code):
         if "math." in code:
@@ -311,7 +334,7 @@ class Event:
     def __init__(self, rules, number, takes=(), of=None):
         """takes: names of values that its group gets. of: the thing that its group belongs to."""
         self.rules, self.number, self.takes, self.of = rules, number, takes, of
-        self.lines, self.deep, self.picked, self.current, self.ending, self.changes, self.waits, self.asked = [], 1, {}, {}, [], set(), [], 0
+        self.lines, self.deep, self.picked, self.current, self.ending, self.changes, self.waits, self.asked, self.parts = [], 1, {}, {}, [], set(), [], 0, False
 
     def say(self, line): self.lines.append("    " * self.deep + line if line else "")
     def number_(self, words): return Calculation(self).python(words)
@@ -396,10 +419,18 @@ class Event:
             return "lapix.every(%s, %s)" % (number(given["seconds"]), mark("%s.%d" % (name, self.asked)))
         if kind == "after":
             return "lapix.time() >= %s and lapix.begins(%s)" % (number(given["seconds"]), mark("%s.%d" % (name, self.asked)))
+        if kind == "on loop":                                               # Its events only run when the loop asks
+            return "True"
+        if kind == "string":
+            return "%s == %s" % (self.rules.value(given["value"]), self.words(given["words"]))
+        if kind == "own string":
+            return "%s == %s" % (self.own(one, thing, given["value"]), self.words(given["words"]))
+        if kind == "flag":
+            return "bool(%s)" % self.own(one, thing, given["value"])
         if kind == "never":
             return "False"
         if kind == "once":
-            return "lapix.begins(%s)" % mark(name)
+            return "lapix.begins(%s)" % mark("%s.%d" % (name, self.asked) if self.parts else name)
         if kind in ("one time", "restrict"):
             self.rules.restricts = True
             return "again(%s, %s)" % (mark("%s.%d" % (name, self.asked)), number(given["seconds"]) if kind == "restrict" else "float('inf')")
@@ -480,8 +511,41 @@ class Event:
     def wrong(message): raise EventError(message)
     def part(self, part): return part if part in PARTS else self.wrong("%r isn't one of %s" % (part, ", ".join(PARTS)))
 
+    def either(self, event):
+        """Conditions with OR between them: each part is a function that gives what it picked, or None."""
+        parts, kind = [[]], "or"
+        for condition in event["if"]:
+            if condition.get("is") in OR:
+                kind = condition["is"] if len(parts) == 1 else kind
+                parts.append([])
+            else:
+                parts[-1].append(condition)
+        if not all(parts):
+            raise EventError("there is nothing on one side of OR")
+        self.parts, before, known = True, dict(self.picked), []
+        for number, conditions in enumerate(parts, 1):
+            self.picked = dict(before)
+            self.say("def part_%d():" % number)
+            self.deep += 1
+            self.ask({"if": conditions})
+            self.say("return {%s}" % ", ".join("%r: %s" % (thing, many) for thing, many in self.picked.items()))
+            self.deep -= 1
+            known += [thing for thing in self.picked if thing not in known]
+        self.say("true_parts = [part for part in (%s) if part is not None]" % ", ".join("part_%d()" % (n + 1) for n in range(len(parts))))
+        self.unless("true_parts")
+        self.picked, self.rules.merges = before, True
+        for thing in known:
+            many = self.many(thing)
+            if kind == "or logical":
+                self.say("%s = merged(true_parts, %r) if any(%r in part for part in true_parts) else %s" % (many, thing, thing, self.rules.all(thing)))
+            else:
+                self.say("%s = merged(true_parts, %r)" % (many, thing))
+            self.picked[thing] = many
+
     def ask(self, event):
         conditions = event.get("if", [])
+        if any(condition.get("is") in OR for condition in conditions):
+            return self.either(event)
         if event.get("any") and len(conditions) > 1:
             asked = []
             for condition in conditions:
@@ -599,6 +663,17 @@ class Event:
         elif kind in ("add", "subtract"):
             self.changes.add(self.rules.value(given["value"]))
             say("%s %s %s" % (given["value"], "+=" if kind == "add" else "-=", number(given["number"])))
+        elif kind == "set string":
+            self.changes.add(self.rules.value(given["value"]))
+            say("%s = %s" % (given["value"], self.words(given["words"])))
+        elif kind == "set own string":
+            self.own("", thing, given["value"])
+            each(thing, lambda one: "%s.%s = %s" % (one, given["value"], self.words(given["words"])))
+        elif kind in ("flag on", "flag off", "toggle"):
+            self.own("", thing, given["value"])
+            each(thing, lambda one: "%s.%s = %s" % (one, given["value"], "not " + self.own(one, thing, given["value"]) if kind == "toggle" else str(kind == "flag on")))
+        elif kind == "restart":
+            say("lapix.restart()")
         elif kind == "save":
             say("lapix.save('values', {%s})" % ", ".join("%r: %s" % (name, name) for name in self.rules.values))
         elif kind == "load":
@@ -653,7 +728,7 @@ class Event:
         elif kind in ("group on", "group off"):
             say("%s[%r] = %s" % (self.rules.groups_name, self.rules.group(given["group"]), kind == "group on"))
         elif kind == "run":
-            name = self.rules.group(given["group"])
+            name = self.rules._one_of(given["group"], self.rules.groups, "a loop")
             if not self.rules.groups[name].get("called"):
                 raise EventError("the group %s runs by itself. Only one that waits can be done" % name)
             say("for loop in range(1, int(%s) + 1):" % number(given["number"]))
@@ -779,7 +854,12 @@ class Rules:
                         raise EventError("%r can't be what the group %s takes: use another name" % (one, event["group"]))
                 if event.get("of"):
                     self.thing(event["of"])
-        self.imports, self.restricts = set(), False
+        for _, event, _ in numbered(data["events"]):                            # A loop that events name, without a group of its own
+            for condition in event.get("if", ()):
+                if condition.get("is") == "on loop" and condition.get("loop"):
+                    if not self.groups.setdefault(condition["loop"], {"group": condition["loop"], "called": True, "events": []}).get("called"):
+                        raise EventError("%s is a group already, so it can't be the name of a loop" % condition["loop"])
+        self.imports, self.restricts, self.reads_numbers, self.merges = set(), False, False, False
 
     def _one_of(self, name, known, what):
         if not name:
@@ -848,6 +928,12 @@ class Rules:
                 continue
             around = [*inside, event] if "group" in event else inside
             waits = next((group for group in reversed(around) if group.get("called")), None)
+            loop = next((one.get("loop") for one in event.get("if", ()) if one.get("is") == "on loop"), None)
+            if loop is not None:
+                if not loop:
+                    mistakes.append((number, "choose a loop"))
+                    continue
+                waits = self.groups[loop]
             of = next((group for group in reversed(around) if group.get("of")), None)
             if "group" in event:
                 if event.get("called") and event.get("of") or waits and of:
@@ -893,6 +979,8 @@ class Rules:
         head += ["", self.groups_name + " = %r" % {name: not group.get("starts off") for name, group in self.groups.items()}] if self.groups else []
         head += ["", "ran = {}", "", "", "def again(name, seconds):", "    now = lapix.time()", "    if name in ran and now < ran[name] + seconds:", "        return False",
                  "    ran[name] = now", "    return True"] if self.restricts else []
+        head += ["", "", "def as_number(words):", "    try:", "        return float(words)", "    except ValueError:", "        return 0"] if self.reads_numbers else []
+        head += ["", "", "def merged(found, name):", "    return list({thing.id: thing for part in found for thing in part.get(name, ())}.values())"] if self.merges else []
         lines, numbers = list(head), [0] * len(head)
         for number, more in parts:
             lines += more

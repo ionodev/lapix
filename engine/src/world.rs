@@ -322,6 +322,25 @@ impl World {
         Ok(())
     }
 
+    /// This level from its beginning: what was moved, made or destroyed in it is as it was
+    pub fn restart(&mut self) -> Result<(), String> {
+        let gone: Vec<i64> = self.things.iter().filter(|(_, t)| t.level == Some(self.level)).map(|(id, _)| *id).collect();
+        for id in gone { self.things.remove(&id); self.links.gone(id); }
+        for n in 0..self.project.things.len() {
+            let known = &self.project.things[n];
+            if known.everywhere || known.level != self.level { continue }
+            self.placed[n] = known.places.clone().into_iter().map(|place| self.add(Some(n), place)).collect();
+        }
+        let start = self.project.camera.clone();
+        (self.target, self.target_was) = (start.target.into(), start.target.into());
+        let camera = self.things.get_mut(&CAMERA).unwrap();
+        (camera.at, camera.was) = (start.at.into(), None);
+        camera.values.insert(22, Value::Int(1));
+        self.lines.clear();
+        self.rays.forget();
+        self.begin()
+    }
+
     /// A material by its name. Those of other levels can have the same one: then the level's name stands before it
     fn material(&self, name: &str) -> Option<usize> { self.materials.get(&format!("{}/{name}", self.level_name())).or_else(|| self.materials.get(name)).copied() }
 
@@ -448,6 +467,7 @@ impl World {
             "do" => return self.act(text(2), text(3), &args[4.min(args.len())..]),
             "names" => return Value::Text(std::iter::once("Camera\n".to_string()).chain(self.project.things.iter().enumerate().filter(|(n, t)| self.by_name[&short(&t.name)][0] == *n).map(|(_, t)| short(&t.name) + "\n")).collect()),
             "level" => return Value::Text(self.level_name().into()),
+            "restart" => return match self.restart() { Ok(()) => yes, Err(problem) => Value::Text(problem) },
             "go to" => return match self.go_to(text(2)) { Ok(()) => yes, Err(problem) => Value::Text(problem) },
             "find" => {
                 if text(2) == "Camera" { return Value::Text(format!("{CAMERA} ")) }
