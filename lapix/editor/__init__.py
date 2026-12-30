@@ -222,7 +222,7 @@ class Editor:
             raise ValueError("%s isn't an event list: they end in .events" % file)
         kinds = lambda known: {kind: {"group": group, "words": words, "fields": {name: {"kind": what, "usual": usual} for name, (what, usual) in fields.items()}} for kind, (group, words, fields) in known.items()}
         return {"data": events.load(self.path(file)), "changed": self.changed(file), "conditions": kinds(events.CONDITIONS), "actions": kinds(events.ACTIONS), "keys": sorted(check.keys()), "pad": list(check.pad_buttons()),
-                "ways": list(events.WAYS), "compare": list(events.OPERATORS), "parts": events.PARTS, "functions": list(events.FUNCTIONS), "shared": self._shared(file), **self.names(self._frame_of(file))}
+                "ways": list(events.WAYS), "compare": list(events.OPERATORS), "parts": events.PARTS, "axes": events.AXES, "joints": events.JOINTS, "control_ways": events.CONTROL_WAYS, "movements": frame3d.MOVEMENTS, "functions": list(events.FUNCTIONS), "shared": self._shared(file), **self.names(self._frame_of(file))}
 
     def _frame_of(self, file):
         """The frame that an event list belongs to, or None."""
@@ -240,21 +240,26 @@ class Editor:
     def names(self, only=None):
         """{"things": [...], "materials": [...], "boxes": [...], "levels": [...], "sounds": [...]} of all levels and scripts. only: of this level and the scripts."""
         files, scripts = self.files(), code.Project(self)
-        materials, boxes, plain, controls, menus = {}, {}, {}, {}, {}
+        materials, boxes, plain, controls, menus, animations, owns, qualifiers = {}, {}, {}, {}, {}, {}, {}, {}
         for path in files["frames"] if only is None else [only]:
             try:
                 with open(self.path(path), encoding="utf-8") as file:
                     level = json.load(file)
                 materials.update(level.get("materials") or {})
                 plain.update(level.get("objects") or {})
+                for name, one in (level.get("objects") or {}).items():
+                    animations.update(one.get("animations") or {})
+                    owns.update({(name, value): first for value, first in (one.get("values") or {}).items()})
+                    for qualifier in one.get("qualifiers") or ():
+                        qualifiers.setdefault(qualifier, []).append(name)
             except (OSError, ValueError, AttributeError):
                 continue
         for text in scripts.scripts().values():
-            controls.update({name: kind for kind, name in re.findall(r"\.add_(button|field|list)\(\s*[\"']([^\"'\n]+)[\"']", text)})
+            controls.update({name: kind for kind, name in re.findall(r"\.add_(button|field|list|check|radio|combo|counter)\(\s*[\"']([^\"'\n]+)[\"']", text)})
             menus.update(dict.fromkeys(re.findall(r"\.add_menu\(\s*[\"']([^\"'\n]+)[\"']", text)))
             for method, name in re.findall(r"\.add_(textbox|material|menu|(?!button|field|list)(?!python|events|files|sound|body|panel|fullscreen|reporter)\w+)\(\s*[\"']([^\"'\n]+)[\"']", text):
                 (boxes if method == "textbox" else materials if method == "material" else plain if method != "menu" else {})[name] = None
-        return {"things": sorted(plain, key=str.lower), "materials": sorted(materials, key=str.lower), "boxes": sorted(boxes), "levels": files["frames"], "sounds": files["sounds"], "controls": controls, "menus": sorted(menus)}
+        return {"things": sorted(plain, key=str.lower), "materials": sorted(materials, key=str.lower), "boxes": sorted(boxes), "levels": files["frames"], "sounds": files["sounds"], "controls": controls, "menus": sorted(menus), "animations": sorted(animations), "owns": sorted({value for _, value in owns}), "qualifiers": qualifiers, "kinds": {name: one.get("kind", "box") for name, one in plain.items() if isinstance(one, dict)}}
 
     def do_read_events(self, data, file=""):
         """The Python that events become, and their mistakes: {"python": text, "lines": [number of the event for each line], "mistakes": [[number, message]]}"""
@@ -268,7 +273,12 @@ class Editor:
         frame = file and self._frame_of(file)
         names, sure = self.names(), code.Project(self).sure
         return events.Rules(events.complete(data), names["things"] if sure else None, set(names["materials"]) if sure else None, [events.name_of(n) for n in names["levels"]] + self._level_names(), {events.name_of(n) for n in names["sounds"]},
-                            check.keys(), check.pad_buttons(), names["boxes"], names["controls"], names["menus"], self._shared(file), frame and project.name_of(frame))
+                            check.keys(), check.pad_buttons(), names["boxes"], names["controls"], names["menus"], self._shared(file), frame and project.name_of(frame), self._passwords(), qualifiers=names["qualifiers"])
+
+    def _passwords(self):
+        if not os.path.isfile(self.path(PROJECT)):
+            return {}
+        return {frame["password"]: project.name_of(frame["file"]) for frame in project.load(self.path(PROJECT))["frames"] if frame["password"]}
 
     def _level_names(self):
         return [name for text in code.Project(self).scripts().values() for name in re.findall(r"(?:add_level\(|level=)\s*[\"']([^\"'\n]+)[\"']", text)]

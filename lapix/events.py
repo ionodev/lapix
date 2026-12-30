@@ -165,6 +165,8 @@ OR = "or", "or logical"
 
 CONDITIONS.update({
     "frame ends": ("Storyboard/End of frame", "End of frame", {}),
+    "answer right": ("Menu/Is the answer correct?", "Answer to {menu} is correct", {"menu": ("menu", "")}),
+    "answer wrong": ("Menu/Is the answer false?", "Answer to {menu} is false", {"menu": ("menu", "")}),
     "game ends": ("Storyboard/End of application", "End of application", {}),
     "on each": ("Object/Loops/On each one of a loop", "On each {thing} of loop {loop}", {**THING, "loop": ("loop", "")}),
     **{kind: how[:3] for kind, how in events_more.CONDITIONS.items()}})
@@ -215,7 +217,10 @@ def text(data):
     def rows(events, deep):
         made = []
         for event in events:
-            if "group" in event:
+            if event.get("children"):
+                rest = {key: value for key, value in event.items() if key != "children"}
+                made.append("%s%s, \"children\": %s}" % (" " * deep, line(rest)[:-1], rows(event["children"], deep + 1)))
+            elif "group" in event:
                 rest = {key: value for key, value in event.items() if key != "events"}
                 made.append("%s%s, \"events\": %s}" % (" " * deep, line(rest)[:-1], rows(event.get("events", []), deep + 1)))
             else:
@@ -233,6 +238,16 @@ def numbered(events, inside=(), count=None):
         yield count[0], event, inside
         if "group" in event:
             yield from numbered(event.get("events", []), (*inside, event), count)
+        if event.get("children"):
+            yield from numbered(event["children"], inside, count)
+
+
+def offspring(events):
+    """The child events of all these, by their id(): they are written with their parents."""
+    found = set()
+    for event in events:
+        found |= {id(child) for child in event.get("children", ())} | offspring(event.get("children", ())) | offspring(event.get("events", ()))
+    return found
 
 
 # --- Calculations ----------------------------------------------------------------
@@ -479,6 +494,10 @@ class Event:
             return "lapix.all_gone(%r, len(%s))" % ("%s.%d" % (name, self.asked), self.rules.all(thing))
         if kind == "on each":
             return "lapix.each_one is not None and %s.id == lapix.each_one.id" % one
+        if kind in ("answer right", "answer wrong"):
+            menu = self.rules.menu(given["menu"])
+            right = (self.rules.menus[menu] or {}).get("correct", "")
+            return "lapix.menu(%r).picked == %r" % (menu, right) if kind == "answer right" else "lapix.menu(%r).picked not in (None, %r)" % (menu, right)
         if kind in ("frame ends", "game ends"):                              # Its event only runs then
             return "True"
         mark = lambda text: "%r %% %s.id" % (text + " %d", self.one(self.of)) if self.of else repr(text)            # Each thing has a clock of its own
@@ -1055,8 +1074,9 @@ class Rules:
         """(the Python, [the number of the event for each line])"""
         parts, calls, mistakes = [], {name: [] for name, group in self.groups.items() if group.get("called")}, []
         owned = {}                                                              # Groups that belong to a thing: where their function goes, and their events
+        children = offspring(self.data["events"])
         for number, event, inside in numbered(self.data["events"]):
-            if "note" in event or event.get("off") or any(group.get("off") for group in inside):
+            if id(event) in children or "note" in event or event.get("off") or any(group.get("off") for group in inside):
                 continue
             around = [*inside, event] if "group" in event else inside
             waits = next((group for group in reversed(around) if group.get("called")), None)

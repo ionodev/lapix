@@ -109,6 +109,7 @@ function pull(e, from) {
   const up = () => { removeEventListener("pointermove", over); removeEventListener("pointerup", up); if (!moved) return; const all = frames(), [one] = all.splice(from, 1); all.splice(to > from ? to - 1 : to, 0, one); save(); storyboard(); }; addEventListener("pointermove", over); addEventListener("pointerup", up);
 }
 
+export const frame_with = events => frames().find(f => f.events.includes(events))?.file ?? frame_shown()?.file;
 export const join = of => shell = of, current = () => frame_shown()?.file;
 export function start(of) {
   shell = of; const wide = v => document.body.style.setProperty("--dock", v + "px"), tall = v => document.body.style.setProperty("--tree", v + "%"); if (localStorage.dock) wide(localStorage.dock); if (localStorage.tree) tall(localStorage.tree);
