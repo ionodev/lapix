@@ -456,6 +456,12 @@ impl World {
                 cloud.tick(how, place, shown);
             }
         }
+        let asking: Vec<i64> = self.things.iter().filter(|(_, t)| t.cloud.as_ref().is_some_and(|c| c.notices)).map(|(id, _)| *id).collect();
+        for id in asking {
+            let Some(mut cloud) = self.things.get_mut(&id).and_then(|t| t.cloud.take()) else { continue };
+            cloud.meet(|from, way| crate::rays::cast(self, from, way, way.length(), &[id]).map(|hit| (hit.id, hit.place, hit.facing)));
+            if let Some(thing) = self.things.get_mut(&id) { thing.cloud = Some(cloud) }
+        }
         #[cfg(feature = "bodies")]
         crate::bodies::step(self);
         crate::attach::follow(self);
@@ -535,6 +541,7 @@ impl World {
             }
             "quit" => self.over = true,
             "hold" => self.held = whole(2) != 0,
+            "letter" => return text(4).chars().next().and_then(|one| crate::letters::letter(&self.files, text(2), number(3) as f32, one)).map_or(Value::Nothing, Value::Text),
             "asks close" => self.asks_close = whole(2) != 0,
             "close asked" => return Value::Int(std::mem::take(&mut self.close_asked) as i64),
             "dropped" => return Value::Text(std::mem::take(&mut self.dropped).join("\n")),
@@ -740,6 +747,21 @@ impl World {
             }
             "halt" => { thing.path.clear(); thing.speed = 0.0 }
             "speed of" => return Value::Float((thing.speed / 7.5) as f64),
+            "particles hitting" | "particles leaving" | "count particles" => {
+                let Some(cloud) = &mut thing.cloud else { return Value::Nothing };
+                let told = |all: Vec<(u32, i64, Vec3)>| Value::Text(all.iter().map(|(n, id, at)| format!("{n} {id} {:.3} {:.3} {:.3};", at.x, at.y, at.z)).collect());
+                return match what {
+                    "count particles" => Value::Int(cloud.all.len() as i64),
+                    "particles hitting" => { cloud.notices = true; told(cloud.news.clone()) }
+                    _ => told(cloud.leaving(place, Vec3::new(number(4), number(5), number(6))).into_iter().map(|(n, at)| (n, 0, at)).collect()),
+                };
+            }
+            // Which, by their numbers, and how much of their speed is left after bouncing
+            "stop particles" | "destroy particles" | "bounce particles" => {
+                let Some(cloud) = &mut thing.cloud else { return Value::Nothing };
+                let which: Vec<u32> = text(1).split(' ').filter_map(|n| n.parse().ok()).collect();
+                cloud.change(what.split(' ').next().unwrap_or(""), &which, number(2));
+            }
             "emit" | "make a burst of" => {
                 let place = thing.matrix();
                 let (Some(cloud), Some(how)) = (&mut thing.cloud, kind.and_then(|k| k.particles.as_ref())) else { return Value::Nothing };

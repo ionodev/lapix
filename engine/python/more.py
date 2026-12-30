@@ -919,11 +919,12 @@ def _before_rules(iid, _before=_before_rules):
         _twice.clear()
         for button in _MOUSE:
             if _mouse_pressed(button):
-                if lapix.time() - _clicked_at.get(button, -9) < 0.4:
+                last, x, y = _clicked_at.get(button, (-9, 0, 0))
+                if lapix.time() - last < 0.4 and math.hypot(now[0] - x, now[1] - y) < lapix.frame_size()[1] / 60:       # Twice at the same place
                     _twice.add(button)
-                    _clicked_at[button] = -9
+                    _clicked_at.pop(button)
                 else:
-                    _clicked_at[button] = lapix.time()
+                    _clicked_at[button] = lapix.time(), *now
         if not _paused:
             if _movements:
                 obj.guard(_move_all, clear=False)

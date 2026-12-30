@@ -267,25 +267,20 @@ class Text(Text):
         name = "#%02x%02x%02x" % tuple(int(part) for part in colour)
         Text.COLOURS[name] = tuple(int(part) for part in colour)
         self.__dict__["ink"] = name
-        if self.__dict__.get("_last_page") is not None and self.visible:
-            shown, steps = self._shown, self._steps
-            self._page(*self.__dict__["_last_page"])
-            self.__dict__["_shown"] = self._steps if shown >= steps else shown
+        self._redraw()
 
     def _page(self, text, arrow, _before=Text._page):
-        self.__dict__["_last_page"] = text, arrow
         _before(self, "{%s}%s" % (self.ink, str(text).replace("{}", "{%s}" % self.ink)) if text and self.ink else text, arrow)
+        self.__dict__["_last_page"] = text, arrow
 
 
 @_more
 class Field(Field):
-    read_only, edited = False, False            # edited: only in the moment when somebody typed something else
+    edited = False                              # edited: only in the moment when somebody typed something else
 
     def _tick(self, _before=Field._tick):
         value = self.value
         _before(self)
-        if self.read_only and self.value != value:
-            self.value = value
         self.__dict__["edited"] = self.value != value
 
     @property
@@ -298,15 +293,18 @@ class Field(Field):
             return False
 
     def copy(self):
-        """Puts what is in it into the clipboard."""
-        _to_clipboard(self.value)
+        """Puts what is selected into the clipboard, or everything that is in it."""
+        _to_clipboard(self.selection or self.value)
+
+    def cut(self):
+        """Puts what is selected into the clipboard and takes it out of the field."""
+        if self.selection:
+            _to_clipboard(self.selection)
+            self.replace("")
 
     def paste(self):
-        """Adds the text of the clipboard at the cursor."""
-        words = " ".join(_clipboard().split())[:max(0, self.most - len(self.value))]
-        at = self._at
-        self.value = self.value[:at] + words + self.value[at:]
-        self.__dict__["_at"] = at + len(words)
+        """The text of the clipboard comes in the place of what is selected, or at the cursor."""
+        self.replace(" ".join(_clipboard().split()))
 
     def save(self, name):
         """Keeps what is in it under a name, as saves are kept."""

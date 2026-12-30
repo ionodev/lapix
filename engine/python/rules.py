@@ -891,18 +891,87 @@ class _Letters:
         return self.dotted[letter]
 
 
+class _Font:
+    """One font at one size: the pixel font larger, bolder or leaning, or the letters of a font file."""
+
+    def __init__(self, file, size, bold, italic):
+        if Text._letters is None:
+            Text._letters = _Letters("pixel12.letters")
+        self.file, self.size, self.bold, self.italic, self.known = file, float(size), bold, italic, {}
+        if file:
+            answer = _ask("letter", file, self.size, " ")
+            if answer == NOTHING:
+                raise LapixError("%s is no font. Fonts end in .ttf or .otf" % file)
+            self.ROWS = int(answer.split(" ")[0])
+            self.times = max(1, round(self.ROWS / 16))
+        else:
+            self.times = max(1, round(self.size / 12))
+            self.ROWS = _Letters.ROWS * self.times
+
+    def __getitem__(self, letter):
+        return self._look(letter)[0],
+
+    def ink(self, letter):
+        return self._look(letter)[1]
+
+    def _look(self, letter):
+        """(width, [(row, column)])"""
+        if letter not in self.known:
+            told = _ask("letter", self.file, self.size, letter).split(" ") if self.file else ()
+            if len(told) > 2:
+                wide, dots, thick = int(told[1]), [(r, n) for r, row in enumerate(told[2:]) for n, dot in enumerate(row) if dot == "1"], max(1, round(self.size / 24))
+            else:                               # Of the pixel font, also where a font file hasn't got a letter
+                many, thick, down = self.times, self.times, (self.ROWS - _Letters.ROWS * self.times) // 2 if self.file else 0
+                wide, dots = Text._letters[letter][0] * many, [(r * many + a + down, n * many + b) for r, n in Text._letters.ink(letter) for a in range(many) for b in range(many)]
+                dots = [dot for dot in dots if 0 <= dot[0] < self.ROWS]
+            if self.bold and dots:
+                wide, dots = wide + thick, sorted({(r, n + more) for r, n in dots for more in range(thick + 1)})
+            if self.italic:
+                dots = [(r, n + (self.ROWS - r) // 5) for r, n in dots]
+            self.known[letter] = wide, dots
+        return self.known[letter]
+
+
 class Text(Panel):
     """Words in pixel letters in front of the camera. Made by add_textbox(). Parts in another colour: "{gold}Mira{}: Hello!"
 
     One picture holds the whole page. How early a letter comes is written into the picture's transparency, so that showing
     one letter more is a single number for the graphics card."""
     COLOURS = {"white": (248, 240, 224), "gold": (248, 200, 88), "grey": (152, 152, 168), "red": (248, 96, 72), "green": (120, 224, 120),
-               "blue": (120, 184, 248)}
-    LINE = 15                                   # Pixels from one line to the next
+               "blue": (120, 184, 248), "selected": (32, 24, 40, 248, 200, 88)}                 # With three more numbers: what is behind the letters
+    font, font_size, bold, italic, _fonts = "", 12, False, False, {}
+    LINE = property(lambda self: self._type().ROWS + 1, doc="Pixels from one line to the next.")
     FOLDER, _letters, _made = None, None, {}
     size, inside, tab = (100, 20), (6, 3), 90   # In pixels: the panel, the empty border, and where text after a tab starts
     box = sound = None
     _pages, _shown, _steps, _pace, _arrow, _drawn = (), 0.0, 1, 0.0, False, 0
+
+    def _type(self):
+        """The letters it is written with."""
+        key = self.font, self.font_size, bool(self.bold), bool(self.italic)
+        if key == ("", 12, False, False):
+            if Text._letters is None:
+                Text._letters = _Letters("pixel12.letters")
+            return Text._letters
+        if key not in Text._fonts:
+            Text._fonts[key] = _Font(*key)
+        return Text._fonts[key]
+
+    def set_font(self, font=None, size=None, bold=None, italic=None):
+        """Other letters: the file of a font, "" for the pixel font, and how high they are in pixels of a picture 240 high. The pixel font has 12, 24, 36 and so on."""
+        for name, value in ("font", font), ("font_size", size), ("bold", bold), ("italic", italic):
+            if value is not None:
+                self.__dict__[name] = value
+        self._redraw()
+
+    def _redraw(self):
+        """Draws the same words once more, because something about them changed."""
+        last = self.__dict__.get("_last_page")
+        if last is not None and self.picture is not None:
+            all_ = self._shown >= self._steps
+            self._page(*last)
+            if all_:
+                self._shown = self._steps
 
     def write(self, text):
         """Shows the text at once. Nothing hides it."""
@@ -938,6 +1007,7 @@ class Text(Panel):
         return self.visible and self._shown < self._steps
 
     def _page(self, text, arrow):
+        self.__dict__["_last_page"] = text, arrow
         if text:
             self.picture, self._steps = self._draw(str(text), arrow)
             self._shown, self._arrow, self._hidden = 0.0, arrow, False
@@ -988,28 +1058,37 @@ class Text(Panel):
 
     def _draw(self, text, arrow):
         wide, high = self.size
-        key = text, arrow, wide, high, self.tab, self.inside
-        if key in Text._made:
-            return Text._made[key]
-        if Text._letters is None:
-            Text._letters = _Letters("pixel12.letters")
-        letters, (left, top), placed = Text._letters, self.inside, []
+        letters = self._type()
+        key = text, arrow, wide, high, self.tab, self.inside, letters
+        if key not in Text._made:
+            picture, count = self._paint(text, arrow, letters)
+            Text._made[key] = None              # So that it counts for the name of the file
+            Text._made[key] = self._save(bytes([0, 0, 2]) + bytes(9) + bytes([wide & 255, wide >> 8, high & 255, high >> 8, 32, 0x28]) + picture), count
+        return Text._made[key]
+
+    def _paint(self, text, arrow, letters):
+        """(the dots, how many steps the words come in)"""
+        (wide, high), (left, top), placed, line = self.size, self.inside, [], letters.ROWS + 1
         x, y = left, top
         for word in self._split(text):
             size = sum(letters[c][0] for c, _ in word if c not in "\n\t")
             if word[0][0] == "\n" or word[0][0] not in "\t " and x > left and x + size > wide - left:
-                x, y = left, y + self.LINE
+                x, y = left, y + line
             if word[0][0] == "\t":
                 x = left + self.tab
             elif word[0][0] != "\n":
                 for c, colour in word:
                     placed.append((c, colour, x, y))
                     x += letters[c][0]
-        if y + letters.ROWS > high:
-            raise ValueError("%s has %d lines, but only %d fit: %r" % (self.name, (y - top) // self.LINE + 1, (high - top - letters.ROWS) // self.LINE + 1, text))
+        if y + letters.ROWS > high and isinstance(letters, _Letters):                # Another font is cut off: it can change while the game runs
+            raise ValueError("%s has %d lines, but only %d fit: %r" % (self.name, (y - top) // line + 1, (high - top - letters.ROWS) // line + 1, text))
         picture, count = bytearray(4 * wide * high), max(1, min(253, len(placed)))
         def dots(letter, colour, x, y, when):
-            full, low = (bytes(max(0, int(part * n)) & 0xF8 for n in colour[::-1]) + bytes([when]) for part in (1, 0.78))      # Shaded downwards
+            if len(colour) > 3:
+                back = bytes(colour[:2:-1]) + bytes([when])
+                for r in range(max(0, y - 1), min(high, y + letters.ROWS)):
+                    picture[4 * (wide * r + x):4 * (wide * r + min(wide, x + letters[letter][0]))] = back * (min(wide, x + letters[letter][0]) - x)
+            full, low = (bytes(max(0, int(part * n)) & 0xF8 for n in colour[2::-1]) + bytes([when]) for part in (1, 0.78))      # Shaded downwards
             dark, ink = bytes([24, 8, 8, when]), letters.ink(letter)
             for r, n in ink:                    # The shadow, one pixel to the right and down
                 if y + r + 1 < high and x + n + 1 < wide:
@@ -1017,15 +1096,14 @@ class Text(Panel):
                     if not picture[at + 3]:
                         picture[at:at + 4] = dark
             for r, n in ink:
-                if x + n < wide:
+                if x + n < wide and y + r < high:
                     at = 4 * (wide * (y + r) + x + n)
-                    picture[at:at + 4] = full if r < 7 else low
+                    picture[at:at + 4] = full if 2 * r < letters.ROWS else low
         for n, (letter, colour, x, y) in enumerate(placed):
             dots(letter, colour, x, y, 1 + n * count // max(len(placed), 1))
         if arrow:
             dots("\u25bc", self.COLOURS["gold"], wide - 16, high - 16, 255)
-        Text._made[key] = made = self._save(bytes([0, 0, 2]) + bytes(9) + bytes([wide & 255, wide >> 8, high & 255, high >> 8, 32, 0x28]) + picture), count
-        return made
+        return picture, count
 
     @classmethod
     def _save(cls, data):
@@ -1431,7 +1509,7 @@ def _only_exported(what, *args):
 
 def _typed(on=True):
     """What was typed since the last time, with the player's own keyboard: ["H", "i", "enter"]. Letters and signs come as they are;
-    the others are backspace, delete, enter, tab, escape, left, right, up, down, home, end, page up, page down, wheel up and wheel down.
+    the others are ctrl a, ctrl c, ctrl v, ctrl x, backspace, delete, enter, tab, escape, left, right, up, down, home, end, page up, page down, wheel up and wheel down.
     The first time starts to listen, and typed(False) stops."""
     out = []
     for item in _only_exported("typed", int(on)).split("\n")[:-1]:

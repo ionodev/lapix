@@ -1,4 +1,6 @@
 """Event lists: python3 tests/events_test.py. With `play` it also plays games that are made of them alone, without a window."""
+import glob
+import shutil
 import json
 import os
 import subprocess
@@ -59,13 +61,13 @@ class Writing(unittest.TestCase):
 
     def test_expressions(self):
         """Every function by itself."""
-        names = {"one": "Crate", "counter": "Count", "best": "Best", "array": "Map", "textbox": "Hint", "list": "Rows", "check": "Tick", "radio": "Pick", "combo": "Box", "sound": "bell"}
+        names = {"one": "Crate", "counter": "Count", "best": "Best", "array": "Map", "textbox": "Hint", "list": "Rows", "field": "Name", "check": "Tick", "radio": "Pick", "combo": "Box", "sound": "bell"}
         from lapix import events_more
         for name, (many, _) in events_more.FUNCTIONS.items():
             kind = events_more.NAMED.get(name)
             given = ([names[kind]] if kind else []) + ["1"] * ((many or 2) - bool(kind) if many != 0 else 0)
             python({"do": [{"do": "set", "value": "n", "number": "%s(%s)" % (name, ", ".join(given))}]}, values={"n": 0}, texts={"Hint": [0, 0, 100, 20]}, arrays={"Map": {"size": [10]}},
-                   controls={"Rows": {"kind": "list"}, "Count": {"kind": "counter"}, "Best": {"kind": "best"}, "Tick": {"kind": "check"}, "Pick": {"kind": "radio"}, "Box": {"kind": "combo"}})
+                   controls={"Rows": {"kind": "list"}, "Name": {"kind": "field"}, "Count": {"kind": "counter"}, "Best": {"kind": "best"}, "Tick": {"kind": "check"}, "Pick": {"kind": "radio"}, "Box": {"kind": "combo"}})
 
     def test_or(self):
         near = lambda thing, far: {"is": "near", "thing": thing, "far": far, "to": "Player"}
@@ -233,7 +235,7 @@ press("r"); wait(0.2); expect(count("Light") == 3 and ask("begun") == 3, "again"
         level["objects"]["Crate"].update(movements=[{"kind": "ball", "speed": 20}, {"kind": "path", "nodes": [{"at": [0, 0, 20], "name": "Hello"}]}], animations={"walk": [0, 20, 25, True]}, values={"health": 5, "speed": 1, "number": 2})
         level["objects"]["Star"] = {"kind": "sphere", "radius": 2, "material": "shine"}
         level["objects"]["Dust"] = {"kind": "particles", "material": "shine"}
-        level["things"].append({"object": "Star", "at": [0, 60, 0]})
+        level["things"] += [{"object": "Star", "at": [0, 60, 0]}, {"object": "Dust", "at": [0, 90, 0]}]
         controls = {"Go": {"kind": "button"}, "Name": {"kind": "field"}, "Rows": {"kind": "list", "rows": ["One", "Two"]}, "Count": {"kind": "counter", "at": [10, 40, 60, 24]}, "Best": {"kind": "best", "at": [10, 70, 200, 100]}, "Tick": {"kind": "check"},
                     "Pick": {"kind": "radio", "rows": ["One", "Two"], "at": [110, 60, 100, 40]}, "Box": {"kind": "combo", "rows": ["One", "Two"]}, "Face": {"kind": "picture", "picture": "face.png", "at": [100, 50, 32, 32]}}
         for how in controls.values():
@@ -243,7 +245,7 @@ press("r"); wait(0.2); expect(count("Light") == 3 and ask("begun") == 3, "again"
                        "paragraphs": {"Hint": ["First", "Second"]}, "events": []}
 
     USUAL = {"thing": "Crate", "someone": "Star", "value": "points", "textbox": "Hint", "level": "start", "sound": "sounds/bell.wav", "material": "wood", "group": "Later", "loop": "Later", "animation": "walk", "counter": "Count", "best": "Best", "check": "Tick",
-             "radio": "Pick", "combo": "Box", "picture": "Face", "picture file": "face.png", "array": "Map", "thing name": "Star", "button": "Go", "field": "Name", "list": "Rows", "control": "Go", "menu": "Pause", "row": "Quit"}
+             "radio": "Pick", "combo": "Box", "picture": "Face", "picture file": "face.png", "font file": "", "array": "Map", "thing name": "Star", "button": "Go", "field": "Name", "list": "Rows", "control": "Go", "menu": "Pause", "row": "Quit"}
     # What ends or stops the game, or needs something that a test hasn't
     LEFT = {"quit", "restart game", "pause", "pause any", "program", "level", "frame number", "next frame", "previous frame", "password", "restart", "join", "shader", "light", "reach", "burst", "emit", "words of", "record demo", "play demo", "screenshot", "push", "throw", "body speed", "body spin", "gravity"}
 
@@ -252,6 +254,7 @@ press("r"); wait(0.2); expect(count("Light") == 3 and ask("begun") == 3, "again"
         """Each condition and each action once in a running game: none may stop with a mistake."""
         level, data = self.full()
         given = lambda known, kind: {name: self.USUAL.get(field, usual) if field in self.USUAL and (not usual or field == "someone") else usual or "Hello" for name, (field, usual) in known[kind][2].items()}
+        plain, given = given, lambda known, kind: {**plain(known, kind), **({"thing": "Dust"} if kind.startswith("particle") else {})}
         conditions = [kind for kind in events.CONDITIONS if kind not in ("python", "else")]
         actions = [kind for kind in events.ACTIONS if kind not in self.LEFT]
         data["events"] = [{"group": "Later", "called": True, "events": [{"if": [], "do": []}]},
@@ -433,6 +436,63 @@ press("v"); wait(0.1); expect(ask("saved") == 1, "just saved: %s" % ask("saved")
 press("r"); wait(0.2); shown = Image.open(picture("red")).convert("RGB"); red = sum(p[0] > 200 and p[1] < 90 for p in shown.getdata()); expect(red > 20, "red words: %s dots" % red); expect(ask("lapix.frame_rate()") == 20, "the frame rate")
 press("c"); wait(0.2); expect(ask("lapix.field('Name').value") == "from the game", "copied and pasted")
 """), 0)
+
+    @unittest.skipUnless("play" in sys.argv, "needs the engine")
+    def test_play_fonts_tooltips_selection_particles(self):
+        level = json.loads(json.dumps(starter.LEVEL))
+        level["world"] = {**level.get("world", {}), "gravity": 0}
+        level["objects"]["Roof"] = {"kind": "box", "size": [60, 4, 60], "material": "wood"}
+        for number, name in enumerate(("Stops", "Bounces", "Ends", "Leaves")):
+            level["objects"][name] = {"kind": "particles", "material": "wood", "amount": 60, "seconds": [3, 3], "speed": 40, "spread": 0, "gravity": 0, "size": [2, 2]}
+            level["things"].append({"object": name, "at": [500 * (number + 1), 0, 0]})
+            if name != "Leaves":
+                level["things"].append({"object": "Roof", "at": [500 * (number + 1), 32, 0]})
+        fonts = sorted(glob.glob("/usr/share/fonts/**/DejaVuSans.ttf", recursive=True))
+        on = lambda key, *do: {"if": [{"is": "pressed", "key": key}], "do": list(do)}
+        hits = lambda thing, *do: {"if": [{"is": "particle hits one", "thing": thing, "what": "Roof"}], "do": [{"do": "add", "value": thing.lower(), "number": "1"}, *do]}
+        data = {"values": dict.fromkeys(("stops", "bounces", "ends", "leaves", "marked", "high"), 0), "texts": {"Big": [10, 10, 300, 60], "Small": [10, 80, 200, 24]},
+                "controls": {"Name": {"kind": "field", "at": [10, 120, 200, 24], "value": "one two three"}, "Go": {"kind": "button", "at": [10, 160, 80, 24]}},
+                "menus": {"Pause": {"at": [80, 60, 200, 110], "rows": ["Go on", "Quit"], "escape": False}}, "styles": {"Big": {"size": 24, "bold": True}, "Go": {"tooltip": "Starts it"}, "Pause": {"size": 24}}, "events": [
+            {"if": [{"is": "start"}], "do": [{"do": "write", "text": "Big", "words": "Large"}, {"do": "write", "text": "Small", "words": "Large"}]},
+            hits("Stops", {"do": "stop particles", "thing": "Stops"}, {"do": "set", "value": "high", "number": "particle_y(Stops)"}), hits("Bounces", {"do": "bounce particles", "thing": "Bounces", "percent": "100"}), hits("Ends", {"do": "destroy particles", "thing": "Ends"}),
+            {"if": [{"is": "particle leaves", "thing": "Leaves", "x": "2000", "y": "0", "z": "0", "width": "20", "height": "40", "depth": "20"}], "do": [{"do": "add", "value": "leaves", "number": "1"}, {"do": "destroy particles", "thing": "Leaves"}]},
+            {"if": [{"is": "text selected", "control": "Name"}, {"is": "once"}], "do": [{"do": "add", "value": "marked", "number": "1"}]},
+            on("f1", {"do": "text font", "text": "Small", "font": "own.ttf"}, {"do": "text size", "text": "Small", "number": "16"}), on("f2", {"do": "text italic", "text": "Small", "on": "on"}), on("f3", {"do": "tooltip", "control": "Go", "words": "Another one, longer"}),
+            on("f4", {"do": "select text", "control": "Name", "first": "1", "count": "3"}), on("f5", {"do": "replace selected", "control": "Name", "words": "1"}), on("f6", {"do": "select all", "control": "Name"}, {"do": "cut field", "control": "Name"})]}
+        if not fonts:
+            data["events"] = [event for event in data["events"] if "own.ttf" not in json.dumps(event)]
+        path = self.make(data, level)
+        if fonts:
+            shutil.copy(fonts[0], os.path.join(os.path.dirname(path), "own.ttf"))
+        self.assertEqual(self.play(path, """
+from PIL import Image
+S = 540 / 240
+def seen(name, box):                                         # The letters in a part of the picture: how many dots, how wide and high in pixels of 240
+    shown = Image.open(picture(name)).convert("RGB").crop([int(v * S) for v in box]); mask = shown.convert("L").point(lambda v: 255 * (v > 170)); found = mask.getbbox() or (0, 0, 0, 0)
+    return sum(mask.histogram()[255:]), round((found[2] - found[0]) / S), round((found[3] - found[1]) / S)
+field = lambda what="value": ask("lapix.field('Name').%%s" %% what)
+wait(0.3); big, small = seen("fonts", (13, 13, 300, 66)), seen("fonts", (13, 83, 200, 101)); expect(abs(big[2] - 2 * small[2]) <= 2 and big[1] > 1.8 * small[1], "twice as large: %%s %%s" %% (big, small))
+if %r:
+    press("f1"); wait(0.2); own = seen("own", (13, 83, 200, 101)); expect(own != small and own[0] > 50, "another font: %%s" %% (own,)); expect(ask("lapix.text('Small').LINE") > 16, "with lines of its own")
+press("f2"); wait(0.2); expect(seen("leans", (13, 83, 200, 101))[1] > small[1], "italic")
+# Text in the field: with the mouse, the keys, and events
+wait(0.2); drag(13 * S, 132 * S, 190 * S, 132 * S); wait(0.1); expect(field("selection") == "one two three", "pulled over: %%r" %% field("selection")); expect(ask("marked") == 1, "an event hears of it")
+picture("selected"); shot = Image.open(picture("selected")).convert("RGB"); expect(shot.getpixel((int(18 * S), int(125.5 * S)))[0] > 200, "it is marked: %%s" %% (shot.getpixel((int(18 * S), int(125.5 * S))),))
+click(200 * S, 132 * S); expect(field("selection") == "", "a click ends it"); hold("shift", "left", 0.1); wait(0.05); hold("shift", "left", 0.1); expect(field("selection") == "ee", "shift: %%r" %% field("selection"))
+press("backspace"); expect(field() == "one two thr", "gone: %%r" %% field()); hold("ctrl", "a", 0.1); expect(field("selection") == "one two thr", "all"); hold("ctrl", "c", 0.1); press("end"); hold("ctrl", "v", 0.1); expect(field() == "one two throne two thr", "copied and pasted: %%r" %% field())
+press("f4"); wait(0.05); expect(field("selection") == "one", "by an event"); press("f5"); expect(field() == "1 two throne two thr", "replaced: %%r" %% field()); 
+click(45 * S, 132 * S); click(45 * S, 132 * S); wait(0.1); word = field("selection"); expect(word in ("two", "throne"), "a word with two clicks: %%r" %% word); type("X"); expect("X" in field() and word not in field().split("X")[0], "typed over it: %%r" %% field())
+press("f6"); expect(field() == "" and ask("lapix.clipboard()").count("X") == 1, "all cut")
+# A menu with a font of its own, which changes while it is open
+ask("lapix.menu('Pause').open()"); wait(0.1); large = seen("menu", (88, 64, 270, 160))[2]; ask("lapix.menu('Pause').set_font(size=12)"); wait(0.1); expect(large > 1.6 * seen("menu12", (88, 64, 270, 160))[2] > 0, "the menu's font"); press("down"); wait(0.1); expect(ask("lapix.menu('Pause').chosen") == 1, "and it still works"); ask("lapix.menu('Pause').close()"); wait(0.1)
+# The tooltip
+tip = lambda: ask("lapix._tips_shown()")
+mouse(40 * S, 172 * S); wait(0.2); expect(not tip(), "not at once"); wait(0.6); expect(tip(), "then it comes"); one = ask("list(lapix._tips_size())"); picture("tooltip"); press("f3"); mouse(40 * S, 60 * S); wait(0.2); expect(not tip(), "it goes")
+mouse(40 * S, 172 * S); wait(0.8); expect(tip() and ask("list(lapix._tips_size())")[0] > one[0], "other words, wider"); click(40 * S, 172 * S); expect(not tip(), "a click hides it")
+# Particles
+v = {name: ask(name) for name in ("stops", "bounces", "ends", "leaves")}; expect(all(n > 20 for n in v.values()), "all of them: %%s" %% v); expect(abs(ask("high") - 30) < 0.1, "where they hit: %%s" %% ask("high"))
+number = lambda name: ask("lapix.objects['%%s'][0].particles" %% name); expect(number("Ends") < 60 < 150 < number("Stops"), "destroyed, and stopped: %%s %%s" %% (number("Ends"), number("Stops"))); expect(number("Leaves") < 40, "gone behind the zone: %%s" %% number("Leaves"))
+""" % bool(fonts)), 0)
 
     @unittest.skipUnless("play" in sys.argv, "needs the engine")
     def test_play_frames(self):

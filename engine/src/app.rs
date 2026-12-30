@@ -464,6 +464,13 @@ impl ApplicationHandler<Message> for App {
                             w.input.down.remove(&key);
                         }
                     }
+                    if down && w.listens && self.ctrl {                 // Whatever the key for that is on this computer
+                        if let Some(name) = match code { KeyCode::KeyA => Some("ctrl a"), KeyCode::KeyC => Some("ctrl c"), KeyCode::KeyV => Some("ctrl v"), KeyCode::KeyX => Some("ctrl x"), _ => None } {
+                            w.input.typed += name;
+                            w.input.typed.push('\n');
+                            return
+                        }
+                    }
                     if !down || !w.listens || code == KeyCode::Backquote { return }     // The key left of 1 opens consoles: its sign isn't wanted
                     if let Some(name) = name_of(code) {
                         w.input.typed += name;

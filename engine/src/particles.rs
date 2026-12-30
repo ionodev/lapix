@@ -13,6 +13,11 @@ pub struct Particle {
     pub colour: [f32; 3],
     /// In radians
     pub angle: f32,
+    pub number: u32,
+    /// The rules stopped it
+    still: bool,
+    /// Where it hit something last, and where that faces
+    hit: Option<(Vec3, Vec3)>,
 }
 
 impl Particle {
@@ -28,13 +33,18 @@ pub struct Cloud {
     pub amount: f32,
     owed: f32,
     dice: u32,
+    next: u32,
+    /// The rules ask what they hit. That costs a ray for each
+    pub notices: bool,
+    /// Which one hit what, in the last tick
+    pub news: Vec<(u32, i64, Vec3)>,
 }
 
 /// More than this at a time only makes a game slow
 const MOST: usize = 10_000;
 
 impl Cloud {
-    pub fn new(how: &Particles, seed: i64) -> Cloud { Cloud { all: vec![], amount: how.amount, owed: 0.0, dice: seed as u32 * 7919 + 1 } }
+    pub fn new(how: &Particles, seed: i64) -> Cloud { Cloud { all: vec![], amount: how.amount, owed: 0.0, dice: seed as u32 * 7919 + 1, next: 1, notices: false, news: vec![] } }
 
     /// The same numbers in every game, so that a test sees the same picture
     fn chance(&mut self) -> f32 {
@@ -77,8 +87,43 @@ impl Cloud {
             let at = place.transform_point3(self.place(&how.source));
             let (speed, mix) = (self.way(middle, how.spread) * how.speed, self.chance());
             let colour = [0, 1, 2].map(|n| how.colours[0][n] + (how.colours[1][n] - how.colours[0][n]) * mix);
-            let one = Particle { at, speed, age: 0.0, life: self.between(how.seconds).max(TICK), size: self.between(how.size), colour, angle: if how.turn != 0.0 { self.chance() * TAU } else { 0.0 } };
+            let one = Particle { at, speed, age: 0.0, life: self.between(how.seconds).max(TICK), size: self.between(how.size), colour, angle: if how.turn != 0.0 { self.chance() * TAU } else { 0.0 }, number: self.next, still: false, hit: None };
+            self.next = self.next.wrapping_add(1);
             self.all.push(one);
+        }
+    }
+
+    /// Looks what each one met on its way in the last tick
+    pub fn meet(&mut self, mut ray: impl FnMut(Vec3, Vec3) -> Option<(i64, Vec3, Vec3)>) {
+        self.news.clear();
+        for one in self.all.iter_mut().filter(|one| !one.still && one.age > 0.0 && one.speed != Vec3::ZERO) {
+            let Some((id, place, facing)) = ray(one.before(TICK), one.speed * TICK) else { continue };
+            one.hit = Some((place, facing));
+            self.news.push((one.number, id, place));
+        }
+    }
+
+    /// Those that left this box in the last tick
+    pub fn leaving(&self, low: Vec3, high: Vec3) -> Vec<(u32, Vec3)> {
+        let inside = |at: Vec3| at.cmpge(low).all() && at.cmple(high).all();
+        self.all.iter().filter(|one| one.age > 0.0 && inside(one.before(TICK)) && !inside(one.at)).map(|one| (one.number, one.at)).collect()
+    }
+
+    /// "stop", "destroy" or "bounce" some of them. keeps: how much of its speed one has after bouncing
+    pub fn change(&mut self, what: &str, which: &[u32], keeps: f32) {
+        if what == "destroy" { return self.all.retain(|one| !which.contains(&one.number)) }
+        for one in self.all.iter_mut().filter(|one| which.contains(&one.number)) {
+            let hit = one.hit.take();
+            if let Some((place, facing)) = hit { one.at = place + facing * 0.02 }
+            match hit {
+                Some((_, facing)) if what == "bounce" => {
+                    one.speed = (one.speed - facing * 2.0 * one.speed.dot(facing)) * keeps;
+                    if one.speed.length() > 1.0 { continue }
+                }
+                _ if what == "bounce" => continue,
+                _ => {}
+            }
+            (one.speed, one.still) = (Vec3::ZERO, true);
         }
     }
 
@@ -86,6 +131,7 @@ impl Cloud {
         let to = how.pull.map(|[x, y, z, much]| (place.transform_point3(Vec3::new(x, y, z)), much));
         for one in &mut self.all {
             one.age += TICK;
+            if one.still { continue }
             one.speed.y -= how.gravity * TICK;
             if let Some((to, much)) = to { one.speed += (to - one.at).try_normalize().unwrap_or(Vec3::ZERO) * much * TICK }
             one.at += one.speed * TICK;
@@ -118,6 +164,27 @@ mod tests {
         assert!((55..=61).contains(&cloud.all.len()));
         for _ in 0..61 { cloud.tick(&how, Mat4::IDENTITY, false) }
         assert!(cloud.all.is_empty());
+    }
+
+    #[test]
+    fn they_meet_things() {
+        let how = how(r#", "gravity": 0"#);
+        let mut cloud = Cloud::new(&how, 3);
+        cloud.burst(&how, Mat4::IDENTITY, 2);
+        let floor = |from: Vec3, way: Vec3| (from.y < 1.0 && from.y + way.y >= 1.0).then_some((7, Vec3::new(from.x, 1.0, from.z), -Vec3::Y));
+        let (mut met, mut left) = (0, 0);
+        for _ in 0..10 {
+            cloud.tick(&how, Mat4::IDENTITY, false);
+            cloud.meet(floor);
+            met += cloud.news.len();
+            left += cloud.leaving(Vec3::splat(-1.0), Vec3::splat(0.9)).len();
+            let which: Vec<u32> = cloud.news.iter().map(|n| n.0).collect();
+            if let [one, two] = which[..] { cloud.change("stop", &[one], 0.0); cloud.change("bounce", &[two], 0.5) }
+        }
+        assert_eq!((met, left), (2, 2));
+        assert!((cloud.all[0].at.y - 0.98).abs() < 1e-4 && cloud.all[1].at.y < 0.9, "{} {}", cloud.all[0].at, cloud.all[1].at);
+        cloud.change("destroy", &[cloud.all[0].number], 0.0);
+        assert_eq!(cloud.all.len(), 1);
     }
 
     #[test]

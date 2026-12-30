@@ -11,8 +11,8 @@ All of them allow selling a game. MPL-2.0 asks for one thing: whoever changes fi
 
 | Part | Licence | In |
 |---|---|---|
-| [ab_glyph](https://github.com/alexheretic/ab-glyph) 0.2.33 | Apache-2.0 | linux |
-| [ab_glyph_rasterizer](https://github.com/alexheretic/ab-glyph) 0.1.10 | Apache-2.0 | linux |
+| [ab_glyph](https://github.com/alexheretic/ab-glyph) 0.2.33 | Apache-2.0 | linux, web |
+| [ab_glyph_rasterizer](https://github.com/alexheretic/ab-glyph) 0.1.10 | Apache-2.0 | linux, web |
 | [adler2](https://github.com/oyvindln/adler2) 2.0.1 | 0BSD OR MIT OR Apache-2.0 | linux, web |
 | [adler32furious](https://github.com/srijs/adler32furious) 0.1.2 | MIT OR Apache-2.0 | linux, web |
 | [ahash](https://github.com/tkaitchuck/ahash) 0.8.17 | MIT OR Apache-2.0 | linux |
@@ -124,7 +124,7 @@ All of them allow selling a game. MPL-2.0 asks for one thing: whoever changes fi
 | [num-traits](https://github.com/rust-num/num-traits) 0.2.19 | MIT OR Apache-2.0 | linux, web |
 | [once_cell](https://github.com/matklad/once_cell) 1.21.4 | MIT OR Apache-2.0 | linux, web |
 | [ordered-float](https://github.com/reem/rust-ordered-float) 5.5.1 | MIT | linux, web |
-| [owned_ttf_parser](https://github.com/alexheretic/owned-ttf-parser) 0.25.3 | Apache-2.0 | linux |
+| [owned_ttf_parser](https://github.com/alexheretic/owned-ttf-parser) 0.25.3 | Apache-2.0 | linux, web |
 | [parking_lot](https://github.com/Amanieu/parking_lot) 0.12.5 | MIT OR Apache-2.0 | linux, web |
 | [parking_lot_core](https://github.com/Amanieu/parking_lot) 0.9.12 | MIT OR Apache-2.0 | linux, web |
 | [parry3d](https://github.com/dimforge/parry) 0.31.1 | Apache-2.0 | linux, web |
@@ -202,7 +202,7 @@ All of them allow selling a game. MPL-2.0 asks for one thing: whoever changes fi
 | [tracing](https://github.com/tokio-rs/tracing) 0.1.45 | MIT | linux, web |
 | [tracing-core](https://github.com/tokio-rs/tracing) 0.1.37 | MIT | linux, web |
 | [triple_buffer](https://github.com/HadrienG2/triple-buffer) 9.0.1 | MPL-2.0 | linux, web |
-| [ttf-parser](https://github.com/harfbuzz/ttf-parser) 0.25.1 | MIT OR Apache-2.0 | linux |
+| [ttf-parser](https://github.com/harfbuzz/ttf-parser) 0.25.1 | MIT OR Apache-2.0 | linux, web |
 | [typenum](https://github.com/paholg/typenum) 1.20.1 | MIT OR Apache-2.0 | linux, web |
 | [unicode-ident](https://github.com/dtolnay/unicode-ident) 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 | linux, web |
 | [unicode-width](https://github.com/unicode-rs/unicode-width) 0.2.3 | MIT OR Apache-2.0 | linux, web |

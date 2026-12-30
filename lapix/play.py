@@ -216,7 +216,7 @@ class Player:
                 pad, button = _pad_button(key)
                 self._order("pad", pad=pad, button=button, down=what == "keydown")
             elif what == "keydown":
-                self._order("down", key=_key(key), typed=key if key in TYPED else "" if key in NUMBERS and key != "space" else "= " if key == "space" else "=" + key)
+                self._order("down", key=_key(key), typed="ctrl " + key if "ctrl" in keys and key in "acvx" else key if key in TYPED else "" if key in NUMBERS and key != "space" else "= " if key == "space" else "=" + key)
             else:
                 self._order("up", key=_key(key))
         if what == "keyup" and keys:
@@ -282,6 +282,7 @@ class Player:
         """Moves the mouse from one place to another with its left button down, in the game's own pixels."""
         self.mouse(x, y)
         self._order("down", key=1, typed="")
+        self.step(1)                                          # Pressed where it begins
         self.mouse((x + to_x) / 2, (y + to_y) / 2)
         self.mouse(to_x, to_y)
         self._order("up", key=1)

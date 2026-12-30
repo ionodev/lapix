@@ -57,6 +57,19 @@ Score, lives, name and keys belong to players 1 to 4. A movement that keys steer
 
 The application's properties, or **Set key**, change them.
 
+**Font**, below each text, control and menu, has the letters: the pixel font in sizes 12, 24, 36 and so on, or any `.ttf` or `.otf` file in the game's folder at any size. Sizes are in pixels of a picture 240 high. **Tooltip** has words that appear while the mouse rests over a control.
+
+In a field, text is selected with the mouse, with Shift, or with Ctrl+A. Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste.
+
+## Particles
+
+| Condition | |
+|---|---|
+| **Has a particle hit something?**, **Has a particle hit an object?** | In the moment when it happens |
+| **Has a particle left a zone?** | In the moment when it leaves |
+
+**Stop**, **Bounce** and **Destroy** then mean those particles, and `particle_x(Fire)`, `particle_y(Fire)` and `particle_z(Fire)` say where the first one is.
+
 ## Calculations
 
 | Write | Means |

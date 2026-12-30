@@ -62,14 +62,14 @@ class Editor:
         return whole
 
     def files(self):
-        found = {"frames": [], "events": [], "models": [], "pictures": [], "sounds": [], "scripts": [], "texts": []}
+        found = {"frames": [], "events": [], "models": [], "pictures": [], "sounds": [], "scripts": [], "texts": [], "fonts": []}
         for here, folders, names in os.walk(self.folder):
             folders[:] = sorted(f for f in folders if not f.startswith(".") and f not in LEFT_OUT)
             if os.path.relpath(here, self.folder).count(os.sep) > 4:
                 folders[:] = []
             for name in sorted(names):
                 end = os.path.splitext(name)[1].lower()
-                kind = ("frames" if end == ".frame3d" else "events" if end == ".events" else "sounds" if end in SOUNDS else "models" if end in MODELS else "pictures" if end in PICTURES else "scripts" if end == ".py" else "texts" if end in code.TEXTS else None)
+                kind = ("frames" if end == ".frame3d" else "events" if end == ".events" else "sounds" if end in SOUNDS else "models" if end in MODELS else "pictures" if end in PICTURES else "scripts" if end == ".py" else "fonts" if end in (".ttf", ".otf") else "texts" if end in code.TEXTS else None)
                 if kind and len(found[kind]) < 3000:
                     found[kind].append(os.path.relpath(os.path.join(here, name), self.folder).replace(os.sep, "/"))
         return found
@@ -317,7 +317,7 @@ class Editor:
             menus.update(dict.fromkeys(re.findall(r"\.add_menu\(\s*[\"']([^\"'\n]+)[\"']", text)))
             for method, name in re.findall(r"\.add_(textbox|material|menu|(?!button|field|list)(?!python|events|files|sound|body|panel|fullscreen|reporter)\w+)\(\s*[\"']([^\"'\n]+)[\"']", text):
                 (boxes if method == "textbox" else materials if method == "material" else plain if method != "menu" else {})[name] = None
-        return {"things": sorted(plain, key=str.lower), "materials": sorted(materials, key=str.lower), "boxes": sorted(boxes), "levels": files["frames"], "sounds": files["sounds"], "pictures": files["pictures"], "controls": controls, "menus": sorted(menus), "animations": sorted(animations), "owns": sorted({value for _, value in owns}), "qualifiers": qualifiers, "kinds": {name: one.get("kind", "box") for name, one in plain.items() if isinstance(one, dict)}}
+        return {"things": sorted(plain, key=str.lower), "materials": sorted(materials, key=str.lower), "boxes": sorted(boxes), "levels": files["frames"], "sounds": files["sounds"], "pictures": files["pictures"], "fonts": files["fonts"], "controls": controls, "menus": sorted(menus), "animations": sorted(animations), "owns": sorted({value for _, value in owns}), "qualifiers": qualifiers, "kinds": {name: one.get("kind", "box") for name, one in plain.items() if isinstance(one, dict)}}
 
     def do_read_events(self, data, file=""):
         """The Python that events become, and their mistakes: {"python": text, "lines": [number of the event for each line], "mistakes": [[number, message]]}"""

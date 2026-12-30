@@ -91,6 +91,12 @@ CONDITIONS = {
     "edited": ("Field/Has the text been modified?", "{control} has been modified", {"control": ("field", "")}, "{control}.edited"),
     "is number": ("Field/Is text a number?", "Text of {control} is a number", {"control": ("field", "")}, "{control}.is_number"),
     "listed twice": ("List/Double clicked?", "{control} is double-clicked", {"control": ("list", "")}, "{control}.clicked_twice"),
+    # Particles and selected text
+    "particle hits": ("Object/Particles/Has a particle hit something?", "A particle of {thing} hits something", dict(THING), "{one}.particles_hit()"),
+    "particle hits one": ("Object/Particles/Has a particle hit an object?", "A particle of {thing} hits {what}", {**THING, "what": ("thing name", "")}, "{one}.particles_hit({what})"),
+    "particle leaves": ("Object/Particles/Has a particle left a zone?", "A particle of {thing} leaves zone " + ZONE_WORDS, {**THING, **ZONE}, "{one}.particles_leave({x}, {y}, {z}, {width}, {height}, {depth})"),
+    "particle count": ("Object/Particles/Compare to the number of particles", "Number of particles of {thing} {how} {number}", {**THING, **HOW}, "{one}.particles {how} {number}"),
+    "text selected": ("Field/Is text selected?", "Text of {control} is selected", {"control": ("field", "")}, "bool({control}.selection)"),
 }
 
 SOUNDS = {"volume": ("Set volume", "Set volume of {} to {number}", "100"), "pan": ("Set pan", "Set pan of {} to {number}", "0"), "position": ("Set position", "Set position of {} to {number} seconds", "0"), "frequency": ("Set frequency", "Set frequency of {} to {number} times", "1")}
@@ -263,13 +269,31 @@ ACTIONS = {
     "load field": ("Field/Files/Load text file", "{control}: Load {words}", {"control": ("field", ""), "words": ("words", "text")}, "{control}.load({words})"),
     "save list": ("List/Files/Save list file", "{control}: Save as {words}", {"control": ("list", ""), "words": ("words", "list")}, "{control}.save({words})"),
     "load list": ("List/Files/Load list file", "{control}: Load {words}", {"control": ("list", ""), "words": ("words", "list")}, "{control}.load({words})"),
+    # Fonts, tooltips, selected text and particles
+    "text font": ("Text/Font/Set font", "{text}: Set font {font}", {"text": ("textbox", ""), "font": ("font file", "")}, "lapix.text({text}).set_font(font={font})"),
+    "text size": ("Text/Font/Set font size", "{text}: Set font size {number}", {"text": ("textbox", ""), "number": ("number", "24")}, "lapix.text({text}).set_font(size={number})"),
+    "text bold": ("Text/Font/Set bold", "{text}: Set bold {on}", {"text": ("textbox", ""), "on": ("switch", "on")}, "lapix.text({text}).set_font(bold={on})"),
+    "text italic": ("Text/Font/Set italic", "{text}: Set italic {on}", {"text": ("textbox", ""), "on": ("switch", "on")}, "lapix.text({text}).set_font(italic={on})"),
+    "control font": ("Control/Font/Set font", "{control}: Set font {font}", {"control": ("control", ""), "font": ("font file", "")}, "{control}.set_font(font={font})"),
+    "control size": ("Control/Font/Set font size", "{control}: Set font size {number}", {"control": ("control", ""), "number": ("number", "24")}, "{control}.set_font(size={number})"),
+    "control bold": ("Control/Font/Set bold", "{control}: Set bold {on}", {"control": ("control", ""), "on": ("switch", "on")}, "{control}.set_font(bold={on})"),
+    "control italic": ("Control/Font/Set italic", "{control}: Set italic {on}", {"control": ("control", ""), "on": ("switch", "on")}, "{control}.set_font(italic={on})"),
+    "tooltip": ("Control/Change tooltip", "{control}: Change tooltip to {words}", {"control": ("control", ""), "words": ("words", "")}, "{control}.tooltip = {words}"),
+    "select text": ("Field/Editing/Select", "{control}: Select {count} letters from number {first}", {"control": ("field", ""), "first": ("number", "1"), "count": ("number", "1")}, "{control}.select({first}, {count})"),
+    "select all": ("Field/Editing/Select all", "{control}: Select all", {"control": ("field", "")}, "{control}.select()"),
+    "replace selected": ("Field/Editing/Replace", "{control}: Replace the selected text by {words}", {"control": ("field", ""), "words": ("words", "")}, "{control}.replace({words})"),
+    "cut field": ("Field/Editing/Cut", "{control}: Cut", {"control": ("field", "")}, "{control}.cut()"),
+    "stop particles": ("Object/Particles/Stop", "{thing}: Stop these particles", dict(THING), "{one}.stop_particles()"),
+    "bounce particles": ("Object/Particles/Bounce", "{thing}: Bounce these particles, {percent} % of their speed is left", {**THING, "percent": ("number", "50")}, "{one}.bounce_particles({percent} / 100)"),
+    "destroy particles": ("Object/Particles/Destroy", "{thing}: Destroy these particles", dict(THING), "{one}.destroy_particles()"),
 }
 
 # Expressions: name -> (how many values, Python with {0}, {1}, ...; a name of something goes in as it is, see NAMED)
 NAMED = {"speed": "one", "fixed": "one", "width": "one", "height": "one", "depth": "one", "frame_of": "one", "transparency": "one", "movement_of": "one", "node_of": "one", "animation_of": "one",
          "counter": "counter", "low": "counter", "high": "counter", "best_score": "best", "best_name": "best", "array": "array", "index": "array", "words_of": "textbox", "paragraph": "textbox", "rows": "list", "row_text": "list",
          "checked": "check", "picked_combo": "combo", "picked_radio": "radio", "volume": "sound", "position_of": "sound", "volume_of": "sound", "pan_of": "sound", "frequency_of": "sound",
-         "gain": "one", "loss": "one", "strength": "one", "find_row": "list"}
+         "gain": "one", "loss": "one", "strength": "one", "find_row": "list",
+         "particles": "one", "particle_x": "one", "particle_y": "one", "particle_z": "one", "selected": "field", "font_size": "textbox"}
 FUNCTIONS = {
     "speed": (1, "lapix.movement({0}).speed"), "fixed": (1, "{0}.id"), "width": (1, "{0}.box[0]"), "height": (1, "{0}.box[1]"), "depth": (1, "{0}.box[2]"), "frame_of": (1, "{0}.frame"), "transparency": (1, "({0}.transparency * 100)"),
     "movement_of": (1, "lapix.movement({0}).number"), "node_of": (1, "lapix.movement({0}).node"), "animation_of": (1, "{0}.animation"),
@@ -287,4 +311,6 @@ FUNCTIONS = {
     "gain": (1, "lapix.movement({0}).gain"), "loss": (1, "lapix.movement({0}).loss"), "strength": (1, "getattr(lapix.force_of({0}), 'strength', 0)"),
     "find_row": (2, "{0}.find({1})"), "find_last": (2, "str({0}).rfind(str({1}))"), "binary": (1, "format(int({0}), 'b')"), "ln": (1, "math.log({0})"), "log10": (1, "math.log10({0})"),
     "bit_and": (2, "(int({0}) & int({1}))"), "bit_or": (2, "(int({0}) | int({1}))"), "bit_xor": (2, "(int({0}) ^ int({1}))"), "bit_not": (1, "(~int({0}))"),
+    "particles": (1, "{0}.particles"), "particle_x": (1, "{0}.particle_place[0]"), "particle_y": (1, "{0}.particle_place[1]"), "particle_z": (1, "{0}.particle_place[2]"),
+    "selected": (1, "{0}.selection"), "font_size": (1, "lapix.text({0}).font_size"),
 }

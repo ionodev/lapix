@@ -24,6 +24,7 @@ debugger = []
 bodies = ["dep:rapier3d"]
 
 [dependencies]
+ab_glyph = "0.2"
 bytemuck = { version = "1", features = ["derive"] }
 glam = { version = "0.34", features = ["bytemuck"] }
 image = { version = "0.25", default-features = false, features = ["png"] }

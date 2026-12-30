@@ -29,11 +29,13 @@ class Control(Text):
         y = lapix.mouse.y / high * 240 - 120 + self.y_on_view * 240 + self.size[1] / 2
         return (x, y) if 0 <= x < self.size[0] and 0 <= y < self.size[1] else None
 
-    @staticmethod
-    def _long(words):
-        if Text._letters is None:
-            Text._letters = _Letters("pixel12.letters")
-        return sum(Text._letters[c][0] for c in words)
+    def _long(self, words):
+        letters = self._type()
+        return sum(letters[c][0] for c in words)
+
+    def _redraw(self):
+        if self.shown:
+            self._draw_it()
 
     def _tick(self):
         pass
@@ -54,7 +56,7 @@ class Button(Control):
 
     def _draw_it(self):
         words = str(lapix.translate(self.words) if lapix.translate else self.words)
-        self.__dict__["inside"] = max(2, (self.size[0] - self._long(words)) // 2), max(1, (self.size[1] - 16) // 2)
+        self.__dict__["inside"] = max(2, (self.size[0] - self._long(words)) // 2), max(1, (self.size[1] - self._type().ROWS - 2) // 2)
         self.write(("{grey}" if not self.enabled else "{gold}" if self._over_it or _focus is self else "") + words)
 
     def _tick(self):
@@ -75,17 +77,17 @@ class Button(Control):
 class Field(Control):
     """A line to type in. Made by add_field(). .value is what is in it, .entered is True in the moment when Enter is pressed. most: letters."""
     value, most, entered, hint = "", 40, False, ""
-    _at, _blink = 0, None
+    _at, _blink, _from, _pulls, read_only = 0, None, None, False, False      # _from: the other end of what is selected
 
     def __setattr__(self, name, value):
         super().__setattr__(name, value)
         if name == "value":
-            self.__dict__["_at"] = len(value)
+            self.__dict__.update(_at=len(value), _from=None)
             if self.shown:
                 self._draw_it()
 
     def _draw_it(self):
-        self.__dict__["inside"] = 6, max(1, (self.size[1] - 16) // 2)
+        self.__dict__["inside"] = 6, max(1, (self.size[1] - self._type().ROWS - 2) // 2)
         mine, room, first = _focus is self, self.size[0] - 16, 0
         while self._long(self.value[first:self._at]) > room:             # What the cursor is at stays in sight
             first += 1
@@ -93,8 +95,67 @@ class Field(Control):
         while last > self._at and self._long(self.value[first:last]) > room:
             last -= 1
         plain = lambda words: words.replace("{", "(").replace("}", ")")
-        shown = plain(self.value[first:self._at]) + ("{gold}|{}" if mine and self._blink else "") + plain(self.value[self._at:last])
+        a, b = (min(max(n, first), last) for n in self._marked())
+        if a < b:
+            shown = plain(self.value[first:a]) + "{selected}" + plain(self.value[a:b]) + "{}" + plain(self.value[b:last])
+        else:
+            shown = plain(self.value[first:self._at]) + ("{gold}|{}" if mine and self._blink else "") + plain(self.value[self._at:last])
+        self.__dict__["_first"] = first
         self.write(shown or ("{grey}" + self.hint if self.hint and not mine else " "))
+
+    _first = 0
+
+    def _marked(self):
+        """(from, to): what is selected, counted between the letters. Twice the same: nothing."""
+        return (self._at, self._at) if self._from is None else (min(self._from, self._at), max(self._from, self._at))
+
+    @property
+    def selection(self):
+        """The words that are selected."""
+        a, b = self._marked()
+        return self.value[a:b]
+
+    def select(self, first=1, count=None):
+        """Selects letters: from which one, counted from 1, and how many. Without numbers all of them."""
+        global _focus
+        a = max(0, min(len(self.value), int(first) - 1))
+        self.__dict__.update(_from=a, _at=len(self.value) if count is None else max(a, min(len(self.value), a + int(count))))
+        if _focus is not self:
+            _typed()
+        _focus = self
+        if self.shown:
+            self._draw_it()
+
+    def replace(self, words):
+        """Puts words where something is selected, or at the cursor."""
+        a, b = self._marked()
+        words = str(words)[:max(0, self.most - len(self.value) + b - a)]
+        self.value = self.value[:a] + words + self.value[b:]
+        self.__dict__["_at"] = a + len(words)
+        if self.shown:
+            self._draw_it()
+
+    def _spot(self, x):
+        """Between which letters a place is, in its own pixels."""
+        return next((n for n in range(self._first, len(self.value) + 1) if self._long(self.value[self._first:n + 1]) - self._long(self.value[n:n + 1]) / 2 >= x - 6), len(self.value))
+
+    def _mouse(self, place):
+        """Pressing puts the cursor somewhere, pulling and shift select, and a double click takes a word."""
+        if _mouse_pressed("left") and place:
+            at = self._spot(place[0])
+            self.__dict__.update(_from=(self._at if self._from is None else self._from) if _key_down("shift") else at, _at=at, _pulls=True)
+        elif not lapix.mouse.left:
+            self.__dict__["_pulls"] = False
+        elif self._pulls:
+            wide, high = lapix.frame_size()
+            self.__dict__["_at"] = self._spot((lapix.mouse.x - wide / 2) / high * 240 - self.x_on_view * 240 + self.size[0] / 2)
+        if place and _double_clicked("left"):
+            a = b = min(self._at, max(0, len(self.value) - 1))
+            while a > 0 and self.value[a - 1:a].isalnum():
+                a -= 1
+            while b < len(self.value) and self.value[b].isalnum():
+                b += 1
+            self.__dict__.update(_from=a, _at=b, _pulls=False)
 
     def _tick(self):
         global _focus
@@ -104,25 +165,47 @@ class Field(Control):
                 if _focus is not self:
                     _typed()                    # What was typed before belongs to something else
                 _focus = self
-                self.__dict__["_at"] = next((n for n in range(len(self.value) + 1) if self._long(self.value[:n]) + 3 >= place[0] - 6), len(self.value))
             elif _focus is self:
-                _focus = None
-        value, at = self.value, self._at
+                _focus, self.__dict__["_from"] = None, None
+        if _focus is self:
+            self._mouse(place)
+        value, at, start, shift = self.value, self._at, self._from, _key_down("shift")
+        seen = self.__dict__.get("_seen")
         if _focus is self:
             for one in _typed():
                 if one == "enter":
                     self.entered = self.pressed = True
+                    continue
+                a, b = (at, at) if start is None else (min(start, at), max(start, at))
+                new = None                                              # What comes in the place of a to b
+                if one in ("left", "right", "home", "end"):
+                    if shift:
+                        start = at if start is None else start
+                    if a < b and not shift and one in ("left", "right"):
+                        at = a if one == "left" else b
+                    else:
+                        at = {"left": max(0, at - 1), "right": min(len(value), at + 1), "home": 0, "end": len(value)}[one]
+                    start = start if shift else None
+                elif one == "ctrl a":
+                    start, at = 0, len(value)
+                elif one in ("ctrl c", "ctrl x") and a < b:
+                    _to_clipboard(value[a:b])
+                    new = "" if one == "ctrl x" else None
+                elif one == "ctrl v":
+                    new = " ".join(_clipboard().split())
                 elif one == "backspace":
-                    value, at = value[:max(0, at - 1)] + value[at:], max(0, at - 1)
+                    a, new = a if a < b else max(0, a - 1), ""
                 elif one == "delete":
-                    value = value[:at] + value[at + 1:]
-                elif one in ("left", "right", "home", "end"):
-                    at = {"left": max(0, at - 1), "right": min(len(value), at + 1), "home": 0, "end": len(value)}[one]
-                elif len(one) == 1 and one.isprintable() and len(value) < self.most:
-                    value, at = value[:at] + one + value[at:], at + 1
+                    b, new = b if a < b else min(len(value), b + 1), ""
+                elif len(one) == 1 and one.isprintable():
+                    new = one
+                if new is not None and not self.read_only:
+                    new = new[:max(0, self.most - len(value) + b - a)]
+                    value, at, start = value[:a] + new + value[b:], a + len(new), None
         blink = _focus is self and _ticks // 30 % 2 == 0
-        if (value, at, blink) != (self.value, self._at, self._blink):
-            self.__dict__.update(value=value, _at=at, _blink=blink)
+        now = value, at, start, blink
+        if now != seen:
+            self.__dict__.update(value=value, _at=at, _from=start, _blink=blink, _seen=now)
             self._draw_it()
 
     def _enter(self):

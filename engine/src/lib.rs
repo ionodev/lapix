@@ -15,6 +15,7 @@ pub mod pads;
 pub mod particles;
 pub mod project;
 pub mod rays;
+pub mod letters;
 pub mod render;
 pub mod reporter;
 pub mod rules;

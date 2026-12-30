@@ -189,7 +189,7 @@ class EventError(ValueError):
 
 # --- The file ------------------------------------------------------------------
 
-SECTIONS = "values", "texts", "controls", "menus", "kinds", "arrays", "paragraphs"
+SECTIONS = "values", "texts", "controls", "menus", "kinds", "arrays", "paragraphs", "styles"
 
 
 def new():
@@ -459,6 +459,10 @@ class Event:
             return self.number_(value)
         if kind == "words":
             return self.words(value)
+        if kind == "font file":                                             # Empty: the pixel font
+            return repr(value)
+        if kind == "switch":
+            return str(value == "on")
         if kind == "player":
             return str(value) if str(value) in "1234" and value else self.wrong("there are the players 1 to 4")
         if kind == "compare":
@@ -1252,6 +1256,16 @@ def add(world, file, frame=None, of=None):
     for name, how in data["menus"].items():
         if not there(name):
             world.add_menu(name, *how.get("at", (90, 60, 140, 96)))
+    tips = {one["control"]: "" for _, event, _ in numbered(data["events"]) for one in event.get("do", ()) if one.get("do") == "tooltip" and one.get("control")}
+    for name, how in data["styles"].items():
+        if any(how.get(key) for key in ("font", "size", "bold", "italic")):
+            if how.get("font") and not os.path.isfile(assets.find(how["font"])):
+                raise EventError("there is no font %s" % how["font"], file=short)
+            world.set_font(name, how.get("font", ""), how.get("size", 12), how.get("bold", False), how.get("italic", False))
+        if how.get("tooltip"):
+            tips[name] = how["tooltip"]
+    for name, words in tips.items():
+        world.add_tooltip(name, words)
     for sound in uses(data, "sound"):
         if name_of(sound) not in game.sounds:
             if not os.path.isfile(assets.find(sound)):
@@ -1268,7 +1282,7 @@ def add(world, file, frame=None, of=None):
     menus = [name for line in lines for name in re.findall(r"^lapix\._start_text\('(.+?)', 'menu'", line)]
     controls = dict(found if len(found) == 2 else (found, "picture") for line in lines for found in re.findall(r"^lapix\._start_control\('(.+?)', '(\w+)'", line) if not found[0].endswith(" list"))
     controls.update({name: "picture" for line in lines for name in re.findall(r"^lapix\._start_picture\('(.+?)'", line)})
-    game.add_files(*(path for path in uses(data, "picture file") if path))
+    game.add_files(*(path for kind in ("picture file", "font file") for path in uses(data, kind) if path))
     try:
         rules = Rules(data, things, {name for one in game.worlds for name in one.materials}, list(dict.fromkeys([*(game.order or ()), *(one.name for one in game.frames)])), set(game.sounds), check.keys(), check.pad_buttons(), texts, controls, menus, game.values, frame, game.passwords, None, game.start_values, game.qualifiers)
         if of:

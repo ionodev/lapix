@@ -591,6 +591,21 @@ class World:
         self.add_panel(name, *middle, width / 240, height / 240, _kind="words")
         self._panels[-1] = "lapix._start_text(%r, %r, %r, %r, %r, (6, 3), %r, %r, %r)" % (name, _kind, *middle, (width, height), tab or width // 2, name + " box" if box else None, _dim)
 
+    def set_font(self, name, font="", size=12, bold=False, italic=False):
+        """The letters of a text, button, field, list or menu. font: a .ttf or .otf file in the game's folder, "" for the pixel font.
+        size: in pixels of a picture 240 high. The pixel font has 12, 24, 36 and so on. What doesn't fit into the box is cut off. In the rules: lapix.text(name).set_font(font, size, bold, italic)"""
+        if font:
+            self.frame.project.add_files(font)
+        self._panels.append("lapix._start_font(%r, %r, %r, %r, %r)" % (name, font, size, bool(bold), bool(italic)))
+
+    def add_tooltip(self, name, words):
+        """Words that appear while the mouse rests over a button, field, list or another control. In the rules: lapix.button(name).tooltip"""
+        tip = self.frame.name + " tooltip"
+        if not any(thing.name == tip for thing in self.things):
+            self.add_panel(tip, 0, 0, 0.1, 0.1, _kind="words")
+            self._panels.pop()
+        self._panels.append("lapix._start_tooltip(%r, %r, %r)" % (name, tip, words))
+
     def _control(self, name, kind, x, y, width, height, shown, **more):
         self.add_textbox(name, x, y, width, height)
         self._panels[-1] = "lapix._start_control(%r, %r, %r, %r, %r, %r, %r, %r)" % (

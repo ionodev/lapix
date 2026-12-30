@@ -72,9 +72,11 @@ Made by `tools/reference.py`. In a terminal: `lapix features WORDS`.
 | `add_terrain(name, heights, width, depth, height, at=(0, 0, 0), material=None, repeat=1, detail=64, file=None)` | A landscape. heights: a picture (black is low, white is high) or a function of x and z, from 0 to 1, giving 0 to 1. |
 | `add_text(name, words, at=(0, 0, 0), size=20, colour=(255, 255, 255), bold=True, font=None, letters='')` | Text at a place in the world, such as a name above a head. It faces the camera and doesn't get smaller with distance. |
 | `add_textbox(name, x, y, width, height, box=True, tab=None)` | Words in pixel letters in front of the camera, as console games had. Everything is in pixels of a picture 240 high: x and y are the top left corner, from the picture's own corner. A line needs 15 pixels, and the border 6 more. box: a dark, half see-through box behind them; False for none. tab: where the words after a tab start. In the rules: lapix.text(name).write("..."), .say("...", "..."), .next() and .hide(). |
+| `add_tooltip(name, words)` | Words that appear while the mouse rests over a button, field, list or another control. In the rules: lapix.button(name).tooltip |
 | `add_water(name, width, depth, at=(0, 0, 0), material=None, waves=1, tiles=30, length=60, seconds=2, repeat=1)` | Water with moving waves. waves: how high they are. length: from one to the next. seconds: until the next one has come. repeat: how often its picture is there in each direction. For clear water use a see-through picture and blend="picture". |
 | `add_wet_ground(lights, kinds, ground, corner, cell, near=90, metal=(), metal_things=('', ''))` | The ground mirrors lamps: each one near the camera shows as a long streak where a mirror would show it. |
 | `first_person(*solid, speed=30, run=None, jump=60, gravity=150, height=14, step=4, turning=0.12, keys=('w', 's', 'a', 'd', 'space'), ghosts=False, unfinished=False)` | Look around with the mouse and walk with the keys. Escape lets go of the mouse, and catches it again. |
+| `set_font(name, font='', size=12, bold=False, italic=False)` | The letters of a text, button, field, list or menu. font: a .ttf or .otf file in the game's folder, "" for the pixel font. size: in pixels of a picture 240 high. The pixel font has 12, 24, 36 and so on. What doesn't fit into the box is cut off. In the rules: lapix.text(name).set\_font(font, size, bold, italic) |
 | `set_gravity(x=0, y=-80, z=0)` | How much faster bodies fall each second. A person is 14 units high, so -80 is about as on earth. lapix.gravity() changes it later. |
 | `third_person(figure, *solid, distance=45, aside=0, above=4, moves=None, frames_a_second=25, **how)` | The same as first\_person(), seen from behind: the camera follows a figure, and never goes through walls. figure: a model of this world. distance, aside, above: where the camera is, from the eyes. moves: which frames an animated model plays, {"stand": (0, 60), "walk": (61, 90), "run": (91, 110), "jump": (111, 130)}. A file of the same name that ends in .json, as crocotile/figure.py writes, is read for them. how: everything that first\_person() knows. |
 
@@ -110,7 +112,7 @@ Made by `tools/reference.py`. In a terminal: `lapix features WORDS`.
 | `time()` | Seconds since the game started. |
 | `frame_size()` | (width, height) |
 | `shared()` | A dict that all frames share, for things to remember. |
-| `typed(on=True)` | What was typed since the last time, with the player's own keyboard: ["H", "i", "enter"]. Letters and signs come as they are; the others are backspace, delete, enter, tab, escape, left, right, up, down, home, end, page up, page down, wheel up and wheel down. The first time starts to listen, and typed(False) stops. |
+| `typed(on=True)` | What was typed since the last time, with the player's own keyboard: ["H", "i", "enter"]. Letters and signs come as they are; the others are ctrl a, ctrl c, ctrl v, ctrl x, backspace, delete, enter, tab, escape, left, right, up, down, home, end, page up, page down, wheel up and wheel down. The first time starts to listen, and typed(False) stops. |
 | `view(angle=72)` | How many degrees the camera sees from top to bottom: 72 at first, less is like a telescope. |
 | `see_far(distance)` | How far the camera sees. World(far=...) is what it starts with. |
 | `wet_ground(wet)` | How wet the ground is that World.add\_wet\_ground() made, from 0 to 1. |
@@ -288,6 +290,13 @@ Made by `tools/reference.py`. In a terminal: `lapix features WORDS`.
 | `carry(speed, way='to the right')` | It becomes a treadmill: what lies on it, and the player, go along with it. |
 | `switch_force(on=True)` | Switches off what blow(), pull() or carry() did, or on again. |
 | `on_screen` | Whether its middle is in the picture. Something else can still be in front of it. |
+| `particles_hit(name='')` | Whether particles of it just hit something, or a thing of this name. Then stop\_particles(), destroy\_particles() and bounce\_particles() mean those. |
+| `particles_leave(x, y, z, width, height, depth)` | Whether particles of it just left this box: its middle, and how wide, high and deep it is. |
+| `particles` | How many particles of it there are now. |
+| `particle_place` | Where the particle is that the last question was true for, the first one of several. |
+| `stop_particles()` | They stay where they hit, until their time is over. |
+| `destroy_particles()` | They are gone at once. |
+| `bounce_particles(keeps=0.5)` | They fly back from what they hit. keeps: how much of their speed is left. |
 | `create(*place)` | place: x, y, or x, y, z in a 3D world. |
 
 ## In the rules: the player
@@ -493,6 +502,11 @@ Made by `tools/reference.py`. In a terminal: `lapix features WORDS`.
 | *control* has been modified | `edited`, `control` |
 | Text of *control* is a number | `is number`, `control` |
 | *control* is double-clicked | `listed twice`, `control` |
+| A particle of *thing* hits something | `particle hits`, `thing` |
+| A particle of *thing* hits *what* | `particle hits one`, `thing`, `what` |
+| A particle of *thing* leaves zone (*x*, *y*, *z*), *width* x *height* x *depth* | `particle leaves`, `thing`, `x`, `y`, `z`, `width`, `height`, `depth` |
+| Number of particles of *thing* *how* *number* | `particle count`, `thing`, `how`, `number` |
+| Text of *control* is selected | `text selected`, `control` |
 
 ## Actions of events
 
@@ -733,3 +747,19 @@ Made by `tools/reference.py`. In a terminal: `lapix features WORDS`.
 | *control*: Load *words* | `load field`, `control`, `words` |
 | *control*: Save as *words* | `save list`, `control`, `words` |
 | *control*: Load *words* | `load list`, `control`, `words` |
+| *text*: Set font *font* | `text font`, `text`, `font` |
+| *text*: Set font size *number* | `text size`, `text`, `number` |
+| *text*: Set bold *on* | `text bold`, `text`, `on` |
+| *text*: Set italic *on* | `text italic`, `text`, `on` |
+| *control*: Set font *font* | `control font`, `control`, `font` |
+| *control*: Set font size *number* | `control size`, `control`, `number` |
+| *control*: Set bold *on* | `control bold`, `control`, `on` |
+| *control*: Set italic *on* | `control italic`, `control`, `on` |
+| *control*: Change tooltip to *words* | `tooltip`, `control`, `words` |
+| *control*: Select *count* letters from number *first* | `select text`, `control`, `first`, `count` |
+| *control*: Select all | `select all`, `control` |
+| *control*: Replace the selected text by *words* | `replace selected`, `control`, `words` |
+| *control*: Cut | `cut field`, `control` |
+| *thing*: Stop these particles | `stop particles`, `thing` |
+| *thing*: Bounce these particles, *percent* % of their speed is left | `bounce particles`, `thing`, `percent` |
+| *thing*: Destroy these particles | `destroy particles`, `thing` |

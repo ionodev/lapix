@@ -44,7 +44,7 @@ class StartTest(unittest.TestCase):
     def test_new_game(self):
         made = os.path.join(tempfile.mkdtemp(), "fresh")
         self.assertIn("lapix run", said(LAPIX, "new", made))
-        self.assertEqual(sorted(os.listdir(made)), ["AGENTS.md", "game.py", "levels", "rules.py"])
+        self.assertEqual(sorted(os.listdir(made)), ["AGENTS.md", "game.lapix", "game.py", "levels", "rules.py"])
         self.assertEqual(said(LAPIX, "check", made + "/game.py"), "No mistakes found\n")
 
     def test_guide(self):
