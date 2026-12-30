@@ -102,7 +102,8 @@ A picture on the screen is a panel: `world.add_panel("Map", 0, 0.3, 0.6, 0.1, "m
 - Saved games: `lapix.save("evening", {"keys": 3})`, `lapix.load("evening", {"keys": 0})`, `lapix.saves()`, `lapix.forget("evening")`.
 - Keys: `lapix.key_down("e")`. Gamepads work by themselves for `first_person()` and menus; for the rest `lapix.pad_down("a")` and `lapix.pad.left`.
 - Shaders of your own in WGSL: guides/shaders.md in the engine's folder.
-- A place made in the level editor (`{lapix} edit .`): `world = game.open_frame("levels/yard.frame3d")` and `world["Door"]`. Don't rewrite these files unasked.
+- A game made in the editor has `game.lapix` with its frames, their events and transitions: `game = open_game("game.lapix")`, and `game.worlds[0]` is the World of the first frame.
+- A place made in the frame editor (`{lapix} edit .`): `world = game.open_frame("levels/yard.frame3d")` and `world["Door"]`. Don't rewrite these files unasked.
 
 While `{lapix} run game.py` is open, saved files show in the running game. `print()` in the rules and mistakes appear in its terminal.
 

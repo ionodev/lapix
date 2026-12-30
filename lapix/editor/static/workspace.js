@@ -25,15 +25,16 @@ const kind_shown = () => !shell.shown ? "story" : frame_of(shell.shown) || shell
 async function go(kind, file = frame_shown()?.file) {
   const frame = frame_of(file); if (kind === "story") return shell.show(""); if (!frame) return;
   if (kind === "frame") return shell.open_file(file);
-  localStorage.events_view = kind; let events = frame.events[0] ?? (app.made ? null : app.data.events[0]);
-  if (!events) { events = file.replace(/\.frame3d$/, ".events"); try { if (!app.loose.includes(events)) await send("new", {file: events}); if (app.made) { frame.events.push(events); await save(); } } catch (problem) { return tell(problem.message, true); } }
+  if (!has_events(frame)) return; localStorage.events_view = kind; let events = frame.events[0] ?? (app.made ? null : app.data.events[0]);
+  if (!events) { events = file.replace(/\.frame3d$/, ".events"); try { if (!app.loose.includes(events)) await send("new", {file: events}); frame.events.push(events); await save(); } catch (problem) { return tell(problem.message, true); } }
   shell.open_file(events); page_of(events)?.view?.(kind);
 }
+const has_events = frame => app.made || !!(frame?.events.length || app.data.events.length);        // A game that is made in code gets no event list by itself
 function beside(step) { const all = frames(), at = all.indexOf(frame_shown()) + step; if (all[at]) { chosen = {kind: "frame", file: all[at].file}; go(kind_shown() || "frame", all[at].file); draw(); } }
 function bar() {
   const now = kind_shown(), all = frames(), here = frame_shown(), at = all.indexOf(here), pick = el("select", {"aria-label": "Frame", onchange() { chosen = {kind: "frame", file: this.value}; go(now === "story" || !now ? "frame" : now, this.value); draw(); }}, ...all.map((f, n) => el("option", {value: f.file, textContent: `${n + 1} - ${title_of(f)}`, selected: f === here})));
-  const key = JSON.stringify([now, at, all.map(title_of), past.length > 1, future.length > 0]); if (drawn.bar === key) return; drawn.bar = key;
-  $("bar").replaceChildren(el("span", {className: "set"}, ...[["story", "Storyboard editor"], ["frame", "Frame editor"], ["grid", "Event editor"], ["list", "Event list editor"]].map(([kind, name]) => button(name, () => go(kind), {className: now === kind ? "on" : "", id: "to_" + kind, disabled: kind !== "story" && !here}))),
+  const key = JSON.stringify([now, has_events(here), at, all.map(title_of), past.length > 1, future.length > 0]); if (drawn.bar === key) return; drawn.bar = key;
+  $("bar").replaceChildren(el("span", {className: "set"}, ...[["story", "Storyboard editor"], ["frame", "Frame editor"], ["grid", "Event editor"], ["list", "Event list editor"]].map(([kind, name]) => button(name, () => go(kind), {className: now === kind ? "on" : "", id: "to_" + kind, disabled: kind !== "story" && !here || (kind === "grid" || kind === "list") && !has_events(here)}))),
     el("span", {className: "set"}, button("←", () => walk(past, future), {"aria-label": "Back", disabled: past.length < 2}), button("→", () => walk(future, past), {"aria-label": "Forward", disabled: !future.length})),
     all.length ? el("span", {className: "set"}, pick, button("‹", () => beside(-1), {"aria-label": "Previous frame", disabled: at < 1}), button("›", () => beside(1), {"aria-label": "Next frame", disabled: at < 0 || at >= all.length - 1})) : "");
 }
@@ -59,7 +60,7 @@ function tree() {
   const key = made.map(m => m.outerHTML).join(); if (drawn.tree === key) return; drawn.tree = key; const had = box.contains(document.activeElement) && [...box.children].indexOf(document.activeElement); box.replaceChildren(...made); box.scrollTop = top; if (had !== false && had >= 0) box.children[had]?.focus({preventScroll: true});
 }
 function frame_menu(e, f) {
-  const no = !app.made; menu(e, [{label: "Frame editor", act: () => go("frame", f.file)}, {label: "Event editor", act: () => go("grid", f.file)}, {label: "Event list editor", act: () => go("list", f.file)}, null, {label: "New frame", off: no, act: new_frame}, {label: "Rename", off: no, act() { const name = prompt("The frame's title:", title_of(f))?.trim(); if (name) { f.title = name; save(); } }}, {label: "Clone", off: no, act: () => new_frame(null, f)}, null, {label: "Run frame", act: () => shell.run_frame(f.file)}, null,
+  const no = !app.made; menu(e, [{label: "Frame editor", act: () => go("frame", f.file)}, {label: "Event editor", off: !has_events(f), act: () => go("grid", f.file)}, {label: "Event list editor", off: !has_events(f), act: () => go("list", f.file)}, null, {label: "New frame", off: no, act: new_frame}, {label: "Rename", off: no, act() { const name = prompt("The frame's title:", title_of(f))?.trim(); if (name) { f.title = name; save(); } }}, {label: "Clone", off: no, act: () => new_frame(null, f)}, null, {label: "Run frame", act: () => shell.run_frame(f.file)}, null,
     {label: "Delete", off: no || frames().length < 2, act() { if (confirm(`Take ${title_of(f)} out of the application? Its files stay in the folder.`)) { app.data.frames = frames().filter(o => o !== f); chosen = {kind: "application"}; save().then(look); } }}]);
 }
 async function new_frame(_, like = null) {
@@ -98,7 +99,7 @@ export function storyboard() {
     return el("div", {className: "board" + (on ? " on" : ""), "data-file": f.file, oncontextmenu(e) { if (e.target.tagName !== "INPUT") { select({kind: "frame", file: f.file}); frame_menu(e, f); } }}, button(n + 1, open, {className: "nr", "aria-label": "Frame editor of " + title_of(f)}),
       el("div", {className: "small", onpointerdown: e => pull(e, n), ondblclick: open}, small ? el("img", {src: small, alt: "", draggable: false}) : badge({kind: "frame"})),
       app.made ? el("div", {className: "facts"}, text(title_of(f), v => { f.title = v.trim(); save(); }, "Title"), ...["fade in", "fade out"].map(name => el("label", {}, name === "fade in" ? "Fade in" : "Fade out", number(f[name], set(f, name), {low: 0, high: 20, step: .1, label: name})))) : el("div", {className: "facts"}, el("strong", {textContent: title_of(f)})),
-      el("span", {className: "set"}, button("Frame", open), button("Events", () => go("grid", f.file))));
+      el("span", {className: "set"}, button("Frame", open), has_events(f) ? button("Events", () => go("grid", f.file)) : null));
   });
   box.replaceChildren(...rows, app.made ? el("div", {className: "board"}, el("span", {className: "nr", textContent: frames().length + 1}), button("New frame", () => new_frame(), {id: "new_frame"})) : "");
 }

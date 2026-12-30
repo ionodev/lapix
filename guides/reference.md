@@ -113,6 +113,7 @@ Made by `tools/reference.py`. In a terminal: `lapix features WORDS`.
 | `under_mouse(far=100000, ignore=None)` | What the mouse points at, as from ray(), or None. While the mouse turns the view, that is the middle of the picture. |
 | `gravity(x=0, y=-80, z=0)` | How much faster bodies fall each second, and where to. (0, 0, 0) lets them float. |
 | `go_to(level, at=None, looking=None, fade=0)` | To another level, before the next tick. Everything there is as it was left, and what the player carries with attach\_to() comes along. |
+| `restart()` | This level from its beginning, before the next tick: its things, the player and all that waits are as at the start. What the rules remember stays, such as a score, and so do texts and menus. |
 | `on_enter(level)` | @lapix.on\_enter("Cellar") above a function: it runs each time when the player comes to this level. For the first level also when the game starts. |
 | `key_pressed(key)` | Only in the moment when a key goes down. key\_down() is true as long as it is held. |
 | `mouse_pressed(button='left')` | Only in the moment when a button of the mouse goes down: "left", "right" or "middle". |
@@ -282,11 +283,13 @@ Made by `tools/reference.py`. In a terminal: `lapix features WORDS`.
 | Never | `never` |
 | *percent* chances out of 100 at random | `chance`, `percent` |
 | *value* *how* *number* | `value`, `value`, `how`, `number` |
+| *value* = *words* | `string`, `value`, `words` |
 | *number* *how* *other* | `compare`, `number`, `how`, `other` |
 | Run this event once | `one time` |
 | Only one action when event loops | `once` |
 | Restrict actions for *seconds* seconds | `restrict`, `seconds` |
 | Group *group* is activated | `group on`, `group` |
+| On loop *loop* | `on loop`, `loop` |
 | Python: *code* | `python`, `code` |
 | Start of frame | `frame starts` |
 | Start of application | `start` |
@@ -317,6 +320,8 @@ Made by `tools/reference.py`. In a terminal: `lapix features WORDS`.
 | Number of *thing* *how* *number* | `count`, `thing`, `how`, `number` |
 | *thing* is visible | `visible`, `thing` |
 | *value* of *thing* *how* *number* | `own`, `thing`, `value`, `how`, `number` |
+| *value* of *thing* = *words* | `own string`, `thing`, `value`, `words` |
+| Flag *value* of *thing* is on | `flag`, `thing`, `value` |
 | *text* is still writing | `says`, `text` |
 | Button *control* clicked | `button`, `control` |
 | Enter pressed in *control* | `entered`, `control` |
@@ -332,6 +337,7 @@ Made by `tools/reference.py`. In a terminal: `lapix features WORDS`.
 | Set *value* to *number* | `set`, `value`, `number` |
 | Add *number* to *value* | `add`, `value`, `number` |
 | Subtract *number* from *value* | `subtract`, `value`, `number` |
+| Set *value* to *words* | `set string`, `value`, `words` |
 | Activate group *group* | `group on`, `group` |
 | Deactivate group *group* | `group off`, `group` |
 | Start loop *group* *number* times | `run`, `group`, `number` |
@@ -343,6 +349,7 @@ Made by `tools/reference.py`. In a terminal: `lapix features WORDS`.
 | Next frame | `next frame` |
 | Previous frame | `previous frame` |
 | Jump to frame *level*, fade *fade* seconds | `level`, `level`, `fade` |
+| Restart the current frame | `restart` |
 | End the application | `quit` |
 | Fade out in *seconds* seconds to *colour* | `fade out`, `seconds`, `colour` |
 | Fade in in *seconds* seconds | `fade in`, `seconds` |
@@ -380,6 +387,10 @@ Made by `tools/reference.py`. In a terminal: `lapix features WORDS`.
 | *thing*: Set *value* to *number* | `set own`, `thing`, `value`, `number` |
 | *thing*: Add *number* to *value* | `add own`, `thing`, `value`, `number` |
 | *thing*: Subtract *number* from *value* | `subtract own`, `thing`, `value`, `number` |
+| *thing*: Set *value* to *words* | `set own string`, `thing`, `value`, `words` |
+| *thing*: Set flag *value* on | `flag on`, `thing`, `value` |
+| *thing*: Set flag *value* off | `flag off`, `thing`, `value` |
+| *thing*: Toggle flag *value* | `toggle`, `thing`, `value` |
 | *thing*: Multiply scale by *number* | `size`, `thing`, `number` |
 | *thing*: Destroy | `destroy`, `thing` |
 | *text*: Set text to *words* | `write`, `text`, `words` |

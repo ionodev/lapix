@@ -7,26 +7,43 @@ lapix edit my_game       # One game, or one file: my_game/levels/town.frame3d
 
 Lapix opens in its own window. On Linux that needs WebKitGTK 4.1 or a Chromium; without them it opens in your browser. `--browser` always uses the browser. It runs on your computer only.
 
-| Tab | Files | For |
-|---|---|---|
-| Levels | `.frame3d` | Placing models, shapes and lights, seen from above and with a flying camera |
-| [Events](events.md) | `.events` | What happens in the game, without code |
-| Pictures | `.png` `.jpg` `.bmp` | Drawing and changing textures |
-| Code | `.py` and other texts | Writing and searching |
+On the left stands the **workspace**: the application, its frames, and the objects in them. Below it are the **properties** of what is chosen there. The bar above leads to the editors of a frame:
 
-| Keys | In every tab |
+| Editor | For |
 |---|---|
-| F5 | Save everything and play, or stop |
-| F6 | Play with the debugger |
+| Storyboard editor | All frames: their order, title, and how they fade in and out. Drag a picture to move its frame, **New frame** adds one |
+| Frame editor | Placing objects, seen from above and with a flying camera |
+| [Event editor, Event list editor](events.md) | What happens in the frame, without code |
+
+Double-click a frame or an object in the workspace to edit it. The right button has more: copy, rename, delete, **Run frame**. Pictures and code open from below the storyboard.
+
+| Keys | |
+|---|---|
+| F5 | Save everything and run the application, or stop |
+| F6 | Run it with the debugger |
 | Ctrl+P | Open a file |
 | Ctrl+S, Ctrl+Shift+S | Save, save everything |
 | Ctrl+Tab, Ctrl+W | Next tab, close the tab (in the own window) |
 
-Everything is an ordinary file in the game's folder, so you can use VS Code, PyCharm and git next to it. If a file changed elsewhere, Lapix asks before overwriting it. While a game runs, saved levels and rules show in it. **Export** puts finished games into the folder `export`.
+Everything is an ordinary file in the game's folder, so you can use VS Code, PyCharm and git next to it. If a file changed elsewhere, Lapix asks before overwriting it. While a game runs, saved frames and rules show in it. **Export** puts finished games into the folder `export`.
 
 Double-click an object in a level to jump to the code that uses it; again for the next place.
 
-## Using a level in a game
+## The application
+
+`game.lapix` has the name, the window and the frames in their order. The script opens it, and can add more:
+
+```python
+from lapix import *
+
+game = open_game("game.lapix")
+world = game.worlds[0]                              # The World of the first frame
+world.add_python("Rules", "rules.py")
+```
+
+Events of a frame only happen in it, those of the application in all frames. Global values are the same everywhere.
+
+## Using a frame in a game made in code
 
 ```python
 from lapix import *
@@ -36,9 +53,13 @@ world = game.open_frame("levels/town.frame3d")
 world.add_python("Rules", "rules.py")               # A file with the rules, or the rules themselves
 ```
 
-`lapix try levels/town.frame3d` lets you walk around in a level before any game uses it.
+`lapix try levels/town.frame3d` lets you walk around in a frame before any game uses it.
 
-### Moving about in the level editor
+### The frame editor
+
+**Insert object** shows what there is, with the models of the game's folder. Choose one, then click where it goes. Or drag an object from the list on the left into the frame: another one of the same kind. **Duplicate** does that too, **Clone** makes an object with settings of its own.
+
+### Moving about in the frame editor
 
 It works with a touchpad and one button:
 
@@ -55,7 +76,7 @@ A thing that isn't chosen never moves when you drag, so nothing gets lost by acc
 
 ### The library
 
-The Library button in the level editor shows every model and texture of the game. Models wear their pictures, can be turned and play their movements. Search by name or folder, and see what each one is made of and where it is used. New and changed files appear by themselves with a green frame.
+The Library button in the frame editor shows every model and texture of the game. Models wear their pictures, can be turned and play their movements. Search by name or folder, and see what each one is made of and where it is used. New and changed files appear by themselves with a green frame.
 
 A `library.json` in the game's folder can tell what the files alone don't: which pictures an animated model wears, and what the tiles of a sheet are called. The keys are in `get_library()` in [lapix/editor/\_\_init\_\_.py](../lapix/editor/__init__.py).
 
