@@ -13,7 +13,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ENGINE, OUT = os.path.join(ROOT, "engine"), os.path.join(ROOT, "engine", "licences")
 TARGETS = {"linux": "x86_64-unknown-linux-gnu", "web": "wasm32-unknown-unknown"}
 OTHERS = {"windows": "x86_64-pc-windows-msvc", "mac-arm64": "aarch64-apple-darwin", "mac-x86_64": "x86_64-apple-darwin"}      # Only where their engine is made: the sources of their parts are there
-ALLOWED = {"MIT", "Apache-2.0", "Zlib", "ISC", "0BSD", "BSD-2-Clause", "BSD-3-Clause", "Unlicense", "CC0-1.0", "Unicode-3.0", "MPL-2.0"}        # All of them let a game be sold
+ALLOWED = {"MIT", "Apache-2.0", "Zlib", "ISC", "0BSD", "BSD-2-Clause", "BSD-3-Clause", "Unlicense", "CC0-1.0", "Unicode-3.0", "MPL-2.0", "BSL-1.0"}        # All of them let a game be sold
 FILES = re.compile(r"(?i)^(licen[cs]e|copying|unlicense|notice)")
 BESIDES = {"Python": "PSF-2.0, in python/python-license.txt or python/LICENSE", "Fusion Pixel": "SIL Open Font License 1.1, in \"pixel12 licence.txt\"", "Pyodide (browser)": "MPL-2.0, source: https://github.com/pyodide/pyodide"}
 
