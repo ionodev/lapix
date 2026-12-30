@@ -8,7 +8,7 @@ import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-from lapix import events, frame3d, play, starter  # noqa: E402
+from lapix import events, frame3d, play, project, starter  # noqa: E402
 from lapix.__main__ import game_in  # noqa: E402
 
 LAPIX = os.path.join(ROOT, "bin", "lapix")
@@ -167,6 +167,24 @@ press("f"); wait(1.9); expect(ask("score") == 23, "twice a hit: %s" % ask("score
 expect(ask("lapix.text('Hint').said") == "Over: 23", "and later the end"); wait(1); expect(ask("score") == 23, "the group is off again")
 set("Camera.place", (24, 14, 22)); wait(0.5); expect(ask("score") == 1023, "only once while it is true: %s" % ask("score")); sizes = sorted(ask("[round(c.scale[0], 2) for c in lapix.objects['Crate']]")); expect(sizes[0] == 0.9 and sizes[-1] == 1.8, "only the near one is large")
 press("g"); wait(0.2); expect(ask("lapix.level") == "cellar" and ask("score") == 1123, "another level, which no line of code opened: %s" % ask("score"))
+"""), 0)
+
+    @unittest.skipUnless("play" in sys.argv, "needs the engine")
+    def test_play_frames(self):
+        """An application of three frames: each has its own events, all share the values, and transitions lie between them."""
+        count = lambda name: {"if": [{"is": "always"}], "do": [{"do": "add", "value": name, "number": "1"}]}
+        first = {"values": {"here": 0, "both": 0}, "texts": {}, "events": [count("here"), {"group": "Same", "events": [count("both")]}, {"if": [{"is": "pressed", "key": "n"}], "do": [{"do": "next frame"}]}]}
+        second = {"values": {"there": 0}, "texts": {}, "events": [count("there"), {"group": "Same", "starts off": True, "events": [count("both")]}, {"if": [{"is": "pressed", "key": "b"}], "do": [{"do": "previous frame"}]}, {"if": [{"is": "pressed", "key": "m"}], "do": [{"do": "next frame"}]}]}
+        always = {"values": {"every": 0}, "texts": {}, "events": [count("every")]}
+        plain = frame3d.text(frame3d.new())
+        whole = {"name": "T", "events": ["always.events"], "frames": [{"file": "levels/start.frame3d", "events": ["rules.events"]}, {"file": "levels/cellar.frame3d", "events": ["cellar.events"], "fade in": 0.3, "fade out": 0.5}, {"file": "levels/end.frame3d"}]}
+        script = "from lapix import *\ngame = open_game('game.lapix')\nif __name__ == '__main__':\n    game.run()\n"
+        path = self.make(first, starter.LEVEL, script, **{"game.lapix": project.text(whole), "cellar.events": events.text(events.complete(second)), "always.events": events.text(events.complete(always)), "levels/cellar.frame3d": plain, "levels/end.frame3d": plain})
+        self.assertEqual(self.play(path, """
+wait(0.3); expect(ask("here") > 10 and ask("there") == 0 and ask("both") == ask("here") and ask("lapix.level") == "start", "only the first frame's events")
+press("n"); wait(0.1); expect(ask("lapix.level") == "cellar", "the next one, without a fade out"); here = ask("here"); before = ask("every"); wait(0.5)
+expect(ask("here") == here and ask("there") > 20 and ask("both") == here and ask("every") > before + 20, "now only the second's, and those of all frames: %s" % ask("[here, there, both, every]"))
+press("m"); wait(0.2); expect(ask("lapix.level") == "cellar", "it fades out first"); wait(0.6); expect(ask("lapix.level") == "end", "and then the last one comes")
 """), 0)
 
     @unittest.skipUnless("play" in sys.argv, "needs the engine")

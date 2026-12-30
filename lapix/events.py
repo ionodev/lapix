@@ -966,7 +966,7 @@ def add(world, file, frame=None):
     menus = [name for line in lines for name in re.findall(r"^lapix\._start_text\('(.+?)', 'menu'", line)]
     controls = dict(found for line in lines for found in re.findall(r"^lapix\._start_control\('(.+?)', '(\w+)'", line))
     try:
-        rules = Rules(data, things, {name for one in game.worlds for name in one.materials}, game.order or [one.name for one in game.frames], set(game.sounds), check.keys(), check.pad_buttons(), texts, controls, menus, game.values, frame)
+        rules = Rules(data, things, {name for one in game.worlds for name in one.materials}, list(dict.fromkeys([*(game.order or ()), *(one.name for one in game.frames)])), set(game.sounds), check.keys(), check.pad_buttons(), texts, controls, menus, game.values, frame)
         game.values.update({name: None for name in rules.values})
         script, numbers, mistakes = rules.write()
     except EventError as problem:

@@ -38,7 +38,7 @@ const loose = end => (workspace.the_app()?.loose ?? []).filter(f => f.endsWith(e
 async function refresh() {
   if (!game) return;
   try { [known, games] = [await ask("files"), await ask("games")]; } catch (problem) { return tell(problem.message, true); }
-  game.name = document.title = known.name; draw(); choices(); await workspace.look(); if (shown) return;
+  await workspace.look(); game.name = document.title = known.name = workspace.the_app()?.data.name ?? known.name; draw(); choices(); if (shown) return;
   const home = el("div", {}, el("header", {}, el("h1", {textContent: known.name}), el("span", {className: "gap"}), button("Library", () => open_file("library")), button("Show folder", () => send("show_folder").catch(p => tell(p.message, true))), button("Games", start_page)),
     el("section", {id: "story", "aria-label": "Storyboard"}), loose(".frame3d").length ? section("Other frames", null, el("div", {className: "files"}, ...loose(".frame3d").map(row))) : null,
     section("Other events", button("New", () => make("New events", "more", ".events", file => send("new", {file}))), el("div", {className: "files"}, ...loose(".events").map(row))),
