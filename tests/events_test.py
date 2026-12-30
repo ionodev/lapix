@@ -278,6 +278,85 @@ expect(not wrong, "%%d entries ran" %% (len(conditions) + len(actions)))
 """ % json.dumps([conditions, actions])), 0)
 
     @unittest.skipUnless("play" in sys.argv, "needs the engine")
+    def test_play_movements(self):
+        level = json.loads(json.dumps(starter.LEVEL))
+        level["world"] = {**level.get("world", {}), "fog": None}
+        put = lambda name, at, *moves, **more: (level["objects"].__setitem__(name, {"kind": "box", "size": [4, 4, 4], "material": "wood", "movements": list(moves), **more}), level["things"].append({"object": name, "at": at}))
+        put("Runner", [100, 50, 0], {"kind": "path", "speed": 60, "nodes": [{"at": [0, 0, 30], "name": "corner"}, {"at": [30, 0, 30], "pause": 0.2}], "loop": False}, {"kind": "circle", "speed": 360, "radius": 10})
+        put("Bird", [200, 50, 0], {"kind": "vector", "speed": 30, "yaw": 90})
+        put("Pong", [0, 100, 100], {"kind": "ball", "speed": 60, "ways": [90]})
+        put("Side", [40, 100, 100], size=[4, 40, 40], solid="moves")
+        put("Walker", [-100, 50, 0], {"kind": "eight", "speed": 40, "gain": 1000, "loss": 1000, "camera": False})
+        put("Car", [-200, 50, 0], {"kind": "race", "speed": 60, "gain": 60, "turning": 90})
+        put("Hopper", [-150, 60, 200], {"kind": "platform", "speed": 40, "jump": 60, "gravity": 150, "camera": False})
+        put("Table", [-150, 40, 200], size=[80, 4, 80], solid="moves")
+        put("Dog", [300, 50, 0], {"kind": "chase", "speed": 30, "goal": "Bird", "near": 10})
+        add = lambda name: [{"do": "add", "value": name, "number": "1"}]
+        data = {"values": dict.fromkeys(("corners", "ends", "bounces"), 0), "events": [
+            {"if": [{"is": "named node", "thing": "Runner", "words": "corner"}], "do": add("corners")}, {"if": [{"is": "path over", "thing": "Runner"}], "do": add("ends")}, {"if": [{"is": "bounces", "thing": "Pong"}], "do": add("bounces")},
+            {"if": [{"is": "pressed", "key": "n"}], "do": [{"do": "next movement", "thing": "Runner"}]}, {"if": [{"is": "pressed", "key": "v"}], "do": [{"do": "movement stop", "thing": "Bird"}]}, {"if": [{"is": "pressed", "key": "b"}], "do": [{"do": "reverse", "thing": "Bird"}, {"do": "movement start", "thing": "Bird"}]},
+            {"if": [{"is": "pressed", "key": "l"}], "do": [{"do": "launch", "thing": "Side", "what": "Light", "speed": "50"}]}]}
+        self.assertEqual(self.play(self.make(data, level), """
+at = lambda name: ask("[round(v, 1) for v in lapix.objects['%s'][0].position]" % name)
+first = at("Bird")[0]; wait(0.5); expect(abs(at("Bird")[0] - first - 15) < 1.5, "straight on: %s" % at("Bird")); expect(at("Runner")[0] > 100 or at("Runner")[2] > 10, "along the path: %s" % at("Runner"))
+expect(abs(at("Hopper")[1] - 44) < 1, "it fell on the table: %s" % at("Hopper")); press("space"); wait(0.2); expect(at("Hopper")[1] > 48, "a jump: %s" % at("Hopper")); wait(1); expect(abs(at("Hopper")[1] - 44) < 1, "and down again")
+wait(0.3); expect(ask("corners") >= 1 and ask("ends") >= 1 and at("Runner") == [130, 50, 30], "a named node, and the end: %s" % ask("[corners, ends]")); expect(ask("lapix.movement(lapix.objects['Runner'][0]).stopped"), "it stands")
+expect(ask("bounces") >= 1 and at("Pong")[0] < 36, "it bounced off the wall: %s" % at("Pong"))
+press("n"); wait(0.25); x, _, z = at("Runner"); expect(abs(((x - 130) ** 2 + (z - 20) ** 2) ** 0.5 - 10) < 0.3 and x > 131, "around a circle: %s" % at("Runner"))
+press("v"); wait(0.1); there = at("Bird"); wait(0.3); expect(at("Bird") == there, "stopped"); press("b"); wait(0.5); expect(at("Bird")[0] < there[0] - 10, "and back")
+hold("right", 0.5); expect(at("Walker")[0] > -85 and at("Walker")[2] == 0, "keys: %s" % at("Walker")); x = at("Walker")[0]; wait(0.3); expect(abs(at("Walker")[0] - x) < 1, "it stops when they are let go")
+hold("up", 0.8); expect(at("Car")[2] > 8, "the car: %s" % at("Car")); hold("up", "right", 0.5); expect(ask("lapix.objects['Car'][0].yaw") > 15, "turned")
+expect(ask("lapix.objects['Dog'][0].distance_to(lapix.objects['Bird'][0])") < 60, "the dog follows")
+lights = count("Light"); press("l"); wait(0.3); expect(count("Light") == lights + 1 and at("Light") is not None, "launched")
+"""), 0)
+
+    @unittest.skipUnless("play" in sys.argv, "needs the engine")
+    def test_play_results(self):
+        """What the many entries of events_more.py do."""
+        level, data = self.full()
+        level["objects"]["Crate"].pop("movements")
+        level["objects"]["Crate"]["qualifiers"], level["objects"]["Star"]["qualifiers"] = ["Good"], ["Good"]
+        level["objects"]["Star"].update(events=["star.events"], values={"power": 7})
+        press = lambda key, *do, more=(), **rest: {"if": [{"is": "pressed", "key": key}, *more], "do": list(do), **rest}
+        data["values"].update(dict.fromkeys(("fires", "odd", "gone", "goods", "deep", "loops", "waits", "got", "keys", "left", "quits"), 0), name="")
+        plus = lambda name, number="1": {"do": "add", "value": name, "number": number}
+        data["events"] = [
+            press("a", {"do": "set timer", "seconds": "100"}), press("b", {"do": "fire often", "words": "tick", "number": "3", "seconds": "0.1", "between": "0.1"}), {"if": [{"is": "on event", "words": "tick"}], "do": [plus("fires")]},
+            press("c", {"do": "add score", "number": "250"}, {"do": "subtract lives", "number": "3"}, {"do": "set counter", "counter": "Count", "number": "score_plus(1)" if False else "Player.score + 1"}), {"if": [{"is": "no lives"}], "do": [plus("gone")]},
+            press("d", {"do": "array write", "array": "Map", "number": "42", "x": "3", "y": "4"}, {"do": "set", "value": "got", "number": "array(Map, 3, 4) + array(Map, 0)"}, {"do": "ini set", "words": "test", "place": "A", "item": "B", "number": "5"}, plus("got", "ini('test', 'A', 'B')")),
+            press("e", more=[{"is": "near", "thing": "Good", "far": "1000", "to": "Player"}], *[plus("goods", "picked(Good)")]),
+            press("f", {"do": "spread", "thing": "Crate", "number": "10", "value": "number"}, {"do": "each", "thing": "Crate", "group": "all"}), {"if": [{"is": "on each", "thing": "Crate", "loop": "all"}], "do": [plus("loops", "Crate.number")]},
+            press("g", plus("deep"), more=[{"is": "random one", "thing": "Crate"}], children=[{"if": [{"is": "value", "value": "deep", "how": ">", "number": "0"}], "do": [{"do": "destroy", "thing": "Crate"}, plus("deep", "10")]}, {"if": [{"is": "never"}], "do": [plus("deep", "100")]}]),
+            press("h", {"do": "save frame", "words": "one"}), press("i", {"do": "load frame", "words": "one"}), press("j", {"do": "destroy", "thing": "Crate"}, {"do": "set", "value": "deep", "number": "99"}, {"do": "put player", "x": "0", "y": "14", "z": "20"}), {"if": [{"is": "all gone", "thing": "Crate"}], "do": [plus("gone", "10")]},
+            press("k", {"do": "animate once", "thing": "Star", "animation": "spin"}), press("l", {"do": "run", "group": "Later", "number": "1000"}), {"group": "Later", "called": True, "events": [{"if": [], "do": [plus("waits")]}, {"if": [{"is": "compare", "number": "loop", "how": "=", "other": "5"}], "do": [{"do": "stop loop", "group": "Later"}]}]},
+            press("m", {"do": "insert score", "best": "Best", "number": "300", "words": "Ann"}, {"do": "insert score", "best": "Best", "number": "500", "words": "Bo"}, {"do": "show control", "control": "Best"}), press("n", {"do": "combo choose", "control": "Box", "place": "2"}, {"do": "check", "control": "Tick"}, {"do": "insert row", "control": "Rows", "words": "Zero", "place": "1"}),
+            press("p", {"do": "next paragraph", "text": "Hint"}, {"do": "next paragraph", "text": "Hint"}), press("q", {"do": "loop on", "sound": "sounds/bell.wav", "channel": "4", "number": "0"}, {"do": "main volume", "number": "50"}, {"do": "sound volume", "sound": "sounds/bell.wav", "number": "80"}), press("r", {"do": "channel stop", "channel": "4"}),
+            {"if": [{"is": "any key"}], "do": [plus("keys")]}, press("t", {"do": "pause any"}), press("u", {"do": "swap", "thing": "Star", "to": "Lamp"}, {"do": "flash", "thing": "Star", "seconds": "0.1"})]
+        level["objects"]["Star"]["animations"] = {"spin": [0, 10, 50, True]}
+        behaviour = {"values": {}, "texts": {}, "events": [{"if": [{"is": "own", "thing": "Star", "value": "power", "how": "<", "number": "10"}], "do": [{"do": "add own", "thing": "Star", "value": "power", "number": "1"}]}]}
+        path = self.make(data, level, **{"star.events": events.text(events.complete(behaviour))})
+        os.makedirs(os.path.join(os.path.dirname(path), "sounds"))
+        import wave
+        with wave.open(os.path.join(os.path.dirname(path), "sounds", "bell.wav"), "wb") as file:
+            file.setparams((1, 2, 8000, 0, "NONE", ""))
+            file.writeframes(bytes(16000))
+        self.assertEqual(self.play(path, """
+wait(0.4); expect(ask("lapix.objects['Star'][0].power") == 10, "its behaviour, from its own value: %s" % ask("lapix.objects['Star'][0].power")); now = ask("lapix.frame_time()"); expect(0.2 < now < 1, "the timer of the frame: %s" % now)
+press("a"); wait(0.1); expect(100 < ask("lapix.frame_time()") < 101, "set"); press("b"); wait(0.6); expect(ask("fires") == 3, "three events fired: %s" % ask("fires"))
+press("c"); wait(0.1); expect(ask("[lapix.players[1].score, lapix.players[1].lives, lapix.counter('Count').value, gone]") == [250, 0, 251, 1], "score, lives, a counter: %s" % ask("[lapix.players[1].score, lapix.players[1].lives, lapix.counter('Count').value, gone]"))
+press("d"); wait(0.1); expect(ask("got") == 47, "an array and a file: %s" % ask("got")); press("e"); wait(0.1); expect(ask("goods") == 4, "a qualifier of the properties: %s" % ask("goods"))
+press("f"); wait(0.1); expect(ask("loops") == 10 + 11 + 12, "spread, and a loop for each: %s" % ask("loops")); press("h"); wait(0.1); deep = ask("deep")
+press("g"); wait(0.1); expect(ask("deep") == 11 and count("Crate") == 2, "a child event acts on what its parent picked: %s" % ask("deep"))
+press("j"); wait(0.1); expect(count("Crate") == 0 and ask("gone") == 11, "all are gone, once: %s" % ask("gone")); press("i"); wait(0.2); expect(count("Crate") == 3 and ask("deep") == 0 and ask("round(lapix.player.position[2])") == -50, "the frame as it was saved: %s" % ask("[deep, lapix.player.position]"))
+press("k"); wait(0.4); expect(ask("lapix.objects['Star'][0].animation") == "spin" and ask("lapix.objects['Star'][0].animation_over") is True, "an animation that ended"); press("l"); wait(0.1); expect(ask("waits") == 5, "a loop that was stopped: %s" % ask("waits"))
+press("m"); wait(0.1); expect(ask("lapix.high_score(lapix.counter('Best'), 1, 1)") == "Bo" and ask("lapix.high_score(lapix.counter('Best'), 2)") == 300, "the best scores"); press("n"); wait(0.1); expect(ask("[lapix.button('Box').value, lapix.button('Tick').checked, lapix.list('Rows').rows]") == ["Two", True, ["Zero", "One", "Two"]], "combo, check box and list: %s" % ask("[lapix.button('Box').value, lapix.button('Tick').checked, lapix.list('Rows').rows]"))
+press("p"); wait(0.1); expect(ask("lapix.paragraph_of('Hint')") == 2 and ask("lapix.text('Hint').said") == "Second", "paragraphs")
+press("q"); wait(0.2); expect(ask("lapix.is_playing(4)") and ask("lapix.is_playing('bell')"), "a sound on its channel"); press("r"); wait(0.1); expect(not ask("lapix.is_playing(4)"), "stopped")
+keys = ask("keys"); press("x"); wait(0.1); expect(ask("keys") == keys + 1, "any key"); press("u"); wait(0.05); expect(ask("lapix.objects['Lamp'][0].y") == 60, "swapped")
+press("t"); wait(0.1); time_ = ask("lapix.time()"); wait(0.4); expect(ask("lapix.time()") == time_, "everything stands still"); press("x"); wait(0.3); expect(ask("lapix.time()") > time_ + 0.1, "and goes on")
+"""), 0)
+
+    @unittest.skipUnless("play" in sys.argv, "needs the engine")
     def test_play_frames(self):
         """An application of three frames: each has its own events, all share the values, and transitions lie between them."""
         count = lambda name: {"if": [{"is": "always"}], "do": [{"do": "add", "value": name, "number": "1"}]}

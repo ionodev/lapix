@@ -793,6 +793,17 @@ def _start_control(name, kind, x, y, size, box, more, shown, _before=_start_cont
         thing.show()
 
 
+def _control(name):
+    """Something on the screen of the game, such as a button, a field, a list, a check box or a counter: .show(), .hide(), .shown, .enabled, .pressed."""
+    thing = _words(name)
+    if not isinstance(thing, (Control, Counter, Best)):
+        raise LapixError("%r is a text or a menu, not a button, field or list" % name)
+    return thing
+
+
+lapix.button = lapix.field = lapix.list = _control
+
+
 def _counter(name):
     """A counter or a table of high scores of the game."""
     thing = _words(name)
