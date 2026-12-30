@@ -18,7 +18,7 @@ def _set_frame_time(seconds):
 
 def _arrive(_before=_arrive):
     global _frame_began
-    for function in _leavers.get(lapix.level, ()) + _leavers.get(None, ()):
+    for function in (*_leavers.get(lapix.level, ()), *_leavers.get(None, ())):
         _owner().guard(function, clear=False)
     _before()
     _frame_began = lapix.time()
@@ -813,8 +813,46 @@ def _start_control(name, kind, x, y, size, box, more, shown, _before=_start_cont
         thing.show()
 
 
+@_more
+class Panel(Panel):
+    """A picture in front of the world: .picture, .show(), .hide() and .put(x, y)."""
+    def show(self):
+        self.visible = True
+
+    def hide(self):
+        self.visible = False
+
+    def put(self, x, y):
+        """Its top left corner, in pixels of a picture 240 high, as for add_textbox()."""
+        wide, high = getattr(self, "_measure", None) or self.size
+        across, up = (float(x) + wide / 2) / 240 - lapix.frame_size()[0] / lapix.frame_size()[1] / 2, (120 - float(y) - high / 2) / 240
+        for one in (self, getattr(self, "box", None)):
+            if isinstance(one, Panel) or one is self:
+                one.x_on_view, one.y_on_view = across, up
+            elif isinstance(one, str):
+                _panel(one, across, up)
+
+
+def _picture_on_screen(name):
+    thing = Things(name)[0]
+    return thing if isinstance(thing, Panel) else _panel(name)
+
+
+def _start_picture(name, width, height, shown):
+    thing = _panel(name)
+    thing.__dict__["_measure"] = width, height
+    _pictures.add(name)
+    if not shown:
+        thing.hide()
+
+
+_pictures = set()
+
+
 def _control(name):
     """Something on the screen of the game, such as a button, a field, a list, a check box or a counter: .show(), .hide(), .shown, .enabled, .pressed."""
+    if name in _pictures:
+        return _picture_on_screen(name)
     thing = _words(name)
     if not isinstance(thing, (Control, Counter, Best)):
         raise LapixError("%r is a text or a menu, not a button, field or list" % name)
@@ -1016,4 +1054,5 @@ def _tell_full_screen(on=True):
 
 
 lapix.full_screen = _tell_full_screen
+lapix._start_picture = _start_picture
 lapix._start_control, lapix._start_array, lapix._start_animations, lapix._start_paragraphs = _start_control, _start_array, _start_animations, _set_paragraphs

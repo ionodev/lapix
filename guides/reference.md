@@ -63,6 +63,7 @@ Made by `tools/reference.py`. In a terminal: `lapix features WORDS`.
 | `add_model(name, path, at=(0, 0, 0), material=None, turned=(0, 0, 0), scale=1, box=(0, 0, 0), animated=False, solid=None, looks=(), still=False, moving=False, swing=None, within=None, shadow=None)` | A model from a file in the game's folder: .ply or .obj, and .b3d for people and animals that move, with animated=True. |
 | `add_panel(name, x, y, width, height, picture=None)` | A picture that stays in front of the camera, for messages, menus and scores. Everything is in parts of the view's height: x and y are the middle, from the middle of the view. picture: a file in the game's folder. In the rules, .picture changes it and None hides it. |
 | `add_particles(name, at=(0, 0, 0), material=None, amount=50, seconds=(0.5, 1), speed=20, direction=(0, 1, 0), spread=15, size=(2, 4), colours=((255, 255, 255), (255, 255, 255)), area=None, gravity=0, fade=0.3, source=None, grow=1, turn=0, pull=None)` | Fire, smoke, sparks, rain, snow... amount: new ones per second. seconds and size: between these two. speed: units per second. |
+| `add_picture(name, x, y, width, height, picture, shown=True)` | A picture on the screen, in pixels of a picture 240 high as add\_textbox(). In the rules: lapix.button(name).picture = "art/two.png", .show(), .hide() and .put(x, y) |
 | `add_python(name='Rules', script='')` | What happens in the game: a file with the rules, or the rules themselves. Several share their names, as if they were one. |
 | `add_radio(name, x, y, width, height, rows=(), shown=True)` | Rows of which one is chosen, with a mark before each. In the rules: lapix.button(name).chosen, .value and .pressed |
 | `add_sky(picture)` | A picture all around: the left and right edges meet behind the player, the middle row is the horizon. Or the six pictures of a skybox, as {"front": ..., "right": ..., "back": ..., "left": ..., "up": ..., "down": ...}: the player looks to the front first. |
@@ -646,6 +647,9 @@ Made by `tools/reference.py`. In a terminal: `lapix features WORDS`.
 | *best*: Reset | `reset scores`, `best` |
 | *best*: Change score *place* to *number* | `change score`, `best`, `place`, `number` |
 | *best*: Change name *place* to *words* | `change name`, `best`, `place`, `words` |
+| *control*: Load picture *picture* | `picture`, `control`, `picture` |
+| *control*: Set position at (*x*, *y*) | `place control`, `control`, `x`, `y` |
+| *text*: Set position at (*x*, *y*) | `place text`, `text`, `x`, `y` |
 | *control*: Enable | `enable`, `control` |
 | *control*: Disable | `disable`, `control` |
 | *control*: Set focus | `focus`, `control` |

@@ -33,6 +33,7 @@ They are made in the properties, while an event list is open.
 | | |
 |---|---|
 | **Texts** | Words on the screen, with paragraphs to show one after the other |
+| **Pictures** | On the screen, in front of the world |
 | **Counters** | A number or a bar: a value of its own, the score or the lives |
 | **Hi-scores** | A table of the best, which keeps itself. It can ask for the name |
 | **Buttons, check boxes, radio buttons, fields, lists, combo boxes** | What the player clicks and types |

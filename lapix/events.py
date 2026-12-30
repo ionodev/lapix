@@ -172,7 +172,7 @@ CONDITIONS.update({
     **{kind: how[:3] for kind, how in events_more.CONDITIONS.items()}})
 ACTIONS.update({"each": ("Object/Loops/Start loop for each one", "{thing}: Start loop {group} for each one", {**THING, "group": ("loop", "")}), **{kind: how[:3] for kind, how in events_more.ACTIONS.items()}})
 AXES, JOINTS, CONTROL_WAYS = ("X", "Y", "Z"), ("fixed", "hinge", "rope", "spring"), ("forward", "back", "left", "right", "jump")
-CONTROLS = {"button": "Button", "field": "Field", "list": "List", "check": "Check", "radio": "Radio", "combo": "Combo", "counter": "Counter", "best": "Best"}
+CONTROLS = {"button": "Button", "field": "Field", "list": "List", "check": "Check", "radio": "Radio", "combo": "Combo", "counter": "Counter", "best": "Best", "picture": "Picture"}
 
 
 class EventError(ValueError):
@@ -447,7 +447,7 @@ class Event:
             return repr(self.colour(value))
         if kind in ("counter", "best"):
             return "lapix.counter(%r)" % self.rules.control(value, kind)
-        if kind in ("button", "field", "list", "check", "radio", "combo", "control"):
+        if kind in ("button", "field", "list", "check", "radio", "combo", "picture", "control"):
             return "lapix.button(%r)" % self.rules.control(value, None if kind == "control" else kind)
         if kind == "array":
             return "lapix.array(%r)" % self.rules._one_of(value, self.rules.data["arrays"], "an array")
@@ -1195,7 +1195,7 @@ def add(world, file, frame=None, of=None):
             kind = how.get("kind", "button")
             chosen = lambda *keys: {key: how[key] for key in keys if key in how}
             more = {"button": {"words": how.get("words", name)}, "field": chosen("hint", "value", "most"), "list": {"rows": how.get("rows", [])}, "check": {"words": how.get("words", name), **chosen("checked")}, "radio": {"rows": how.get("rows", [])},
-                    "combo": {"rows": how.get("rows", [])}, "counter": chosen("value", "low", "high", "look", "of", "digits", "places", "colour", "second", "words"), "best": chosen("rows", "count")}.get(kind)
+                    "combo": {"rows": how.get("rows", [])}, "counter": chosen("value", "low", "high", "look", "of", "digits", "places", "colour", "second", "words"), "best": chosen("rows", "count"), "picture": {"picture": how.get("picture") or ""}}.get(kind)
             if more is None:
                 raise EventError("%s: there is no kind %r of control" % (name, kind), file=short)
             x, y, width, height = how.get("at", (110, 100, 100, 24))
@@ -1217,7 +1217,9 @@ def add(world, file, frame=None, of=None):
     lines = [line for one in game.worlds for line in one._panels]
     texts = [name for line in lines for name in re.findall(r"^lapix\._start_text\('(.+?)', 'text'", line)]
     menus = [name for line in lines for name in re.findall(r"^lapix\._start_text\('(.+?)', 'menu'", line)]
-    controls = dict(found for line in lines for found in re.findall(r"^lapix\._start_control\('(.+?)', '(\w+)'", line) if not found[0].endswith(" list"))
+    controls = dict(found if len(found) == 2 else (found, "picture") for line in lines for found in re.findall(r"^lapix\._start_control\('(.+?)', '(\w+)'", line) if not found[0].endswith(" list"))
+    controls.update({name: "picture" for line in lines for name in re.findall(r"^lapix\._start_picture\('(.+?)'", line)})
+    game.add_files(*(path for path in uses(data, "picture file") if path))
     try:
         rules = Rules(data, things, {name for one in game.worlds for name in one.materials}, list(dict.fromkeys([*(game.order or ()), *(one.name for one in game.frames)])), set(game.sounds), check.keys(), check.pad_buttons(), texts, controls, menus, game.values, frame, game.passwords, None, game.start_values, game.qualifiers)
         if of:

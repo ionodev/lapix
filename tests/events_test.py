@@ -29,8 +29,8 @@ def python(*rows, **more):
 class Writing(unittest.TestCase):
     def test_every_kind(self):
         """Each condition and action by itself, with what it starts with, becomes Python."""
-        usual = {"thing": "Crate", "someone": "Star", "value": "points", "textbox": "Hint", "level": "cellar", "sound": "sounds/bell.ogg", "material": "wood", "group": "Later", "loop": "Later", "animation": "walk", "counter": "Count", "best": "Best", "check": "Tick", "radio": "Pick", "combo": "Box", "array": "Map", "thing name": "Crate", "words": "Hello", "button": "Go", "field": "Name", "list": "Rows", "control": "Go", "menu": "Pause", "row": "Quit"}
-        more = dict(values={"points": 0}, texts={"Hint": [0, 0, 100, 20]}, controls={"Go": {"kind": "button"}, "Name": {"kind": "field"}, "Rows": {"kind": "list"}, "Count": {"kind": "counter"}, "Best": {"kind": "best"}, "Tick": {"kind": "check"}, "Pick": {"kind": "radio"}, "Box": {"kind": "combo"}}, arrays={"Map": {"size": [10, 1, 1]}}, menus={"Pause": {"rows": ["Quit"]}})
+        usual = {"thing": "Crate", "someone": "Star", "value": "points", "textbox": "Hint", "level": "cellar", "sound": "sounds/bell.ogg", "material": "wood", "group": "Later", "loop": "Later", "animation": "walk", "counter": "Count", "best": "Best", "check": "Tick", "radio": "Pick", "combo": "Box", "picture": "Face", "picture file": "face.png", "array": "Map", "thing name": "Crate", "words": "Hello", "button": "Go", "field": "Name", "list": "Rows", "control": "Go", "menu": "Pause", "row": "Quit"}
+        more = dict(values={"points": 0}, texts={"Hint": [0, 0, 100, 20]}, controls={"Go": {"kind": "button"}, "Name": {"kind": "field"}, "Rows": {"kind": "list"}, "Count": {"kind": "counter"}, "Best": {"kind": "best"}, "Tick": {"kind": "check"}, "Pick": {"kind": "radio"}, "Box": {"kind": "combo"}, "Face": {"kind": "picture"}}, arrays={"Map": {"size": [10, 1, 1]}}, menus={"Pause": {"rows": ["Quit"]}})
         group = {"group": "Later", "called": True, "events": [{"if": [], "do": []}]}
         for kind, (_, words, fields) in events.CONDITIONS.items():
             given = {name: usual.get(field, value) if field in usual and field != "someone" else value for name, (field, value) in fields.items()}
@@ -233,7 +233,7 @@ press("r"); wait(0.2); expect(count("Light") == 3 and ask("begun") == 3, "again"
         level["objects"]["Dust"] = {"kind": "particles", "material": "shine"}
         level["things"].append({"object": "Star", "at": [0, 60, 0]})
         controls = {"Go": {"kind": "button"}, "Name": {"kind": "field"}, "Rows": {"kind": "list", "rows": ["One", "Two"]}, "Count": {"kind": "counter", "at": [10, 40, 60, 24]}, "Best": {"kind": "best", "at": [10, 70, 200, 100]}, "Tick": {"kind": "check"},
-                    "Pick": {"kind": "radio", "rows": ["One", "Two"], "at": [110, 60, 100, 40]}, "Box": {"kind": "combo", "rows": ["One", "Two"]}}
+                    "Pick": {"kind": "radio", "rows": ["One", "Two"], "at": [110, 60, 100, 40]}, "Box": {"kind": "combo", "rows": ["One", "Two"]}, "Face": {"kind": "picture", "picture": "face.png", "at": [100, 50, 32, 32]}}
         for how in controls.values():
             how.setdefault("at", [110, 60, 100, 40])
             how["shown"] = False
@@ -241,7 +241,7 @@ press("r"); wait(0.2); expect(count("Light") == 3 and ask("begun") == 3, "again"
                        "paragraphs": {"Hint": ["First", "Second"]}, "events": []}
 
     USUAL = {"thing": "Crate", "someone": "Star", "value": "points", "textbox": "Hint", "level": "start", "sound": "sounds/bell.wav", "material": "wood", "group": "Later", "loop": "Later", "animation": "walk", "counter": "Count", "best": "Best", "check": "Tick",
-             "radio": "Pick", "combo": "Box", "array": "Map", "thing name": "Star", "button": "Go", "field": "Name", "list": "Rows", "control": "Go", "menu": "Pause", "row": "Quit"}
+             "radio": "Pick", "combo": "Box", "picture": "Face", "picture file": "face.png", "array": "Map", "thing name": "Star", "button": "Go", "field": "Name", "list": "Rows", "control": "Go", "menu": "Pause", "row": "Quit"}
     # What ends or stops the game, or needs something that a test hasn't
     LEFT = {"quit", "restart game", "pause", "pause any", "program", "level", "frame number", "next frame", "previous frame", "password", "restart", "join", "shader", "light", "reach", "burst", "emit", "words of", "record demo", "play demo", "screenshot", "push", "throw", "body speed", "body spin", "gravity"}
 
@@ -258,6 +258,8 @@ press("r"); wait(0.2); expect(count("Light") == 3 and ask("begun") == 3, "again"
         next(one for one in data["events"] if one.get("do", [{}])[0].get("do") == "create named")["do"][0]["words"] = "Star"
         path = self.make(data, level)
         os.makedirs(os.path.join(os.path.dirname(path), "sounds"))
+        from PIL import Image
+        Image.new("RGBA", (32, 32), (250, 200, 60, 255)).save(os.path.join(os.path.dirname(path), "face.png"))
         import wave
         with wave.open(os.path.join(os.path.dirname(path), "sounds", "bell.wav"), "wb") as file:
             file.setparams((1, 2, 8000, 0, "NONE", ""))
@@ -331,11 +333,14 @@ lights = count("Light"); press("l"); wait(0.3); expect(count("Light") == lights 
             press("k", {"do": "animate once", "thing": "Star", "animation": "spin"}), press("l", {"do": "run", "group": "Later", "number": "1000"}), {"group": "Later", "called": True, "events": [{"if": [], "do": [plus("waits")]}, {"if": [{"is": "compare", "number": "loop", "how": "=", "other": "5"}], "do": [{"do": "stop loop", "group": "Later"}]}]},
             press("m", {"do": "insert score", "best": "Best", "number": "300", "words": "Ann"}, {"do": "insert score", "best": "Best", "number": "500", "words": "Bo"}, {"do": "show control", "control": "Best"}), press("n", {"do": "combo choose", "control": "Box", "place": "2"}, {"do": "check", "control": "Tick"}, {"do": "insert row", "control": "Rows", "words": "Zero", "place": "1"}),
             press("p", {"do": "next paragraph", "text": "Hint"}, {"do": "next paragraph", "text": "Hint"}), press("q", {"do": "loop on", "sound": "sounds/bell.wav", "channel": "4", "number": "0"}, {"do": "main volume", "number": "50"}, {"do": "sound volume", "sound": "sounds/bell.wav", "number": "80"}), press("r", {"do": "channel stop", "channel": "4"}),
+            press("v", {"do": "show control", "control": "Face"}, {"do": "place control", "control": "Face", "x": "0", "y": "0"}, {"do": "place text", "text": "Hint", "x": "20", "y": "100"}),
             {"if": [{"is": "any key"}], "do": [plus("keys")]}, press("t", {"do": "pause any"}), press("u", {"do": "swap", "thing": "Star", "to": "Lamp"}, {"do": "flash", "thing": "Star", "seconds": "0.1"})]
         level["objects"]["Star"]["animations"] = {"spin": [0, 10, 50, True]}
         behaviour = {"values": {}, "texts": {}, "events": [{"if": [{"is": "own", "thing": "Star", "value": "power", "how": "<", "number": "10"}], "do": [{"do": "add own", "thing": "Star", "value": "power", "number": "1"}]}]}
         path = self.make(data, level, **{"star.events": events.text(events.complete(behaviour))})
         os.makedirs(os.path.join(os.path.dirname(path), "sounds"))
+        from PIL import Image
+        Image.new("RGBA", (32, 32), (250, 200, 60, 255)).save(os.path.join(os.path.dirname(path), "face.png"))
         import wave
         with wave.open(os.path.join(os.path.dirname(path), "sounds", "bell.wav"), "wb") as file:
             file.setparams((1, 2, 8000, 0, "NONE", ""))
@@ -353,6 +358,7 @@ press("m"); wait(0.1); expect(ask("lapix.high_score(lapix.counter('Best'), 1, 1)
 press("p"); wait(0.1); expect(ask("lapix.paragraph_of('Hint')") == 2 and ask("lapix.text('Hint').said") == "Second", "paragraphs")
 press("q"); wait(0.2); expect(ask("lapix.is_playing(4)") and ask("lapix.is_playing('bell')"), "a sound on its channel"); press("r"); wait(0.1); expect(not ask("lapix.is_playing(4)"), "stopped")
 keys = ask("keys"); press("x"); wait(0.1); expect(ask("keys") == keys + 1, "any key"); press("u"); wait(0.05); expect(ask("lapix.objects['Lamp'][0].y") == 60, "swapped")
+press("v"); wait(0.1); expect(ask("lapix.button('Face').visible") and ask("[round(lapix.button('Face').x_on_view, 3), round(lapix.text('Hint').y_on_view, 3)]") == [round((0 + 16) / 240 - 960 / 540 / 2, 3), round((120 - 100 - 12) / 240, 3)], "a picture and a text at other places: %s" % ask("[lapix.button('Face').x_on_view, lapix.text('Hint').y_on_view]"))
 press("t"); wait(0.1); time_ = ask("lapix.time()"); wait(0.4); expect(ask("lapix.time()") == time_, "everything stands still"); press("x"); wait(0.3); expect(ask("lapix.time()") > time_ + 0.1, "and goes on")
 """), 0)
 

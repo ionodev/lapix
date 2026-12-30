@@ -632,6 +632,12 @@ class World:
         """A table of the best scores, which keeps itself. rows: [(score, name), ...] at first. In the rules: lapix.counter(name).add(score, name), .is_high(score), .ask(score, field)"""
         self._control(name, "best", x, y, width, height, shown, rows=[tuple(row) for row in rows], count=count)
 
+    def add_picture(self, name, x, y, width, height, picture, shown=True):
+        """A picture on the screen, in pixels of a picture 240 high as add_textbox(). In the rules: lapix.button(name).picture = "art/two.png", .show(), .hide() and .put(x, y)"""
+        wide = 240 * self.frame.size[0] / self.frame.size[1]
+        self.add_panel(name, (x + width / 2 - wide / 2) / 240, (120 - y - height / 2) / 240, width / 240, height / 240, picture)
+        self._panels.append("lapix._start_picture(%r, %r, %r, %r)" % (name, width, height, shown))
+
     def add_menu(self, name, x, y, width, height, tab=None):
         """A menu, for pauses and settings. Give it one line for the title and one for each row. While it is open, the world is
         darker and the player stands still. In the rules: lapix.menu(name).open(title, rows), .close() and .is_open."""
