@@ -1,6 +1,8 @@
 // The 3D frame editor.
-import {$, rolled, ask, check, choose, colour, copy, copy_reference, reference_button, edit_button, new_picture, open_code, open_file, send, el, field, file, hex, many, number, picture_address, round, session, tell, text, typing, Work} from "/static/common.js";
+import {$, panel, rolled, ask, check, choose, colour, copy, copy_reference, reference_button, edit_button, new_picture, open_code, open_file, send, el, field, file, hex, many, number, picture_address, round, session, tell, text, typing, Work} from "/static/common.js";
 import {Renderer, View, SIDES, add, angles, around, cross, dot, hit, long, place, row_times, rows_times, sub, times, transform, turning, unit} from "/static/view3d.js";
+import {menu} from "/static/menu.js";
+import {badge} from "/static/badge.js";
 
 const AXES = ["#f06a5a", "#7ccf5a", "#5aa0f0"], ICONS = {light: "💡", marker: "◆", particles: "✨", text: "T", camera: "🎥"};
 const NAMES = {box: "Box", sphere: "Ball", cylinder: "Cylinder", cone: "Cone", ground: "Ground", terrain: "Landscape", water: "Water", billboard: "Billboard", light: "Lamp", particles: "Particles", text: "Text", marker: "Marker"};
@@ -13,7 +15,7 @@ $("title").textContent = file; $("title").title = file;
 const kinds = start.kinds;
 let chosen = [], tab = "chosen", tool = "move", placing = null, ghost = null, mouse = [0, 0], over = null, held = new Set(), looking = false, drag = null, filter = "", stale = true, speed = 60, picked_material = "";
 const spaces = new View("3d"), flat = new View("top");
-let layout = "both";
+let layout = "both"; const beside = panel("right");
 const scene = $("scene"), canvas = $("over"), pen = canvas.getContext("2d");
 const renderer = new Renderer(scene, fresh => { stale = true; if (fresh && focus_later) { const f = focus_later; focus_later = null; f(); } });
 let focus_later = null;
@@ -327,7 +329,7 @@ canvas.onpointermove = e => {
 };
 canvas.onpointerup = canvas.onpointercancel = e => {
   const was = drag; drag = null; looking = false; stale = true; if (!was) return;
-  if (was.kind === "look") { canvas.style.cursor = "default"; if (was.moved >= 4) return; if (was.button === 2 && placing) stop_placing(); if (!was.button) { chosen = was.click === null ? [] : [was.click]; tab = "chosen"; refresh(); } return; }
+  if (was.kind === "look") { canvas.style.cursor = "default"; if (was.moved >= 4) return; if (was.button === 2) { if (placing) stop_placing(); else { const found = under(was.view, ...where(e)); if (found && (found.icon || !fixed(found.n)) && !chosen.includes(found.n)) { chosen = [found.n]; tab = "chosen"; refresh(); } object_menu(e); } } if (!was.button) { chosen = was.click === null ? [] : [was.click]; tab = "chosen"; refresh(); } return; }
   if (was.kind === "box") { if (was.click !== null && !was.box) chosen = [...was.before, was.click]; if (was.box || was.click !== null) { tab = "chosen"; refresh(); } return; }
   if (was.moved) work.done();
 };
@@ -349,7 +351,7 @@ addEventListener("keydown", e => {
   const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey;
   if (ctrl) {
     if (k === "d") { e.preventDefault(); duplicate(); } else if (k === "a") { e.preventDefault(); chosen = data().things.map((_, n) => n).filter(n => !fixed(n)); refresh(); }
-    else if (k === "c") clip = chosen.filter(n => n !== CAMERA).map(n => copy([name_of(n), object(n), thing(n)]));
+    else if (k === "c") keep(); else if (k === "x") { keep(); remove(); } else if (k === "i") { e.preventDefault(); insert_object(); }
     else if (k === "v") paste();
     return;
   }
@@ -419,32 +421,60 @@ function refresh() {
   if (placing?.object.material && !(placing.object.material in data().materials)) placing.object.material = "";
   page?.buttons(); stale = true; left(); right();
   document.querySelectorAll("[data-tool]").forEach(b => b.classList.toggle("on", b.dataset.tool === tool)); document.querySelectorAll("[data-views]").forEach(b => b.classList.toggle("on", b.dataset.views === layout));
+  small_picture(); if (chosen.length || !placing) parent.shell?.workspace.chose(file, tab === "world" || !chosen.length ? "" : name_of(chosen[0]));
   $("flat_side").hidden = layout === "3d"; $("flat_side").style.left = layout === "both" ? "calc(50% + 8px)" : "8px";
 }
 const button = (name, act, _ = "", more = {}) => el("button", {textContent: name, onclick: act, ...more});
 
 function left() {
-  const side = $("left"), top = side.scrollTop, counts = {}; data().things.forEach(t => counts[t.object] = (counts[t.object] || 0) + 1);
-  const kinds_ = el("div", {className: "tiles"}, ...Object.keys(NAMES).map(kind => button(NAMES[kind], () => new_object(kind), "", {className: placing?.object.kind === kind && !(placing.name in data().objects) ? "on" : ""})));
-  const placeable = new Set(Object.values(data().objects).filter(o => o.fixed).map(o => o.file));
-  const models = start.models.length ? el("div", {className: "list models"}, ...start.models.filter(path => !placeable.has(path)).map(path => el("div", {className: "row" + (placing?.object.file === path ? " on" : "")},
-    button(path.split("/").at(-1), () => new_object("model", {file: path}, path.split("/").at(-1).replace(/\.[^.]*$/, "")), path)))) : null;
-  const search = el("input", {type: "search", placeholder: "Find", value: filter, "aria-label": "Find an object", style: "width: 100%", oninput() { filter = this.value; left(); const box = side.querySelector("input"); box.focus(); box.setSelectionRange(filter.length, filter.length); }});
-  const on = new Set(chosen.map(name_of)), objects = el("div", {className: "list"}, ...Object.entries(data().objects).filter(([name, o]) => !o.fixed && name.toLowerCase().includes(filter.toLowerCase())).map(([name, o]) =>
-    el("div", {className: "row" + (on.has(name) || placing?.name === name ? " on" : "")}, button(name + (counts[name] === 1 ? "" : `  ×${counts[name] || 0}`), () => {
-      placing = ghost = null; chosen = data().things.flatMap((t, n) => t.object === name ? [n] : []); tab = "chosen"; if (!chosen.length) begin(name, o); else refresh(); }, "Choose every " + name),
-      button("+", () => begin(name, o), "Place another " + name, {"aria-label": "Place another " + name}))));
-  const camera = el("div", {className: "row" + (on.has("Camera") && chosen[0] === CAMERA ? " on" : "")}, button("Camera (the start)", () => { placing = ghost = null; chosen = [CAMERA]; tab = "chosen"; refresh(); }));
-  side.replaceChildren(el("h2", {textContent: "Add"}), kinds_, el("h2", {}, "Models", button("Library", () => open_file("library"), "Every model and picture of the game, large"), button("↻", files_again, "Look for new files", {"aria-label": "Look for new files"})), models ?? "", el("h2", {textContent: "In this level"}), search, camera, objects);
-  side.scrollTop = top;
+  const side = $("left"), list = side.querySelector(".objects"), top = list?.scrollTop ?? 0, counts = {}; data().things.forEach(t => counts[t.object] = (counts[t.object] || 0) + 1);
+  const search = el("input", {type: "search", placeholder: "Find", value: filter, "aria-label": "Find an object", oninput() { filter = this.value; left(); const box = side.querySelector("input"); box.focus(); box.setSelectionRange(filter.length, filter.length); }}), on = new Set(chosen.map(name_of));
+  const one = (name, kind, act, more, place = null) => el("button", {type: "button", className: on.has(name) || placing?.name === name ? "on" : "", onclick: act, oncontextmenu: more, onpointerdown: place && (e => carry(e, place)), "aria-label": name}, badge({kind}), el("span", {textContent: name + ((counts[name] ?? 1) === 1 ? "" : ` ×${counts[name]}`)}));
+  const known = Object.entries(data().objects).filter(([name, o]) => !o.fixed && name.toLowerCase().includes(filter.toLowerCase())).map(([name, o]) => one(name, o.kind, () => { choose_object(name); if (!chosen.length) begin(name, o); }, e => { choose_object(name); object_menu(e); }, () => begin(name, o)));
+  side.replaceChildren(button("Insert object", insert_object, "", {id: "insert", className: "on"}), search, el("div", {className: "objects"}, one("Camera", "camera", () => { placing = ghost = null; chosen = [CAMERA]; tab = "chosen"; refresh(); }, e => e.preventDefault()), ...known), button("Library", () => open_file("library"))); side.querySelector(".objects").scrollTop = top;
+}
+function choose_object(name) { placing = ghost = null; chosen = data().things.flatMap((t, n) => t.object === name ? [n] : []); tab = "chosen"; refresh(); }
+// Dragged from the list into the frame: another one of the same object
+function carry(e, place) {
+  if (e.button) return; const [x, y] = [e.clientX, e.clientY]; let begun = false;
+  const move = m => { if (!begun && Math.hypot(m.clientX - x, m.clientY - y) > 8) { begun = true; place(); } if (begun) { mouse = where(m); show_ghost(m.ctrlKey); } }, up = m => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); if (!begun) return; const r = canvas.getBoundingClientRect(); mouse = where(m); if (m.clientX > r.left && m.clientX < r.right && m.clientY > r.top && m.clientY < r.bottom) { show_ghost(m.ctrlKey); put(false); } else stop_placing(); };
+  addEventListener("pointermove", move); addEventListener("pointerup", up);
+}
+// Choose what it is, and then click where it goes
+function insert_object() {
+  const box = $("insert_box"), placeable = new Set(Object.values(data().objects).filter(o => o.fixed).map(o => o.file)), search = el("input", {type: "search", "aria-label": "Find"}), found = el("div", {id: "kinds", className: "objects"});
+  const all = [...Object.entries(NAMES).map(([kind, name]) => ({kind, name, act: () => new_object(kind)})), ...start.models.filter(path => !placeable.has(path)).map(path => { const name = path.split("/").at(-1).replace(/\.[^.]*$/, ""); return {kind: "model", name, act: () => new_object("model", {file: path}, name)}; })];
+  const show = () => { const parts = search.value.toLowerCase().split(/\s+/); found.replaceChildren(...all.filter(o => parts.every(p => o.name.toLowerCase().includes(p))).slice(0, 400).map(o => button("", () => { box.close(); o.act(); }, "", {type: "button"})).map((b, n, made) => b)); [...found.children].forEach((b, n) => { const o = all.filter(o => parts.every(p => o.name.toLowerCase().includes(p)))[n]; b.append(badge(o), el("span", {textContent: o.name})); }); };
+  search.oninput = show; box.replaceChildren(el("h2", {textContent: "New object"}), el("form", {onsubmit(e) { e.preventDefault(); found.querySelector("button")?.click(); }}, search), found, el("footer", {}, button("New picture", async () => { box.close(); await new_picture("pictures/new", {size: [64, 64]}); }), button("Cancel", () => box.close()))); show(); box.showModal(); search.focus();
+}
+function clone() {                                      // New objects with settings of their own
+  const from = chosen.filter(n => n !== CAMERA); if (!from.length) return; const step = snap() || 5, called = {};
+  for (const n of from) { const name = name_of(n); if (!(name in called)) { called[name] = free_name(name, data().objects); data().objects[called[name]] = copy(object(n)); } }
+  chosen = from.map(n => data().things.push({...copy(thing(n)), object: called[name_of(n)], at: add(thing(n).at, [step, 0, 0]), id: new_id()}) - 1); work.done();
+}
+const keep = () => clip = chosen.filter(n => n !== CAMERA).map(n => copy([name_of(n), object(n), thing(n)]));
+function remove_object(name) { data().things = data().things.filter(t => t.object !== name); delete data().objects[name]; chosen = []; work.done(); }
+function object_menu(e) {
+  const some = chosen.some(n => n !== CAMERA);
+  menu(e, [{label: "Insert object", act: insert_object}, null, {label: "Duplicate", off: !some, act: duplicate}, {label: "Clone", off: !some, act: clone}, null, {label: "Cut", off: !some, act() { keep(); remove(); }}, {label: "Copy", off: !some, act: keep}, {label: "Paste", off: !clip.length, act: paste}, {label: "Delete", off: !some, act: remove}, null, {label: "To the ground", off: !some, act: drop}, {label: "Center", act: focus}, {label: "Select all", act() { chosen = data().things.map((_, n) => n).filter(n => !fixed(n)); refresh(); }}]);
+}
+// What the start of the frame looks like, for the storyboard
+let small_soon = 0;
+function small_picture() {
+  clearTimeout(small_soon); small_soon = setTimeout(() => {
+    if (!canvas.clientWidth || drag) return; const w = scene.width, h = scene.height, view = new View("3d"), ratio = scene.width / canvas.clientWidth; view.at = [...data().camera.at]; view.turned = [...data().camera.turned]; view.rect = [0, 0, 320 / ratio, 180 / ratio]; if (w < 320 || h < 180) return;
+    view.setup(data().world.far); renderer.start(view, data().world, false); const lamps = data().things.filter(t => data().objects[t.object].kind === "light").map(t => ({at: t.at, ...data().objects[t.object]}));
+    renderer.surfaces(data().things.flatMap(t => { const o = data().objects[t.object], mesh = has_shape(o) && renderer.mesh(o); return mesh ? [{mesh, matrix: matrix_of(t, o, view), material: data().materials[o.material], light: t.light, mark: null}] : []; }), lamps);
+    const small = el("canvas", {width: 320, height: 180}); small.getContext("2d").drawImage(scene, 0, 0, 320, 180, 0, 0, 320, 180); stale = true; const picture = small.toDataURL("image/jpeg", .8); send("small_picture", {file, picture}).then(() => parent.shell?.workspace.new_picture(file, picture)).catch(() => {});
+  }, 900);
 }
 async function files_again() { Object.assign(start, await ask("files")); refresh(); }
 
 let numbers = () => {};                                // Shows new numbers while something is dragged
 function show_numbers() { numbers(); }
 function right() {
-  const side = $("right"), top = side.scrollTop;
-  const tabs = el("div", {className: "tabs"}, ...[["chosen", "Chosen"], ["materials", "Materials"], ["world", "World"]].map(([id, name]) => button(name, () => { tab = id; refresh(); }, "", {className: tab === id ? "on" : ""})));
+  const side = beside, top = side.scrollTop;
+  const tabs = el("div", {className: "tabs"}, ...[["chosen", "Object"], ["materials", "Materials"], ["world", "Frame"]].map(([id, name]) => button(name, () => { tab = id; refresh(); }, "", {className: tab === id ? "on" : ""})));
   const lost = data().replaced || [], says = v => v === null ? "removed" : Array.isArray(v) ? v.map(x => round(x, 1)).join(", ") : typeof v === "object" ? "changed" : String(v);
   const news = lost.length ? [el("h2", {textContent: "Your changes that gave way"}), el("div", {className: "list models"}, ...lost.map(r => el("div", {className: "row"},
     button(`${r.name}${r.setting ? " " + r.setting : ""}: ${says(r.yours)} → ${says(r.now)}`, () => { const n = data().things.findIndex(t => t.id === r.name); if (n >= 0) { chosen = [n]; tab = "chosen"; refresh(); focus(); } })))), button("Clear this list", () => { delete data().replaced; work.done(); })] : [];
@@ -493,9 +523,9 @@ function chosen_panel() {
     if ("solid" in o) made.push(field("Solid", choose(o.solid, [["still", "Yes, it stays there"], ["moves", "Yes, Python moves it"], ["", "No"]], v => { o.solid = v; work.done(); }, "Solid"), "What the player walks on and bumps into. What moves counts as a box"));
   } else made.push(el("h2", {textContent: `${chosen.length} things`}), el("p", {className: "quiet", textContent: names.slice(0, 12).join(", ")}));
   if (chosen.length === 1) made.push(...place_panel(chosen[0]));
-  made.push(el("h2", {textContent: "Do"}), el("div", {className: "buttons"}, button("Copy", duplicate, "Ctrl+D"), button("To the ground", drop, "End"), button("Go there", focus, "F"), button("Remove", remove, "Delete")),
+  made.push(el("h2", {textContent: "Do"}), el("div", {className: "buttons"}, button("Duplicate", duplicate, "Ctrl+D"), button("Clone", clone), button("To the ground", drop, "End"), button("Center", focus, "F"), button("Delete", remove, "Delete")),
     el("div", {className: "buttons"}, reference_button(refer, chosen.length === 1 ? "What this is, where it stands, and the code that has to do with it." : "This area and what is in it.")));
-  if (one && chosen.length === places) made.push(el("div", {className: "buttons"}, button("Remove the object", () => { data().things = data().things.filter(t => t.object !== name); delete data().objects[name]; chosen = []; work.done(); }, "Also from the list on the left")));
+  if (one && chosen.length === places) made.push(el("div", {className: "buttons"}, button("Delete the object", () => remove_object(name))));
   return made;
 }
 function place_panel(n) {
@@ -538,7 +568,7 @@ function materials_panel() {
 }
 function world_panel() {
   const w = data().world;
-  return [el("h2", {textContent: "World"}), setting(w, "background"), setting(w, "ambient"), file_choice(w, "sky", start.pictures, "Sky", "None"),
+  return [el("h2", {textContent: "Frame"}), setting(w, "background"), setting(w, "ambient"), file_choice(w, "sky", start.pictures, "Sky", "None"),
     field("Fog", check(!!w.fog, on => { w.fog = on ? [100, 600] : null; work.done(); }, "Fog")), w.fog && field("From, to", many(w.fog, live(() => {}), {label: "Fog", names: ["from", "to"], step: 10, low: 0})),
     setting(w, "far", {low: 50, step: 50}), field("Smooth edges", choose(w.smooth_edges, [0, 2, 4, 6, 8], v => { w.smooth_edges = v; work.done(); }, "Smooth edges"))];
 }
@@ -555,4 +585,6 @@ new ResizeObserver(() => stale = true).observe($("stage"));
 spaces.turned = [-15, data().camera.turned[1]]; { const a = spaces.turned[1] * Math.PI / 180; spaces.at = add(data().camera.at, [-40 * Math.sin(a), 40, -40 * Math.cos(a)]); }
 flat.middle = [...data().camera.at]; flat.size = 400;
 refresh(); requestAnimationFrame(tick); look_again();
+Object.assign(window.page, {panel: beside, choose(name, center = false) { choose_object(name); if (center && chosen.length) focus(); }, world() { placing = ghost = null; chosen = []; tab = "world"; refresh(); },
+  act(what, name) { choose_object(name); if (what === "clone") clone(); else remove_object(name); }});
 window.editor = {refer, work, renderer, spaces, flat, box_of, get chosen() { return chosen; }, set chosen(v) { chosen = v; refresh(); }};       // For tests

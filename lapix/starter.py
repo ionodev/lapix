@@ -3,7 +3,7 @@ import os
 import shlex
 import shutil
 
-from . import frame3d
+from . import frame3d, project
 
 STARTER = '''"""A small game: walk with W A S D and the mouse, and collect the lights."""
 from lapix import *
@@ -12,6 +12,15 @@ game = Game({name!r}, 960, {high}{look})
 world = game.open_frame("levels/start.frame3d")            # Made in the editor: lapix edit
 {rules}
 
+if __name__ == "__main__":
+    game.run()
+'''
+
+OPENS = '''"""A small game: walk with W A S D and the mouse, and collect the lights."""
+from lapix import *
+
+game = open_game("game.lapix")                             # Its frames and their events, made in the editor: lapix edit
+{rules}
 if __name__ == "__main__":
     game.run()
 '''
@@ -89,7 +98,9 @@ def make(folder, events=False, ps1=False):
     os.makedirs(folder, exist_ok=True)
     name = os.path.basename(os.path.abspath(folder))
     os.makedirs(os.path.join(folder, "levels"), exist_ok=True)
-    for file, text in ("game.py", script(name, events, ps1)), ("rules.events", lists.text(EVENTS)) if events else ("rules.py", RULES), ("levels/start.frame3d", frame3d.text(LEVEL)), ("AGENTS.md", guide()):
+    whole = project.text({"name": name, "window": [960, 720 if ps1 else 540], "look": "ps1" if ps1 else "plain", "frames": [{"file": "levels/start.frame3d", "title": "Start", "events": ["rules.events"] if events else []}]})
+    opens = OPENS.format(rules="" if events else "world = game.worlds[0]                                      # Of the first frame\n%s\n" % IN_PYTHON)
+    for file, text in ("game.py", opens), ("game.lapix", whole), ("rules.events", lists.text(EVENTS)) if events else ("rules.py", RULES), ("levels/start.frame3d", frame3d.text(LEVEL)), ("AGENTS.md", guide()):
         with open(os.path.join(folder, file), "x", encoding="utf-8") as made:
             made.write(text)
     return os.path.join(folder, "game.py")

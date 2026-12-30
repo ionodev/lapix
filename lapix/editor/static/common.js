@@ -45,6 +45,9 @@ export function tell(text, bad = false) {
   setTimeout(() => mine.remove(), bad ? 7000 : 2500);
 }
 
+// The properties of what is chosen stand in the window beside the editors, so a page gives its panel away. alone: it stays where it is
+export function panel(id) { const mine = $(id); if (alone) return mine; mine.remove(); document.body.classList.add("docked"); return el("div", {className: "hosted"}); }
+
 // Copies what an object, an area, a mistake or some code is and where, to paste it where you talk with Claude. references.py makes the text
 export async function copy_reference(what, given = {}) {
   try {
@@ -102,11 +105,11 @@ export function number(value, change, {step = 1, low = -Infinity, high = Infinit
     }
   };
   box.onpointerdown = e => {
-    if (document.activeElement === box || e.button) return;
+    const window_ = box.ownerDocument.defaultView; if (box.ownerDocument.activeElement === box || e.button) return;
     const x = e.clientX, from = read() ?? value; let moved = false;
     const move = m => { if (!moved && Math.abs(m.clientX - x) < 4) return; moved = true; value = fit(from + Math.round((m.clientX - x) / 4) * step); box.value = value; change(value, false); };
-    const up = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); if (moved) { box.blur(); change(value, true); } else box.select(); };
-    addEventListener("pointermove", move); addEventListener("pointerup", up);
+    const up = () => { window_.removeEventListener("pointermove", move); window_.removeEventListener("pointerup", up); if (moved) { box.blur(); change(value, true); } else box.select(); };
+    window_.addEventListener("pointermove", move); window_.addEventListener("pointerup", up);
   };
   return box;
 }
@@ -127,7 +130,8 @@ export const choose = (value, options, change, label = "") => {
 };
 export const field = (name, box) => el("label", {className: "field"}, el("span", {textContent: name}), box);
 
-export const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) && document.activeElement.type !== "checkbox";
+const in_dock = () => !alone && file && parent.document.getElementById("dock")?.contains(parent.document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(parent.document.activeElement.tagName) && parent.document.activeElement.type !== "checkbox";
+export const typing = () => in_dock() || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) && document.activeElement.type !== "checkbox";
 
 // Opens a picture in its own editor, and makes new ones there
 const drawable = path => /\.(png|jpe?g|bmp)$/i.test(path);
@@ -185,7 +189,7 @@ export function session(work, changed, load, pack = data => ({data}), {merge, bu
     else if (!typing() && k === "y") { e.preventDefault(); work.redo(); }
   });
   addEventListener("beforeunload", e => { if (work.dirty) e.preventDefault(); });
-  window.page = {dirty: () => work.dirty, save_all: () => save()};
+  window.page = {dirty: () => work.dirty, save_all: () => save(), undo: () => work.undo(), redo: () => work.redo()};
   setInterval(look, 1200); look(); buttons();
   return {buttons, save};
 }

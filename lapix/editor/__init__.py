@@ -1,5 +1,6 @@
 """The editors: a small web server for this computer only, whose pages open in the browser."""
 import fnmatch
+import hashlib
 import base64
 import http.server
 import io
@@ -8,13 +9,14 @@ import mimetypes
 import os
 import re
 import secrets
+import shutil
 import subprocess
 import sys
 import threading
 import urllib.parse
 import webbrowser
 
-from .. import assets, build, check, debug, events, frame3d, models, monaco, pythons, starter, system, window
+from .. import assets, build, check, debug, events, frame3d, models, monaco, project, pythons, starter, system, window
 from . import code, features, references
 
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
@@ -23,6 +25,7 @@ PICTURES = (".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tga", ".webp")
 SOUNDS = (".wav", ".ogg")
 LEFT_OUT = ("export", "reports", "__pycache__", "node_modules")
 DRAWN = (".png", ".jpg", ".jpeg", ".bmp")                                      # Pictures that can be changed here
+PROJECT = "game.lapix"
 PAGES = {".frame3d": "frame3d.html", ".events": "events.html", **dict.fromkeys(DRAWN, "pictures.html"), **dict.fromkeys(code.TEXTS, "code.html")}
 
 
@@ -127,6 +130,81 @@ class Editor:
         found["models"] = [path for path in found["models"] if not any(fnmatch.fnmatchcase(path, one) for one in hidden)]
         return {**found, "name": os.path.basename(self.folder)}
 
+    # -- The application and its frames: see lapix/project.py
+    def get_project(self):
+        """The application with its frames, and what is in each of them. Of a game without game.lapix: what its levels say. {"made": False} then."""
+        made = os.path.isfile(self.path(PROJECT))
+        files, lists = self.files(), {}
+        if made:
+            data = project.load(self.path(PROJECT))
+        else:
+            scripts = code.Project(self).scripts()
+            in_order = [path for text in scripts.values() for path in re.findall(r"open_frame\(\s*[\"']([^\"']+)[\"']", text)]
+            frames = [path for path in dict.fromkeys([*in_order, *files["frames"]]) if path in files["frames"]]
+            data = {**project.WHOLE, "name": os.path.basename(self.folder), "frames": [{**project.FRAME, "file": path, "title": project.name_of(path)} for path in frames], "events": files["events"]}
+        for frame in data["frames"]:
+            try:
+                with open(self.path(frame["file"]), encoding="utf-8") as opened:
+                    lists[frame["file"]] = [{"name": name, "kind": one.get("kind", "box")} for name, one in (json.load(opened).get("objects") or {}).items() if not one.get("fixed")]
+            except (OSError, ValueError, AttributeError):
+                lists[frame["file"]] = []
+        taken = {path for frame in data["frames"] for path in (frame["file"], *frame["events"])} | set(data["events"])
+        return {"made": made, "data": data, "changed": self.changed(PROJECT), "objects": lists, "loose": [path for path in [*files["frames"], *files["events"]] if path not in taken]}
+
+    def do_save_project(self, data, changed=None):
+        if changed is not None and self.changed(PROJECT) != changed:
+            return {"conflict": True}
+        build.replace(self.path(PROJECT), project.text(data).encode())
+        return {"changed": self.changed(PROJECT)}
+
+    def do_new_frame(self, title, like=""):
+        """A frame with an event list of its own, at the end. like: the file of a frame to copy."""
+        data = project.load(self.path(PROJECT))
+        old = next((frame for frame in data["frames"] if frame["file"] == like), None)
+        name = project.file_name(title, {project.name_of(path) for kind in ("frames", "events") for path in self.files()[kind]})
+        os.makedirs(self.path("levels"), exist_ok=True)
+        made = {**(old or project.FRAME), "title": title, "file": "levels/%s.frame3d" % name, "events": []}
+        if old:
+            shutil.copyfile(self.path(old["file"]), self.path(made["file"]))
+        else:
+            with open(self.path(made["file"]), "x", encoding="utf-8") as file:
+                file.write(frame3d.text(frame3d.new()))
+        for number, path in enumerate(old["events"] if old else [""]):
+            to = "levels/%s%s.events" % (name, "_%d" % (number + 1) if number else "")
+            with open(self.path(to), "x", encoding="utf-8") as file:
+                file.write(events.text(events.load(self.path(path)) if path else events.new()))
+            made["events"].append(to)
+        data["frames"].insert(data["frames"].index(old) + 1 if old else len(data["frames"]), made)
+        build.replace(self.path(PROJECT), project.text(data).encode())
+        return {"file": made["file"]}
+
+    def _small(self, file):
+        return os.path.join(system.CACHE, "frames", hashlib.sha256(self.path(file).encode()).hexdigest()[:20] + ".jpg")
+
+    def do_small_picture(self, file, picture):
+        """What a frame looks like, for the storyboard: a JPEG in base64."""
+        self.level(file)
+        os.makedirs(os.path.dirname(self._small(file)), exist_ok=True)
+        build.replace(self._small(file), base64.b64decode(picture.split(",", 1)[-1]))
+        return {}
+
+    def get_small_picture(self, file):
+        self.level(file)
+        try:
+            with open(self._small(file), "rb") as opened:
+                return {"picture": "data:image/jpeg;base64," + base64.b64encode(opened.read()).decode()}
+        except OSError:
+            return {"picture": ""}
+
+    def do_check_expression(self, words, data, kind="number", file=""):
+        """What is wrong with a calculation in this event list, or "". kind: "words" for a text with calculations in {}."""
+        try:
+            one = events.Event(self._rules(data, file), 0, [take for _, event, _ in events.numbered(data["events"]) for take in event.get("takes", ())])
+            one.words(words) if kind == "words" else one.number_(words)
+        except (events.EventError, IndexError, AttributeError) as problem:
+            return {"problem": problem.args[0]}
+        return {"problem": ""}
+
     def hidden(self):
         """What library.json calls no business of people: scenery that a script makes, and so on."""
         if not os.path.exists(self.path("library.json")):
@@ -144,13 +222,26 @@ class Editor:
             raise ValueError("%s isn't an event list: they end in .events" % file)
         kinds = lambda known: {kind: {"group": group, "words": words, "fields": {name: {"kind": what, "usual": usual} for name, (what, usual) in fields.items()}} for kind, (group, words, fields) in known.items()}
         return {"data": events.load(self.path(file)), "changed": self.changed(file), "conditions": kinds(events.CONDITIONS), "actions": kinds(events.ACTIONS), "keys": sorted(check.keys()), "pad": list(check.pad_buttons()),
-                "ways": list(events.WAYS), "compare": list(events.OPERATORS), "parts": events.PARTS, "functions": list(events.FUNCTIONS), **self.names()}
+                "ways": list(events.WAYS), "compare": list(events.OPERATORS), "parts": events.PARTS, "functions": list(events.FUNCTIONS), "shared": self._shared(file), **self.names(self._frame_of(file))}
 
-    def names(self):
-        """{"things": [...], "materials": [...], "boxes": [...], "levels": [...], "sounds": [...]} of all levels and scripts."""
-        files, project = self.files(), code.Project(self)
+    def _frame_of(self, file):
+        """The frame that an event list belongs to, or None."""
+        if not os.path.isfile(self.path(PROJECT)):
+            return None
+        return next((frame["file"] for frame in project.load(self.path(PROJECT))["frames"] if file in frame["events"]), None)
+
+    def _shared(self, file=""):
+        """The global values of the other event lists."""
+        try:
+            return events.values_of(self.folder, file)
+        except (ValueError, OSError):
+            return {}
+
+    def names(self, only=None):
+        """{"things": [...], "materials": [...], "boxes": [...], "levels": [...], "sounds": [...]} of all levels and scripts. only: of this level and the scripts."""
+        files, scripts = self.files(), code.Project(self)
         materials, boxes, plain, controls, menus = {}, {}, {}, {}, {}
-        for path in files["frames"]:
+        for path in files["frames"] if only is None else [only]:
             try:
                 with open(self.path(path), encoding="utf-8") as file:
                     level = json.load(file)
@@ -158,24 +249,26 @@ class Editor:
                 plain.update(level.get("objects") or {})
             except (OSError, ValueError, AttributeError):
                 continue
-        for text in project.scripts().values():
+        for text in scripts.scripts().values():
             controls.update({name: kind for kind, name in re.findall(r"\.add_(button|field|list)\(\s*[\"']([^\"'\n]+)[\"']", text)})
             menus.update(dict.fromkeys(re.findall(r"\.add_menu\(\s*[\"']([^\"'\n]+)[\"']", text)))
             for method, name in re.findall(r"\.add_(textbox|material|menu|(?!button|field|list)(?!python|events|files|sound|body|panel|fullscreen|reporter)\w+)\(\s*[\"']([^\"'\n]+)[\"']", text):
                 (boxes if method == "textbox" else materials if method == "material" else plain if method != "menu" else {})[name] = None
         return {"things": sorted(plain, key=str.lower), "materials": sorted(materials, key=str.lower), "boxes": sorted(boxes), "levels": files["frames"], "sounds": files["sounds"], "controls": controls, "menus": sorted(menus)}
 
-    def do_read_events(self, data):
+    def do_read_events(self, data, file=""):
         """The Python that events become, and their mistakes: {"python": text, "lines": [number of the event for each line], "mistakes": [[number, message]]}"""
-        names = self.names()
         try:
-            sure = code.Project(self).sure
-            rules = events.Rules(events.complete(data), names["things"] if sure else None, set(names["materials"]) if sure else None, [events.name_of(n) for n in names["levels"]] + self._level_names(), {events.name_of(n) for n in names["sounds"]},
-                                 check.keys(), check.pad_buttons(), names["boxes"], names["controls"], names["menus"])
-            script, lines, mistakes = rules.write()
+            script, lines, mistakes = self._rules(data, file).write()
         except events.EventError as problem:
             return {"python": "", "lines": [], "mistakes": [[problem.number, problem.args[0]]]}
         return {"python": script, "lines": lines, "mistakes": mistakes}
+
+    def _rules(self, data, file=""):
+        frame = file and self._frame_of(file)
+        names, sure = self.names(), code.Project(self).sure
+        return events.Rules(events.complete(data), names["things"] if sure else None, set(names["materials"]) if sure else None, [events.name_of(n) for n in names["levels"]] + self._level_names(), {events.name_of(n) for n in names["sounds"]},
+                            check.keys(), check.pad_buttons(), names["boxes"], names["controls"], names["menus"], self._shared(file), frame and project.name_of(frame))
 
     def _level_names(self):
         return [name for text in code.Project(self).scripts().values() for name in re.findall(r"(?:add_level\(|level=)\s*[\"']([^\"'\n]+)[\"']", text)]
@@ -376,7 +469,7 @@ class Editor:
         """The scripts that make a game."""
         found = []
         for name, text in code.Project(self).scripts().items():
-            if re.search(r"\blapix\b", text) and "Game(" in text:
+            if re.search(r"\blapix\b", text) and re.search(r"\b(Game|open_game)\(", text):
                 found.append(name)
         return {"games": sorted(found, key=lambda name: (name != "game.py", name)), "monaco": monaco.ready(), "web": pythons.ready("web"), "targets": [target for target in build.TARGETS if target == "web" or build.can_make(target)]}
 
@@ -391,9 +484,11 @@ class Editor:
             uses, scripts = re.compile(r"^(import|from) %s\b" % re.escape(os.path.basename(maker.group(1))), re.M), code.Project(self).scripts()
             return [name for name in self.get_games()["games"] if uses.search(scripts[name])]
         found = []
+        if os.path.isfile(self.path(PROJECT)) and any(frame["file"] == file for frame in project.load(self.path(PROJECT))["frames"]):
+            found = [name for name, text in code.Project(self).scripts().items() if "open_game(" in text]
         for name in self.files()["scripts"]:
             with open(self.path(name), encoding="utf-8", errors="replace") as script:
-                if os.path.basename(file) in script.read():
+                if os.path.basename(file) in script.read() and name not in found:
                     found.append(name)
         return found
 
@@ -403,10 +498,11 @@ class Editor:
             raise ValueError("choose what to export for")
         return self._start(["export", self.path(script), *targets])
 
-    def do_play(self, file="", script="", debugging=False):
-        return self._start(["run", *["--debug-editor"] * debugging, self.path(script)] if script else ["try", self.path(file), self.folder], debugging)
+    def do_play(self, file="", script="", debugging=False, frame=""):
+        """frame: the file of the frame to begin with."""
+        return self._start(["run", *["--debug-editor"] * debugging, self.path(script)] if script else ["try", self.path(file), self.folder], debugging, {project.START: project.name_of(frame)} if frame else {})
 
-    def _start(self, words, debugging=False):
+    def _start(self, words, debugging=False, more={}):
         making = self.making
         if making:                                                            # The game needs what the last save changed
             making.join(180)
@@ -416,7 +512,7 @@ class Editor:
             self.lines, self.debugging, self.answers = [], debugging, {}
             self.program = subprocess.Popen([sys.executable, "-u", "-m", "lapix", *words], cwd=self.folder, stdin=subprocess.PIPE if debugging else subprocess.DEVNULL,
                                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", **system.apart(),
-                                            env={**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONPATH": os.pathsep.join([build.ROOT, os.environ.get("PYTHONPATH", "")]).rstrip(os.pathsep)})
+                                            env={**os.environ, **more, "PYTHONIOENCODING": "utf-8", "PYTHONPATH": os.pathsep.join([build.ROOT, os.environ.get("PYTHONPATH", "")]).rstrip(os.pathsep)})
         threading.Thread(target=self._listen, args=(self.program,), daemon=True).start()
         return {}
 
@@ -495,7 +591,7 @@ def _is_game(folder):
             if name.endswith(".py"):
                 with open(os.path.join(folder, name), encoding="utf-8", errors="replace") as file:
                     text = file.read(1 << 18)
-                if re.search(r"\blapix\b", text) and "Game(" in text:
+                if re.search(r"\blapix\b", text) and re.search(r"\b(Game|open_game)\(", text):
                     return True
     except OSError:
         pass

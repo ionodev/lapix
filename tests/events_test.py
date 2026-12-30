@@ -118,7 +118,7 @@ class Game(unittest.TestCase):
     def test_starter(self):
         place = os.path.join(tempfile.mkdtemp(), "g")
         subprocess.run([LAPIX, "new", "--events", place], check=True, capture_output=True)
-        self.assertEqual(sorted(os.listdir(place)), ["AGENTS.md", "game.py", "levels", "rules.events"])
+        self.assertEqual(sorted(os.listdir(place)), ["AGENTS.md", "game.lapix", "game.py", "levels", "rules.events"])
         done = subprocess.run([LAPIX, "check", place + "/game.py"], capture_output=True, text=True)
         self.assertEqual(done.stdout, "No mistakes found\n")
 

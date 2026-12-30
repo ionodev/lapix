@@ -1,6 +1,7 @@
 // The window: which game, what is open, and playing it. Each file is edited in a page of its own inside it.
 import {$, ask, send, el, picture_address, tell, page_address, words, key} from "/static/common.js";
 import * as playing from "/static/play.js";
+import * as workspace from "/static/workspace.js";
 
 const tabs = new Map(); let shown = "", game = null, start = null, known = {frames: [], events: [], scripts: [], pictures: [], texts: []}, games = {games: []}, chosen = "", fits = {};      // file, or "code" for all the code: {name, page}
 const is_code = file => /\.(py|txt|md|json|toml|ini|cfg|csv|wgsl)$/i.test(file), is_level = file => file.endsWith(".frame3d"), short = file => file.split("/").at(-1);
@@ -9,22 +10,23 @@ const inside = tab => tab.page.contentWindow, dirty = tab => !!inside(tab)?.page
 // --- Tabs ---------------------------------------------------------------------------
 function draw() {
   const one = (id, name, tab) => el("div", {className: id === shown ? "on" : ""}, el("button", {textContent: (tab && dirty(tab) ? "• " : "") + name, onclick() { show(id); }}), tab ? el("button", {className: "close", textContent: "×", "aria-label": "Close " + name, onclick() { close(id); }}) : null);
-  const now = [one("", game?.name ?? "Lapix"), ...[...tabs].map(([id, tab]) => one(id, tab.name, tab))], box = $("tabs"), text = now.map(n => n.outerHTML).join();
+  const now = [one("", game?.name ?? "Lapix"), ...[...tabs].filter(([id, tab]) => !tab.quiet || dirty(tab)).map(([id, tab]) => one(id, tab.name, tab))], box = $("tabs"), text = now.map(n => n.outerHTML).join();
   if (box.dataset.now !== text) { box.dataset.now = text; box.replaceChildren(...now); box.querySelector(".on")?.scrollIntoView({block: "nearest", inline: "nearest"}); }
 }
 export function show(id) {
-  shown = tabs.has(id) ? id : ""; $("home").hidden = !!shown; for (const [other, tab] of tabs) tab.page.hidden = other !== shown;
-  draw(); choices(); if (shown) inside(tabs.get(shown)).focus(); else refresh();
+  shown = tabs.has(id) ? id : ""; if (shown) tabs.get(shown).quiet = false; $("home").hidden = !!shown; for (const [other, tab] of tabs) tab.page.hidden = other !== shown;
+  draw(); choices(); if (shown) inside(tabs.get(shown)).focus(); else refresh(); workspace.shown(shown);
 }
 export function close(id) {
   const tab = tabs.get(id); if (!tab || dirty(tab) && !confirm(`${tab.name} has changes that aren't saved. Close it without them?`)) return;
-  const all = [...tabs.keys()], at = all.indexOf(id); tab.page.remove(); tabs.delete(id); if (id === shown) show(all[at + 1] || all[at - 1] || ""); else draw();
+  const all = [...tabs.keys()].filter(k => !tabs.get(k).quiet || k === id), at = all.indexOf(id); tab.page.remove(); tabs.delete(id); if (id === shown) show(all[at + 1] || all[at - 1] || ""); else draw();
 }
-export function open_file(file, line = 0) {
+// quiet: only its page is needed, for the properties of something
+export function open_file(file, line = 0, quiet = false) {
   const id = is_code(file) ? "code" : file;
-  if (tabs.has(id)) { if (id === "code" || line) inside(tabs.get(id)).page?.go?.(file, line); return show(id); }
+  if (quiet && tabs.has(id)) return; if (tabs.has(id)) { if (id === "code" || line) inside(tabs.get(id)).page?.go?.(file, line); return show(id); }
   const page = el("iframe", {src: page_address(file) + (line ? "&line=" + line : ""), title: file, allow: "clipboard-read; clipboard-write"});
-  page.onload = () => { if (shown === id) page.contentWindow.focus(); }; tabs.set(id, {name: id === "code" ? "Code" : file === "library" ? "Library" : short(file), page}); $("pages").append(page); show(id);
+  page.onload = () => { if (shown === id) page.contentWindow.focus(); }; tabs.set(id, {quiet, name: id === "code" ? "Code" : file === "library" ? "Library" : short(file), page}); page.hidden = quiet; $("pages").append(page); if (!quiet) show(id);
 }
 async function save_all() { for (const tab of tabs.values()) if (dirty(tab) && await inside(tab).page.save_all() === false) return false; return true; }
 
@@ -32,16 +34,17 @@ async function save_all() { for (const tab of tabs.values()) if (dirty(tab) && a
 const button = (textContent, onclick, more = {}) => el("button", {textContent, onclick, ...more});
 const row = file => el("button", {onclick() { open_file(file); }}, short(file), file.includes("/") ? el("span", {textContent: file.slice(0, file.lastIndexOf("/"))}) : null);
 const section = (name, act, ...inside) => el("section", {}, el("h2", {}, name, act), ...inside);
+const loose = end => (workspace.the_app()?.loose ?? []).filter(f => f.endsWith(end));
 async function refresh() {
   if (!game) return;
   try { [known, games] = [await ask("files"), await ask("games")]; } catch (problem) { return tell(problem.message, true); }
-  game.name = document.title = known.name; draw(); choices(); if (shown) return;
+  game.name = document.title = known.name; draw(); choices(); await workspace.look(); if (shown) return;
   const home = el("div", {}, el("header", {}, el("h1", {textContent: known.name}), el("span", {className: "gap"}), button("Library", () => open_file("library")), button("Show folder", () => send("show_folder").catch(p => tell(p.message, true))), button("Games", start_page)),
-    section("Levels", button("New", () => make("New level", "levels/new", ".frame3d", file => send("new", {file}))), el("div", {className: "files"}, ...known.frames.map(row))),
-    section("Events", button("New", () => make("New events", "more", ".events", file => send("new", {file}))), el("div", {className: "files"}, ...known.events.map(row))),
+    el("section", {id: "story", "aria-label": "Storyboard"}), loose(".frame3d").length ? section("Other frames", null, el("div", {className: "files"}, ...loose(".frame3d").map(row))) : null,
+    section("Other events", button("New", () => make("New events", "more", ".events", file => send("new", {file}))), el("div", {className: "files"}, ...loose(".events").map(row))),
     section("Code", button("New", () => make("New file", "rules.py", "", file => send("save_text", {file, text: "", changed: ""}).then(a => a.json()).then(made => { if (made.conflict) throw new Error(`${file} is there already`); }))), el("div", {className: "files"}, ...[...known.scripts, ...known.texts].map(row))),
     section("Pictures", button("New", () => make("New picture", "pictures/new", ".png", file => send("new", {file}))), el("div", {className: "pictures"}, ...known.pictures.slice(0, 400).map(file => el("button", {onclick() { open_file(file); }}, el("img", {src: picture_address(file), loading: "lazy", alt: ""}), short(file))))));
-  const text = home.outerHTML, box = $("home"), top = box.scrollTop; if (box.dataset.now !== text) { box.dataset.now = text; box.replaceChildren(home); box.scrollTop = top; }
+  const text = home.outerHTML, box = $("home"), top = box.scrollTop; if (box.dataset.now !== text) { box.dataset.now = text; box.replaceChildren(home); box.scrollTop = top; workspace.storyboard(); }
 }
 
 // --- Dialogs -----------------------------------------------------------------------------
@@ -114,15 +117,18 @@ const marked = () => { for (const tab of tabs.values()) inside(tab)?.page?.marks
 function pressed(e) {
   if (!game) return; const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey; let act = null;
   if (k === "f5") act = () => playing.play(); else if (k === "f6") act = () => playing.play(true); else if (ctrl && k === "p") act = find_file; else if (ctrl && k === "w" && shown) act = () => close(shown);
-  else if (ctrl && k === "s" && (e.shiftKey || !shown)) act = save_all; else if (ctrl && k === "tab") act = () => { const all = ["", ...tabs.keys()]; show(all.at((all.indexOf(shown) + (e.shiftKey ? -1 : 1)) % all.length)); };
+  else if (ctrl && k === "s" && (e.shiftKey || !shown || $("dock").contains(document.activeElement))) act = () => { document.activeElement?.blur(); save_all(); };
+  else if (ctrl && (k === "z" || k === "y") && $("dock").contains(document.activeElement) && !/^(text|search)$/.test(document.activeElement.type)) act = () => { const from = tabs.get(shown) && inside(tabs.get(shown)).page; k === "y" || e.shiftKey ? from?.redo?.() : from?.undo?.(); }; else if (ctrl && k === "tab") act = () => { const all = ["", ...tabs.keys()]; show(all.at((all.indexOf(shown) + (e.shiftKey ? -1 : 1)) % all.length)); };
   if (act) { e.preventDefault(); e.stopPropagation(); act(); }
 }
 addEventListener("keydown", pressed, true);
-$("play").onclick = () => playing.play(); $("debug").onclick = () => playing.play(true); $("export").onclick = export_game;
+$("play").onclick = () => playing.play(); $("play_frame").onclick = () => run_frame(); $("debug").onclick = () => playing.play(true); $("export").onclick = export_game;
+const run_frame = (file = workspace.current()) => playing.play(false, file);
 window.leave = () => ![...tabs.values()].some(dirty) || confirm("Some changes aren't saved. Go on without them?");               // Also asked by window.py
-window.shell = {tabs, open_file, show, close, pressed, marked, save_all, scripts: () => [...known.scripts, ...known.events], what: here, has_game: () => !!games.games.length, marks(found) { marks = found; marked(); }, now: playing.now, get shown() { return shown; }};
+window.shell = {tabs, workspace, run_frame, open_file, show, close, pressed, marked, save_all, scripts: () => [...known.scripts, ...known.events], what: here, has_game: () => !!games.games.length, marks(found) { marks = found; marked(); }, now: playing.now, get shown() { return shown; }};
 
 start = await ask("start").catch(problem => { tell(problem.message, true); return {}; });
 if (!start.open) await start_page();
-else { game = {}; await refresh(); playing.start(shell); if (words.get("open")) open_file(words.get("open"), +words.get("line") || 0); }
+const storyboard_ = () => { delete $("home").dataset.now; refresh(); };
+if (start.open) { game = {}; workspace.join(shell); await refresh(); playing.start(shell); await workspace.start(shell); storyboard_(); if (words.get("open")) open_file(words.get("open"), +words.get("line") || 0); }
 setInterval(draw, 400); let looks = 0; setInterval(() => { if (game && !document.hidden && (!shown || ++looks % 5 === 0)) { fits = {}; refresh(); } }, 4000);

@@ -12,8 +12,9 @@ The rules, which run inside the game, use  import lapix  too. There it is anothe
 and so on: engine/python/rules.py."""
 from .build import BuildError
 from .game import Game, NotYet, World, picture
+from .project import open_game
 
-__all__ = ["Game", "World", "picture", "BuildError", "NotYet"]
+__all__ = ["Game", "World", "open_game", "picture", "BuildError", "NotYet"]
 
 
 def __getattr__(name):

@@ -1,7 +1,8 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Lapix</title><link rel="icon" href="/static/icon.png"><link rel="stylesheet" href="/static/common.css"><link rel="stylesheet" href="/static/home.css"></head>
-<body><header id="top"><nav id="tabs" aria-label="Open files"></nav><div id="run"><select id="game" aria-label="What is played"></select><button id="export">Export</button><button id="debug">Debug</button><button id="play" class="on">Play</button></div></header>
-<div id="pages"><main id="home"></main></div>
+<html lang="en"><head><meta charset="utf-8"><title>Lapix</title><link rel="icon" href="/static/icon.png"><link rel="stylesheet" href="/static/common.css"><link rel="stylesheet" href="/static/events.css"><link rel="stylesheet" href="/static/home.css"></head>
+<body><header id="top"><nav id="tabs" aria-label="Open files"></nav><div id="run"><select id="game" aria-label="What is played"></select><button id="export">Export</button><button id="debug">Debug</button><button id="play_frame">Run frame</button><button id="play" class="on">Run application</button></div></header>
+<nav id="bar" aria-label="Editors"></nav>
+<div id="middle"><aside id="dock"><h2>Workspace</h2><div id="tree" role="tree" aria-label="Workspace"></div><div id="tree_grip"></div><h2>Properties <span id="properties_of"></span></h2><div id="about"></div></aside><div id="dock_grip"></div><div id="pages"><main id="home"></main></div></div>
 <section id="below"><div id="grip"></div><div id="heads"></div><div id="panel"></div></section>
 <dialog id="ask"></dialog>
 <script type="module" src="/static/home.js"></script></body></html>

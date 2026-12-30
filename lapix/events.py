@@ -385,7 +385,7 @@ class Event:
     def question(self, kind, given, thing):
         number, one = self.number_, thing and self.one(thing)
         how = lambda: OPERATORS.get(given["how"]) or self.wrong("there is no comparison %r" % given["how"])
-        name = "event %d" % self.number
+        name = "%sevent %d" % (self.rules.own, self.number)
         self.asked += 1
         mark = lambda text: "%r %% %s.id" % (text + " %d", self.one(self.of)) if self.of else repr(text)            # Each thing has a clock of its own
         if kind == "start":
@@ -417,7 +417,7 @@ class Event:
         if kind == "click":
             return "lapix.mouse_pressed(%r)" % given["button"]
         if kind == "collides":                                              # Each of them by itself, in the moment when it begins
-            return "%s and lapix.begins(%r %% %s.id)" % (self.question("touches", given, thing), "event %d.%d %%d" % (self.number, self.asked), one)
+            return "%s and lapix.begins(%r %% %s.id)" % (self.question("touches", given, thing), "%s.%d %%d" % (name, self.asked), one)
         if kind in ("near", "touches"):
             other = given["to"]
             if other.lower() == "player":
@@ -472,7 +472,7 @@ class Event:
         if kind == "in level":
             return "lapix.level == %r" % self.rules.level(given["level"])
         if kind == "group on":
-            return "groups[%r]" % self.rules.group(given["group"])
+            return "%s[%r]" % (self.rules.groups_name, self.rules.group(given["group"]))
         if kind == "python":
             return self.rules.python(given["code"], "eval")
 
@@ -651,7 +651,7 @@ class Event:
         elif kind == "fade in":
             say("lapix.fade(0, %s)" % number(given["seconds"]))
         elif kind in ("group on", "group off"):
-            say("groups[%r] = %s" % (self.rules.group(given["group"]), kind == "group on"))
+            say("%s[%r] = %s" % (self.rules.groups_name, self.rules.group(given["group"]), kind == "group on"))
         elif kind == "run":
             name = self.rules.group(given["group"])
             if not self.rules.groups[name].get("called"):
@@ -744,8 +744,10 @@ class Event:
 class Rules:
     """What the events of one file may name, and the Python that they become."""
 
-    def __init__(self, data, things=None, materials=None, levels=None, sounds=None, keys=None, buttons=None, texts=None, controls=None, menus=None):
-        """things and so on: the names that there are. None: they aren't known, and everything goes."""
+    def __init__(self, data, things=None, materials=None, levels=None, sounds=None, keys=None, buttons=None, texts=None, controls=None, menus=None, shared=(), frame=None):
+        """things and so on: the names that there are. None: they aren't known, and everything goes. shared: global values of other event lists.
+        frame: the only one where these events happen."""
+        self.frame, self.own = frame, _word(frame) + "_" if frame else ""
         self.data, self.things, self.materials, self.levels, self.sounds, self.keys, self.buttons = data, things, materials, levels, sounds, keys, buttons
         self.texts, self.kinds = {**dict.fromkeys(texts or ()), **data["texts"]}, {}
         self.controls = {**(controls or {}), **{name: how.get("kind", "button") for name, how in data["controls"].items()}}
@@ -763,6 +765,9 @@ class Rules:
                 self.usual[self.thing(thing), own] = value
             else:
                 self.values[name] = value
+        for name in shared:
+            self.values.setdefault(name, None)
+        self.others = set(self.values) - set(data["values"])
         self.groups = {}
         for _, event, _ in numbered(data["events"]):
             if "group" in event:
@@ -821,8 +826,10 @@ class Rules:
     def level(self, name): return self._one_of(name_of(name), self.levels, "a level")
     def sound(self, name): return self._one_of(name_of(name), self.sounds, "a sound")
 
-    @staticmethod
-    def called(name): return "do_" + _word(name)
+    def called(self, name): return self.own + "do_" + _word(name)
+
+    @property
+    def groups_name(self): return self.own + "groups"
 
     @staticmethod
     def python(code, how):
@@ -851,8 +858,10 @@ class Rules:
                 continue
             switched = [group["group"] for group in inside if group is not waits]
             try:
-                first = ["if not %s:" % (" and ".join("groups[%r]" % name for name in switched) if len(switched) == 1 else "(%s)" % " and ".join("groups[%r]" % name for name in switched)), "    return"] if switched else []
-                name, thing, takes = "event_%d" % number, of and self.thing(of["of"]), waits.get("takes", []) if waits else []
+                first = ["if not %s:" % (" and ".join("%s[%r]" % (self.groups_name, name) for name in switched) if len(switched) == 1 else "(%s)" % " and ".join("%s[%r]" % (self.groups_name, name) for name in switched)), "    return"] if switched else []
+                if self.frame and not waits:
+                    first = ["if lapix.level != %r:" % self.frame, "    return", *first]
+                name, thing, takes = "%sevent_%d" % (self.own, number), of and self.thing(of["of"]), waits.get("takes", []) if waits else []
                 one = Event(self, number, takes, thing)
                 lines = one.write(event, name, ", ".join(["loop", *takes]) if waits else one.one(thing) if of else "", first)
             except EventError as problem:
@@ -866,7 +875,7 @@ class Rules:
         for n, (number, group) in enumerate(parts):
             if isinstance(group, str):                                          # In the place of the group, so that the order of the events stays
                 mine = owned[group]
-                parts[n] = (number, ["", "", "@lapix.every_frame", "def each_%s():" % _word(group), *(["    for %s in %s:" % (mine[0][1], self.all(mine[0][2]))] if mine else ["    pass"]),
+                parts[n] = (number, ["", "", "@lapix.every_frame", "def %seach_%s():" % (self.own, _word(group)), *(["    for %s in %s:" % (mine[0][1], self.all(mine[0][2]))] if mine else ["    pass"]),
                                      *(line for name, one, _ in mine for line in ("        if %s.exists:" % one, "            %s(%s)" % (name, one)))])
         for name, inside in calls.items():
             given = ", ".join(["loop", *self.groups[name].get("takes", [])])
@@ -878,10 +887,10 @@ class Rules:
                     rows.append(repr(row))
                 else:                                                           # A bar for a value
                     rows.append("(%r, globals(), %r, range(%d, %d))" % (row.get("words", ""), self.value(row.get("value", "")), int(row.get("from", 0)), int(row.get("to", 10)) + 1))
-            parts.append((0, ["", "", "@lapix.at_start", "def menu_%s():" % _word(name), "    lapix._start_menu(%r, %r, [%s], %r)" % (name, menu.get("title", name), ", ".join(rows), bool(menu.get("escape", True)))]))
+            parts.append((0, ["", "", "@lapix.at_start", "def %smenu_%s():" % (self.own, _word(name)), "    lapix._start_menu(%r, %r, [%s], %r)" % (name, menu.get("title", name), ", ".join(rows), bool(menu.get("escape", True)))]))
         head = ["import lapix", *("import " + name for name in sorted(self.imports))]
-        head += ["", *("%s = %r" % one for one in self.values.items())] if self.values else []
-        head += ["", "groups = %r" % {name: not group.get("starts off") for name, group in self.groups.items()}] if self.groups else []
+        head += ["", *("%s = %r" % one for one in self.values.items() if one[0] not in self.others)] if set(self.values) - self.others else []
+        head += ["", self.groups_name + " = %r" % {name: not group.get("starts off") for name, group in self.groups.items()}] if self.groups else []
         head += ["", "ran = {}", "", "", "def again(name, seconds):", "    now = lapix.time()", "    if name in ran and now < ran[name] + seconds:", "        return False",
                  "    ran[name] = now", "    return True"] if self.restricts else []
         lines, numbers = list(head), [0] * len(head)
@@ -908,8 +917,20 @@ def uses(data, field):
     return list(found)
 
 
-def add(world, file):
-    """The events of a file become rules of this world's game."""
+def values_of(folder, besides=""):
+    """The global values of all event lists of the application in this folder, so that they can name each other's: {name: at the start}"""
+    from . import project
+    found, path = {}, os.path.join(folder, "game.lapix")
+    if os.path.isfile(path):
+        data = project.load(path)
+        for file in dict.fromkeys([*data["events"], *(one for frame in data["frames"] for one in frame["events"])]):
+            if file != besides and os.path.isfile(os.path.join(folder, file)):
+                found.update({name: value for name, value in load(os.path.join(folder, file))["values"].items() if "." not in name})
+    return found
+
+
+def add(world, file, frame=None):
+    """The events of a file become rules of this world's game. frame: the name of the only level where they happen."""
     from . import check
     from .game import Python
     game, path, short = world.frame.project, assets.find(file), file.replace("\\", "/")
@@ -935,15 +956,18 @@ def add(world, file):
                 raise EventError("there is no sound %s" % sound, file=short)
             game.add_sound(sound)
     for level in uses(data, "level"):
-        if level.endswith(".frame3d") and name_of(level) not in [frame.name for frame in game.frames]:
+        if level.endswith(".frame3d") and name_of(level) not in [one.name for one in game.frames]:
             game.open_frame(level)
+    if not game.values:
+        game.values.update(values_of(game.folder, short))
     things = [thing.name for one in game.worlds for thing in one.things]
     lines = [line for one in game.worlds for line in one._panels]
     texts = [name for line in lines for name in re.findall(r"^lapix\._start_text\('(.+?)', 'text'", line)]
     menus = [name for line in lines for name in re.findall(r"^lapix\._start_text\('(.+?)', 'menu'", line)]
     controls = dict(found for line in lines for found in re.findall(r"^lapix\._start_control\('(.+?)', '(\w+)'", line))
     try:
-        rules = Rules(data, things, {name for one in game.worlds for name in one.materials}, [frame.name for frame in game.frames], set(game.sounds), check.keys(), check.pad_buttons(), texts, controls, menus)
+        rules = Rules(data, things, {name for one in game.worlds for name in one.materials}, game.order or [one.name for one in game.frames], set(game.sounds), check.keys(), check.pad_buttons(), texts, controls, menus, game.values, frame)
+        game.values.update({name: None for name in rules.values})
         script, numbers, mistakes = rules.write()
     except EventError as problem:
         raise EventError(problem.args[0], problem.number, short) from None

@@ -1,10 +1,11 @@
 // The Events tab: a game without code. Each event is a row of sentences, and what stands in them is changed right there.
-import {$, Work, ask, copy, el, file, number, send, session, tell, typing, words} from "/static/common.js";
+import {$, panel, Work, ask, copy, el, file, number, send, session, tell, typing, words} from "/static/common.js";
 import {menu} from "/static/menu.js";
+import {badge, SYSTEM} from "/static/badge.js";
 
 const start = await ask("events", {file}), work = new Work(start.data, () => draw()), {conditions, actions} = start;
 $("title").textContent = file; const list = $("list"); let chosen = [], read = {python: "", lines: [], mistakes: []}, folded = new Set(), problems = [], filter = "", last_thing = "";
-let grid = localStorage.events_view !== "list", hidden = new Set();
+const side = panel("left"); let grid = localStorage.events_view !== "list", hidden = new Set();
 let page = null; page = session(work, start.changed, () => ask("events", {file}).then(fresh => { Object.assign(start, {...fresh, data: null}); return fresh; }));
 const data = () => work.data, row_of = event => rows().find(r => r.event === event);
 
@@ -33,7 +34,7 @@ function options(kind) {
   const mine = data(), of = kind => [...new Set([...Object.entries(mine.controls).filter(([, how]) => !kind || how.kind === kind).map(([name]) => name), ...Object.entries(start.controls).filter(([, k]) => !kind || k === kind).map(([name]) => name)])];
   const things = [...Object.keys(mine.kinds), ...start.things];
   return {thing: things, someone: ["Player", ...things], button: of("button"), field: of("field"), list: of("list"), control: of(""), menu: [...new Set([...Object.keys(mine.menus), ...start.menus])], key: [...letters, ...start.keys.filter(k => k.length > 1)], pad: start.pad, mouse: ["left", "right", "middle"], compare: start.compare, part: start.parts, way: start.ways,
-    value: Object.keys(data().values).filter(v => !v.includes(".")), textbox: boxes, material: start.materials, level: start.levels, sound: start.sounds, group: groups}[kind];
+    value: [...new Set([...Object.keys(data().values).filter(v => !v.includes(".")), ...Object.keys(start.shared)])], textbox: boxes, material: start.materials, level: start.levels, sound: start.sounds, group: groups}[kind];
 }
 const shown = (kind, value) => ["level", "sound"].includes(kind) ? value.split("/").at(-1).replace(/\.\w+$/, "") : value;
 const NEW = {value: "New value…", textbox: "New text…", group: "New group…", button: "New button…", field: "New field…", list: "New list…", menu: "New menu…"};
@@ -116,7 +117,7 @@ function marks() {
 }
 function show_python() { const box = $("code"), top = box.scrollTop; box.replaceChildren(...read.python.split("\n").map((line, n) => el("div", {className: chosen.includes(read.lines[n]) ? "on" : "", textContent: line || " "}))); box.scrollTop = top; }
 let soon = 0, turn = 0;
-function look_soon() { clearTimeout(soon); soon = setTimeout(async () => { const mine = ++turn; try { const got = await (await send("read_events", {data: data()})).json(); if (mine === turn) { read = got; marks(); } } catch {} }, 250); }
+function look_soon() { clearTimeout(soon); soon = setTimeout(async () => { const mine = ++turn; try { const got = await (await send("read_events", {data: data(), file})).json(); if (mine === turn) { read = got; marks(); } } catch {} }, 250); }
 function helpers() {
   const part = name => name.replaceAll(" ", "_"), plain = start.things.filter(t => /^[A-Za-z_][\w ]*$/.test(t)).map(part), own = [...new Set(Object.keys(data().values).filter(v => v.includes(".")).map(v => v.split(".").at(-1)))];
   const sums = [...options("value"), ...["Player", ...plain].flatMap(t => ["x", "y", "z", "yaw"].map(p => `${t}.${p}`)), "random(1, 6)", "time", ...options("field").map(f => `typed(${part(f)})`), ...options("list").map(l => `chosen(${part(l)})`), ...plain.map(t => `count(${t})`), ...plain.map(t => `picked(${t})`), "loop"];
@@ -129,7 +130,7 @@ function left() {
   const values = data().values, texts = data().texts, plus = (label, act) => el("button", {textContent: "+", "aria-label": label, onclick: act});
   const renamed = (all, old, value) => { value = value.trim(); if (!value || value in all) return work.show(); const kept = Object.entries(all); for (const k of Object.keys(all)) delete all[k]; for (const [k, v] of kept) all[k === old ? value : k] = v; for (const r of rows()) for (const one of [...r.event.if ?? [], ...r.event.do ?? []]) { const name = all === values ? "value" : "text"; if (one[name] === old) one[name] = value; } work.done(); };
   const read_value = v => v.trim() !== "" && Number.isFinite(+v) ? +v : v;
-  $("left").replaceChildren(el("h2", {}, "Global values", plus("New value", () => { if (make("value")) work.done(); })), ...Object.entries(values).map(([name, value]) => el("div", {className: "known"}, el("input", {type: "text", value: name, "aria-label": "Name", "data-key": `v.${name}`, onchange() { renamed(values, name, this.value); }}), el("input", {type: "text", value, "aria-label": `${name} at the start`, "data-key": `w.${name}`, onchange() { values[name] = read_value(this.value); work.done(); }}), el("button", {textContent: "×", "aria-label": "Remove " + name, onclick() { delete values[name]; work.done(); }}))),
+  side.replaceChildren(el("h2", {}, "Global values", plus("New value", () => { if (make("value")) work.done(); })), ...Object.entries(values).map(([name, value]) => el("div", {className: "known"}, el("input", {type: "text", value: name, "aria-label": "Name", "data-key": `v.${name}`, onchange() { renamed(values, name, this.value); }}), el("input", {type: "text", value, "aria-label": `${name} at the start`, "data-key": `w.${name}`, onchange() { values[name] = read_value(this.value); work.done(); }}), el("button", {textContent: "×", "aria-label": "Remove " + name, onclick() { delete values[name]; work.done(); }}))),
     el("h2", {}, "Texts", plus("New text", () => { if (make("textbox")) work.done(); })), ...Object.entries(texts).map(([name, place]) => el("div", {className: "known box"}, el("input", {type: "text", value: name, "aria-label": "Name", "data-key": `t.${name}`, onchange() { renamed(texts, name, this.value); }}), el("button", {textContent: "×", "aria-label": "Remove " + name, onclick() { delete texts[name]; work.done(); }}), el("div", {className: "many"}, ...place.map((v, n) => number(v, (to, final) => { place[n] = to; if (final) work.done(); }, {low: 0, high: 430, whole: true, label: `${name} ${["left", "top", "width", "height"][n]}`}))))), ...screen_parts(plus));
 }
 const spot = (name, at) => el("div", {className: "many"}, ...at.map((v, n) => number(v, (to, final) => { at[n] = to; if (final) work.done(); }, {low: 0, high: 430, whole: true, label: `${name} ${["left", "top", "width", "height"][n]}`})));
@@ -150,10 +151,6 @@ function screen_parts(plus) {
 }
 
 // --- Objects: each has a column in the grid, and a menu of its own ---------------------------------------
-const SYSTEM = {Special: "Special conditions", Sound: "Sound", Storyboard: "Storyboard controls", Timer: "Timer", Create: "Create new objects", Keyboard: "Mouse and keyboard", Player: "Player"};
-const DRAWN = {Special: '<circle cx="8" cy="8" r="3"/><path d="M8 1v3M8 12v3M1 8h3M12 8h3M3 3l2 2M11 11l2 2M13 3l-2 2M5 11l-2 2"/>', Sound: '<path d="M2 6h3l4-3v10l-4-3H2zM11 6c1 1 1 3 0 4M13 4c2 2 2 6 0 8"/>', Storyboard: '<path d="M2 3h12v10H2zM2 6h12M5 3v3M9 3v3M13 3v3"/>', Timer: '<circle cx="8" cy="9" r="5"/><path d="M8 9V6M6 1h4M8 1v3"/>',
-  Create: '<path d="M8 6l5 2.500-5 2.500-5-2.500zM3 11.500l5 2.500 5-2.500M12 1v4M10 3h4"/>', Keyboard: '<path d="M1 5h14v7H1zM3.500 7.500h1M6.500 7.500h1M9.500 7.500h1M12.500 7.500h.1M5 10h6"/>', Player: '<circle cx="8" cy="5" r="3"/><path d="M2 15c0-8 12-8 12 0"/>',
-  Text: '<path d="M3 4V3h10v1M8 3v10M6 13h4"/>', Button: '<path d="M1.500 5h13v6h-13zM5 8h6"/>', Field: '<path d="M1.500 5h13v6h-13zM4 6.500v3"/>', List: '<path d="M2 2.500h12v11H2zM4 6h8M4 8.500h8M4 11h5"/>', Menu: '<path d="M3 2.500h10v11H3zM5 5.500h6M5 8h6M5 10.500h6"/>'};
 function objects() {
   const of = kind => options(kind).map(name => ({name, kind: {thing: "Object", textbox: "Text", button: "Button", field: "Field", list: "List", menu: "Menu"}[kind]}));
   return [...Object.entries(SYSTEM).map(([kind, name]) => ({kind, name})), ...["thing", "textbox", "button", "field", "list", "menu"].flatMap(of)].map(o => ({...o, id: `${o.kind}:${o.name}`}));
@@ -161,10 +158,6 @@ function objects() {
 const HOLDS = {Object: "thing", Text: "text", Button: "control", Field: "control", List: "control", Control: "control", Menu: "menu"};
 // Which object an action belongs to
 function object_of(one) { const kind = actions[one.do]?.group.split("/")[0], name = one[HOLDS[kind]]; return !kind ? "" : !HOLDS[kind] ? `${kind}:${SYSTEM[kind]}` : kind === "Control" ? `${{button: "Button", field: "Field", list: "List"}[data().controls[name]?.kind ?? start.controls[name]]}:${name}` : `${kind}:${name}`; }
-function badge(object) {
-  const made = el("span", {className: "badge " + object.kind}); if (DRAWN[object.kind]) made.innerHTML = `<svg viewBox="0 0 16 16">${DRAWN[object.kind]}</svg>`;
-  else { let sum = 0; for (const c of object.name) sum = (sum * 31 + c.charCodeAt(0)) % 360; made.textContent = (/\s/.test(object.name.trim()) ? object.name.trim().split(/\s+/).map(w => w[0]).join("").toUpperCase() : object.name).slice(0, 2) || "?"; made.style.background = `hsl(${sum} 45% 32%)`; } return made;
-}
 const mine = (object, known) => Object.entries(known).filter(([, how]) => { const kind = how.group.split("/")[0]; return kind === object.kind || kind === "Control" && ["Button", "Field", "List"].includes(object.kind); });
 function made_of(kind, known, word, object) {
   const made = {[word]: kind}; for (const [name, how] of Object.entries(known[kind].fields)) made[name] = how.usual || (how.kind === "thing" || how.kind === "someone" ? (start.things.includes(last_thing) ? last_thing : start.things[0]) : options(how.kind)?.[0]) || "";
@@ -263,11 +256,11 @@ list.onclick = e => { if (e.target.closest("button, input, select, label, .menu"
 $("add_event").onclick = () => insert({if: [], do: []}); function add_note() { insert({note: ""}, false); setTimeout(() => list.querySelector(".on input")?.focus(), 30); };
 $("add_note").onclick = add_note; function add_group() { let n = 1; while (options("group").includes("Group " + n)) n++; insert({group: "Group " + n, events: []}, false); setTimeout(() => list.querySelector(".on input")?.select(), 30); };
 $("add_group").onclick = add_group;
-for (const view of ["grid", "list"]) $("view_" + view).onclick = () => { grid = view === "grid"; localStorage.events_view = view; views(); draw(); };
+for (const view of ["grid", "list"]) $("view_" + view).onclick = () => { grid = view === "grid"; localStorage.events_view = view; views(); draw(); parent.shell?.workspace.draw(); };
 function views() { $("view_grid").classList.toggle("on", grid); $("view_list").classList.toggle("on", !grid); }
 views(); $("python").onclick = () => { const box = $("code"); box.hidden = !box.hidden; document.querySelector(".work").classList.toggle("python", !box.hidden); $("python").classList.toggle("on", !box.hidden); if (!box.hidden) { show_python(); box.querySelector(".on")?.scrollIntoView({block: "center"}); } };
 $("find").oninput = () => { filter = $("find").value.toLowerCase(); draw(); };
-Object.assign(window.page, {async go(_, line) { if (!read.lines.length) read = await (await send("read_events", {data: data()})).json(); const n = read.lines[line - 1]; if (n) { choose(n); list.querySelector(".on")?.scrollIntoView({block: "center"}); } }, marks(found) { problems = found.filter(p => p.file === file); marks(); }});
+Object.assign(window.page, {panel: side, view(name) { grid = name === "grid"; views(); draw(); }, async go(_, line) { if (!read.lines.length) read = await (await send("read_events", {data: data(), file})).json(); const n = read.lines[line - 1]; if (n) { choose(n); list.querySelector(".on")?.scrollIntoView({block: "center"}); } }, marks(found) { problems = found.filter(p => p.file === file); marks(); }});
 draw(); setInterval(async () => { if (document.hidden || typing()) return; try { const fresh = await ask("events", {file}); for (const name of ["things", "materials", "boxes", "levels", "sounds", "controls", "menus"]) start[name] = fresh[name]; helpers(); } catch {} }, 6000);
 parent.shell?.marked(); if (+words.get("line")) setTimeout(() => window.page.go(file, +words.get("line")), 400);
 window.editor = {work, rows, choose, get chosen() { return chosen; }, get read() { return read; }, insert, start};       // For tests

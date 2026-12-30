@@ -1,0 +1,14 @@
+// The small pictures of objects
+import {el} from "/static/common.js";
+const DRAWN = {Special: '<circle cx="8" cy="8" r="3"/><path d="M8 1v3M8 12v3M1 8h3M12 8h3M3 3l2 2M11 11l2 2M13 3l-2 2M5 11l-2 2"/>', Sound: '<path d="M2 6h3l4-3v10l-4-3H2zM11 6c1 1 1 3 0 4M13 4c2 2 2 6 0 8"/>', Storyboard: '<path d="M2 3h12v10H2zM2 6h12M5 3v3M9 3v3M13 3v3"/>', Timer: '<circle cx="8" cy="9" r="5"/><path d="M8 9V6M6 1h4M8 1v3"/>',
+  Create: '<path d="M8 6l5 2.500-5 2.500-5-2.500zM3 11.500l5 2.500 5-2.500M12 1v4M10 3h4"/>', Keyboard: '<path d="M1 5h14v7H1zM3.500 7.500h1M6.500 7.500h1M9.500 7.500h1M12.500 7.500h.1M5 10h6"/>', Player: '<circle cx="8" cy="5" r="3"/><path d="M2 15c0-8 12-8 12 0"/>',
+  Text: '<path d="M3 4V3h10v1M8 3v10M6 13h4"/>', Button: '<path d="M1.500 5h13v6h-13zM5 8h6"/>', Field: '<path d="M1.500 5h13v6h-13zM4 6.500v3"/>', List: '<path d="M2 2.500h12v11H2zM4 6h8M4 8.500h8M4 11h5"/>', Menu: '<path d="M3 2.500h10v11H3zM5 5.500h6M5 8h6M5 10.500h6"/>',
+  frame: '<path d="M2 3h12v10H2zM2 10l4-4 3 3 2-2 3 3"/>', application: '<path d="M8 1.500l6 3.500v6l-6 3.500-6-3.500v-6zM2 5l6 3.500 6-3.500M8 8.500v6"/>', events: '<path d="M2 3h12v10H2zM7 3v10M2 6.300h12M2 9.600h12M9 8l1.200 1.200 2-2.400"/>',
+  box: '<path d="M2 5l6-3 6 3v6l-6 3-6-3zM2 5l6 3 6-3M8 8v6"/>', sphere: '<circle cx="8" cy="8" r="6"/><path d="M2 8c2 3 10 3 12 0"/>', cylinder: '<ellipse cx="8" cy="4" rx="5" ry="2"/><path d="M3 4v8c0 2.600 10 2.600 10 0V4"/>', cone: '<path d="M8 2L3 12c0 2.600 10 2.600 10 0z"/>', ground: '<path d="M1 10l7-4 7 4-7 4z"/>', terrain: '<path d="M1 13l4-7 3 4 3-6 4 9z"/>',
+  water: '<path d="M1 6c2-2 3 2 5 0s3 2 5 0 3 1 4 0M1 10c2-2 3 2 5 0s3 2 5 0 3 1 4 0"/>', billboard: '<path d="M3 2h10v8H3zM8 10v4"/>', light: '<path d="M5.500 10C1 6 5 1.500 8 1.500S15 6 10.500 10zM6 12.500h4M7 14.500h2"/>', particles: '<path d="M8 2v3M8 11v3M2 8h3M11 8h3M4 4l1.500 1.500M10.500 10.500L12 12M12 4l-1.500 1.500M4 12l1.500-1.500"/>', text: '<path d="M3 4V3h10v1M8 3v10M6 13h4"/>', marker: '<path d="M8 1.500l4 5-4 8-4-8z"/>',
+  camera: '<path d="M2 5h8v6H2zM10 7l4-2v6l-4-2"/>', model: '<path d="M8 1.500l5 4-2 8H5l-2-8zM3 5.500l5 2 5-2M8 7.500l-3 6M8 7.500l3 6"/>'};
+export const SYSTEM = {Special: "Special conditions", Sound: "Sound", Storyboard: "Storyboard controls", Timer: "Timer", Create: "Create new objects", Keyboard: "Mouse and keyboard", Player: "Player"};
+export function badge(object) {
+  const made = el("span", {className: "badge " + object.kind}); if (DRAWN[object.kind]) made.innerHTML = `<svg viewBox="0 0 16 16">${DRAWN[object.kind]}</svg>`;
+  else { let sum = 0; for (const c of object.name) sum = (sum * 31 + c.charCodeAt(0)) % 360; made.textContent = (/\s/.test(object.name.trim()) ? object.name.trim().split(/\s+/).map(w => w[0]).join("").toUpperCase() : object.name).slice(0, 2) || "?"; made.style.background = `hsl(${sum} 45% 32%)`; } return made;
+}

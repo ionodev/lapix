@@ -90,7 +90,7 @@ def main(pictures):
         click(".nr", -2)
         browser.keys(DELETE)
         soon("w.editor.work.data.events.length === %d" % len(first["events"]))
-        click("#view_list")
+        run("document.getElementById('to_list').click()")
         soon("!w.document.querySelector('.grid') && w.document.querySelector('.event .both') && w.document.querySelectorAll('.nr').length === %d" % page("return w.editor.rows().length"))
         # -- An event: when E is pressed, a crate comes
         click(".nr", -1)
@@ -139,7 +139,7 @@ def main(pictures):
         # -- Buttons, menus, one name for several things, and groups that take values or belong to a thing
         page("w.prompt = (_, usual) => usual")
         for name in "Buttons", "Fields", "Lists", "Menus", "Qualifiers":
-            page("[...document_.querySelectorAll('#left h2')].find(h => h.textContent.startsWith('%s')).querySelector('button').click()" % name)
+            run("[...document.querySelectorAll('#about h2')].find(h => h.textContent.startsWith('%s')).querySelector('button').click()" % name)
             time.sleep(0.2)
         now = data()
         assert sorted(now["controls"]) == ["Choices", "Name", "Play"] and list(now["menus"]) == ["Pause"] and list(now["kinds"]) == ["Enemy"], now

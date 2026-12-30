@@ -675,6 +675,7 @@ class Game:
         self.files, self.used_files, self.companions, self.sounds, self.worlds, self.starts_full = [], [], {}, {}, [], False
         self.frames = [Frame(self, level, self.size)]
         self.reporter = REPORT_KEYS["f8"], False
+        self.order, self.values = None, {}                                     # The frames in the order of the application, and what events call values
 
     @property
     def frame(self):

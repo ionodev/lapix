@@ -4,10 +4,10 @@ let shell;                                              // What the window knows
 
 let kind = "output", count = 0, playing = false, debugging = false, state = null, chosen = null, mine = false, problems = [], trace = null, state_of_events = [], watches = JSON.parse(sessionStorage.watches || "[]"), closed = false, failed = false, after = null, high = false;
 const output = el("pre", {id: "output"}); 
-export async function play(debug = false) {
+export async function play(debug = false, frame = "") {
   if (playing) return stop();
   const what = shell.what(); if (!what || !await shell.save_all()) return;
-  await begin(() => send("play", {...what, debugging: debug && !!what.script})); debugging = debug;
+  await begin(() => send("play", {...what, debugging: debug && !!what.script, frame})); debugging = debug;
 }
 export const stop = () => send("stop").catch(problem => tell(problem.message, true));
 // A program that says something: the game, or an export. then: when it is done well
@@ -28,7 +28,7 @@ export async function poll() {
   let now; try { now = await ask("output", {since: count}); closed = false; } catch { if (!closed) { closed = true; $("play").disabled = $("debug").disabled = true; tell("Lapix was closed", true); } return; }
   const panel = $("panel"), low = panel.scrollHeight - panel.scrollTop - panel.clientHeight < 40; if (count === 0 && now.lines.length) output.replaceChildren(); now.lines.forEach(read_line); count = now.count; if (low && now.lines.length && kind === "output") panel.scrollTop = panel.scrollHeight;
   const was = playing; playing = now.playing; debugging = now.debugging; if (was && !playing) { state = null; heads(); show(); if (now.code > 0) choose_kind("output"); else if (now.code === 0 && after) after(); after = null; }
-  $("play").textContent = playing ? "Stop" : "Play"; $("play").classList.toggle("on", !playing); const some = !!shell.what(); $("play").disabled = !playing && !some; $("debug").disabled = playing || !shell.what()?.script; $("export").disabled = playing || !shell.has_game();
+  $("play").textContent = playing ? "Stop" : "Run application"; $("play_frame").hidden = playing || !shell.workspace.the_app()?.made || !shell.what()?.script; $("play").classList.toggle("on", !playing); const some = !!shell.what(); $("play").disabled = !playing && !some; $("debug").disabled = playing || !shell.what()?.script; $("export").disabled = playing || !shell.has_game();
 }
 const debug = async (what, ...given) => (await send("debug", {do: what, given})).json();
 let looking = false;
