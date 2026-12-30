@@ -55,8 +55,8 @@ def main(pictures):
         assert page("return w.editor.read.mistakes.length") == 0
         # -- The grid: a new condition from the menu of an object, and an action in the column of another one
         def pick(*labels):
-            for label in labels:
-                page("[...document_.querySelectorAll('.menu .entry > button')].filter(b => b.offsetParent).find(b => b.textContent === %s).click()" % json.dumps(label))
+            # All in one go: the pointer lies somewhere over the menu, and would close a submenu in between
+            page("for (const label of %s) [...document_.querySelectorAll('.menu .entry > button')].filter(b => b.offsetParent).find(b => b.textContent === label).click()" % json.dumps(labels))
         def chosen(name): page("[...document_.querySelectorAll('#kinds.objects button')].find(b => b.lastChild.textContent === %s).click()" % json.dumps(name))
         first = data()
         assert page("return document_.querySelectorAll('.grid .cell.has').length") > 3
@@ -238,8 +238,8 @@ def main(pictures):
         run("document.getElementById('debug').click()")
         until("shell.now().state?.count > 5")
         assert events.load(path)["events"][0]["if"][0]["is"] == "pressed"
-        crates = "shell.now().state.objects.filter(o => o.name === 'Crate').length"
-        assert run("return " + crates) == 3
+        crates = "(shell.now().state?.objects ?? []).filter(o => o.name === 'Crate').length"
+        until("%s === 3" % crates)
         page("w.editor.work.data.events[0].if = [{is: 'every', seconds: '0.2'}]; w.editor.work.done()")
         page("w.page.save_all()")
         until("%s > 5" % crates)
