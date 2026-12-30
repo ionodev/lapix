@@ -1,11 +1,11 @@
 // The Events tab: a game without code. Each event is a row of sentences, and what stands in them is changed right there.
-import {$, panel, Work, ask, colour, copy, el, file, number, send, session, tell, typing, words} from "/static/common.js";
+import {$, panel, prefer, keep, Work, ask, colour, copy, el, file, number, send, session, tell, typing, words} from "/static/common.js";
 import {menu} from "/static/menu.js";
 import {badge, SYSTEM} from "/static/badge.js";
 
 const start = await ask("events", {file}), work = new Work(start.data, () => draw()), {conditions, actions} = start;
 for (const part of ["arrays", "paragraphs"]) start.data[part] ??= {}; $("title").textContent = file; const list = $("list"); let chosen = [], read = {python: "", lines: [], mistakes: []}, folded = new Set(), problems = [], filter = "", last_thing = "";
-const side = panel("left"); let grid = localStorage.events_view !== "list", hidden = new Set();
+const side = panel("left"); let grid = prefer.events_view !== "list", hidden = new Set();
 let page = null; page = session(work, start.changed, () => ask("events", {file}).then(fresh => { Object.assign(start, {...fresh, data: null}); return fresh; }));
 const data = () => work.data, row_of = event => rows().find(r => r.event === event);
 
@@ -236,7 +236,7 @@ function expression(name, now, in_words, done) {
 
 // --- The grid: conditions on the left, a column for each object, and a mark where it has actions -----------------
 // How somebody arranged the columns of this list: their order, folders and what is hidden. Kept on this computer
-const kept = JSON.parse(localStorage["columns " + file] ?? "{}"), arranged = {order: [], folders: {}, closed: [], shows: "", zoom: 100, ...kept}, arrange = () => { localStorage["columns " + file] = JSON.stringify(arranged); draw(); };
+const kept = prefer["columns " + file] ?? {}, arranged = {order: [], folders: {}, closed: [], shows: "", zoom: prefer["event zoom"] ?? 100, ...kept}, arrange = () => { keep("columns " + file, arranged); draw(); };
 const KINDS = {"": "All the objects", system: "System objects", things: "Objects of the frame", texts: "Texts and counters", controls: "Controls", used: "Objects with actions"};
 const kind_group = o => o.kind in SYSTEM ? "system" : o.kind === "Object" ? "things" : ["Text", "Counter", "Best"].includes(o.kind) ? "texts" : "controls";
 function columns() {
@@ -351,14 +351,16 @@ list.onclick = e => { if (e.target.closest("button, input, select, label, .menu"
 $("add_event").onclick = () => insert({if: [], do: []}); function add_note() { insert({note: ""}, false); setTimeout(() => list.querySelector(".on input")?.focus(), 30); };
 $("add_note").onclick = add_note; function add_group() { let n = 1; while (options("group").includes("Group " + n)) n++; insert({group: "Group " + n, events: []}, false); setTimeout(() => list.querySelector(".on input")?.select(), 30); };
 $("add_group").onclick = add_group;
-for (const view of ["grid", "list"]) $("view_" + view).onclick = () => { grid = view === "grid"; localStorage.events_view = view; views(); draw(); parent.shell?.workspace.draw(); };
+for (const view of ["grid", "list"]) $("view_" + view).onclick = () => { grid = view === "grid"; keep("events_view", view); views(); draw(); parent.shell?.workspace.draw(); };
 function views() { $("view_grid").classList.toggle("on", grid); $("view_list").classList.toggle("on", !grid); }
 views(); $("python").onclick = () => { const box = $("code"); box.hidden = !box.hidden; document.querySelector(".work").classList.toggle("python", !box.hidden); $("python").classList.toggle("on", !box.hidden); if (!box.hidden) { show_python(); box.querySelector(".on")?.scrollIntoView({block: "center"}); } };
 $("shows").append(...Object.entries(KINDS).map(([value, textContent]) => el("option", {value, textContent, selected: value === arranged.shows}))); $("shows").onchange = function () { arranged.shows = this.value; hidden.clear(); arrange(); };
 $("zoom").value = arranged.zoom; const zoom = () => list.style.zoom = arranged.zoom / 100; zoom(); $("zoom").oninput = function () { arranged.zoom = +this.value; zoom(); }; $("zoom").onchange = arrange;
 $("line").onclick = go_to_line; function go_to_line() { const n = +prompt("The number of the event:", chosen.at(-1) ?? 1); if (n >= 1 && n <= rows().length) { choose(n); list.querySelector(".on")?.scrollIntoView({block: "center"}); } }
 $("find").oninput = () => { filter = $("find").value.toLowerCase(); draw(); };
-Object.assign(window.page, {panel: side, view(name) { grid = name === "grid"; views(); draw(); }, async go(_, line) { if (!read.lines.length) read = await (await send("read_events", {data: data(), file})).json(); const n = read.lines[line - 1]; if (n) { choose(n); list.querySelector(".on")?.scrollIntoView({block: "center"}); } }, marks(found) { problems = found.filter(p => p.file === file); marks(); }});
+Object.assign(window.page, {panel: side, view(name) { grid = name === "grid"; views(); draw(); }, preferred(all) { Object.assign(prefer, all); arranged.zoom = prefer["event zoom"]; zoom(); $("zoom").value = arranged.zoom; },
+  // The first event that has to do with an object, and its column
+  show_object(name) { const found = rows().filter(r => JSON.stringify([r.event.if, r.event.do]).includes(JSON.stringify(name))).map(r => r.number); chosen = found; marks(); list.querySelector(".on")?.scrollIntoView({block: "center"}); document.querySelector(`[data-id="${CSS.escape("Object:" + name)}"]`)?.scrollIntoView({inline: "center", block: "nearest"}); if (!found.length) tell(`No event of this list has ${name}`); }, async go(_, line) { if (!read.lines.length) read = await (await send("read_events", {data: data(), file})).json(); const n = read.lines[line - 1]; if (n) { choose(n); list.querySelector(".on")?.scrollIntoView({block: "center"}); } }, marks(found) { problems = found.filter(p => p.file === file); marks(); }});
 draw(); setInterval(async () => { if (document.hidden || typing()) return; try { const fresh = await ask("events", {file}); for (const name of ["things", "materials", "boxes", "levels", "sounds", "controls", "menus", "animations", "owns", "qualifiers", "shared"]) start[name] = fresh[name]; helpers(); } catch {} }, 6000);
 parent.shell?.marked(); if (+words.get("line")) setTimeout(() => window.page.go(file, +words.get("line")), 400);
 window.editor = {work, rows, choose, get chosen() { return chosen; }, get read() { return read; }, insert, start};       // For tests

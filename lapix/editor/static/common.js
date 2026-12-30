@@ -18,6 +18,9 @@ async function answer(response) {
 }
 export const ask = async (name, given = {}) => (await answer(await fetch(`/api/${name}?` + new URLSearchParams(given), {headers: {"X-Key": key}}))).json();
 export const send = async (name, given = {}) => answer(await fetch("/api/" + name, {method: "POST", headers: {"X-Key": key}, body: JSON.stringify(given)}));
+// What somebody prefers, see PREFERENCES in lapix/editor/__init__.py
+export const prefer = key ? await ask("preferences").catch(() => ({})) : {};
+export function keep(name, value) { prefer[name] = value; send("prefer", {[name]: value}).catch(() => {}); }
 export const picture_address = path => `/picture?path=${encodeURIComponent(path)}&k=${key}`;
 export const page_address = path => `/edit?file=${encodeURIComponent(path)}&k=${key}`;
 
@@ -68,7 +71,7 @@ export class Work {
   done(name = "") {
     const next = JSON.stringify(this.data);
     if (next !== this.now) {
-      if (!name || name !== this.last || Date.now() - this.when > 1500) { this.past.push(this.now); if (this.past.length > 200) this.past.shift(); }
+      if (!name || name !== this.last || Date.now() - this.when > 1500) { this.past.push(this.now); if (this.past.length > (prefer.undo ?? 200)) this.past.shift(); }
       this.last = name; this.when = Date.now(); this.now = next; this.future = [];
     }
     this.show();

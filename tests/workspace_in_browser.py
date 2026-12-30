@@ -75,6 +75,49 @@ def main(pictures):
         run("shell.save_all()")
         time.sleep(0.6)
         assert frame3d.load(os.path.join(folder, "levels", "start.frame3d"))["objects"]["House"]["size"][0] == 70
+        # -- What an object has besides: a value, a movement with a node, a qualifier, a behaviour
+        run("window.prompt = (_, usual) => usual; document.querySelectorAll('iframe').forEach(f => f.contentWindow.prompt = window.prompt)")
+        plus = lambda label: run("document.querySelector('#about [aria-label=\"%s\"]').click()" % label)
+        plus("New: Alterable values")
+        put("health", "7")
+        plus("New: Flags")
+        plus("New movement")
+        run("const s = document.querySelector('#about [aria-label=\"Type of movement\"]'); s.selectedIndex = [...s.options].findIndex(o => o.textContent === 'Path'); s.onchange()")
+        time.sleep(0.3)
+        plus("New node")
+        put("Node 1 x", "12")
+        put("Qualifiers", "Good, Tall")
+        plus("New behaviour")
+        until("shell.shown === 'behaviours/house.events'")
+        run("shell.save_all()")
+        time.sleep(0.8)
+        house = frame3d.load(os.path.join(folder, "levels", "start.frame3d"))["objects"]["House"]
+        assert house["values"] == {"health": 7, "awake": False} and house["qualifiers"] == ["Good", "Tall"] and house["events"] == ["behaviours/house.events"], house
+        assert house["movements"][0]["kind"] == "path" and house["movements"][0]["nodes"] == [{"at": [12, 0, 30]}], house["movements"]
+        run("shell.show('')")
+        # -- The application: a value for all frames, a key, the window
+        click(".leaf .name", 0)
+        time.sleep(0.4)
+        plus("New global value")
+        time.sleep(0.4)
+        put("score", "25")
+        put("Key jump", "e")
+        run("const c = document.querySelector('#about [aria-label=Resizable]'); c.checked = false; c.onchange()")
+        time.sleep(0.4)
+        assert app()["values"] == {"score": 25} and app()["keys"] == {"jump": "e"} and app()["resizable"] is False, app()
+        # -- Find all, and what somebody prefers
+        run("shell.pressed({key: 'F', ctrlKey: true, shiftKey: true, preventDefault() {}, stopPropagation() {}})")
+        run("const i = document.querySelector('dialog[open] input'); i.value = 'light'; i.oninput()")
+        until("document.querySelectorAll('dialog[open] .choose button').length > 3")
+        assert "Event 3" in run("return document.querySelector('dialog[open] .choose').textContent"), run("return document.querySelector('dialog[open] .choose').textContent")
+        shot("find")
+        run("document.querySelector('dialog[open]').close()")
+        browser.press("Preferences")
+        run("const s = document.querySelector('dialog[open] [aria-label=\"Order of objects\"]'); s.value = 'name'")
+        shot("preferences")
+        run("document.querySelector('dialog[open] footer .on').click()")
+        until("document.querySelectorAll('.leaf .name')[2].textContent === 'Crate'")
+        assert server.editor.get_preferences()["sort"] == "name"
         # -- The frame editor: Insert object, one click for what and one for where
         click("#to_frame")
         until(page + ".editor?.renderer")

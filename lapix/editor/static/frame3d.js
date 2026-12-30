@@ -1,5 +1,5 @@
 // The 3D frame editor.
-import {$, panel, rolled, ask, check, choose, colour, copy, copy_reference, reference_button, edit_button, new_picture, open_code, open_file, send, el, field, file, hex, many, number, picture_address, round, session, tell, text, typing, Work} from "/static/common.js";
+import {$, panel, prefer, rolled, ask, check, choose, colour, copy, copy_reference, reference_button, edit_button, new_picture, open_code, open_file, send, el, field, file, hex, many, number, picture_address, round, session, tell, text, typing, Work} from "/static/common.js";
 import {Renderer, View, SIDES, add, angles, around, cross, dot, hit, long, place, row_times, rows_times, sub, times, transform, turning, unit} from "/static/view3d.js";
 import {menu} from "/static/menu.js";
 import {badge} from "/static/badge.js";
@@ -90,7 +90,7 @@ function draw() {
     }
     pen.save(); pen.beginPath(); pen.rect(...view.rect); pen.clip();
     if (view.flat) rulers(view);
-    icons(view); if (!placing) gizmo(view);
+    paths(view); icons(view); if (!placing) gizmo(view);
     pen.restore();
   }
   if (layout === "both") { pen.fillStyle = "#3d4248"; pen.fillRect(Math.round(w / 2) - 1, 0, 2, h); }
@@ -122,6 +122,11 @@ function rulers(view) {
   for (let n = Math.ceil((b - view.high) / step) * step; n < b + view.high; n += step) { const at = y + (1 - (n - b) / view.high) / 2 * h; if (at < h - 20 && at > 44) pen.fillText(round(n), x + 4, at + 4); }
 }
 
+// The paths of what is chosen, from where it stands
+function paths(view) {
+  for (const n of chosen) { const o = n !== CAMERA && object(n), m = o && (o.movements ?? []).find(m => m.kind === "path"); if (!m) continue; const from = thing(n).at, all = [from, ...(m.nodes ?? []).map(node => add(from, node.at))].map(p => view.point(p)?.slice(0, 2)); pen.strokeStyle = "#7cc4ff"; pen.fillStyle = "#7cc4ff"; pen.lineWidth = 2;
+    for (let k = 1; k < all.length; k++) if (all[k] && all[k - 1]) { pen.beginPath(); pen.moveTo(...all[k - 1]); pen.lineTo(...all[k]); pen.stroke(); pen.beginPath(); pen.arc(...all[k], 4, 0, 7); pen.fill(); } if (m.loop && !m.turns_back && all[0] && all.at(-1) && all.length > 2) { pen.setLineDash([5, 5]); pen.beginPath(); pen.moveTo(...all.at(-1)); pen.lineTo(...all[0]); pen.stroke(); pen.setLineDash([]); } }
+}
 function icon_things() {
   const found = data().things.flatMap((t, n) => data().objects[t.object].kind in ICONS ? [[n, t.at, data().objects[t.object]]] : []);
   return [...found, [CAMERA, data().camera.at, {kind: "camera"}]];
@@ -430,8 +435,8 @@ function left() {
   const side = $("left"), list = side.querySelector(".objects"), top = list?.scrollTop ?? 0, counts = {}; data().things.forEach(t => counts[t.object] = (counts[t.object] || 0) + 1);
   const search = el("input", {type: "search", placeholder: "Find", value: filter, "aria-label": "Find an object", oninput() { filter = this.value; left(); const box = side.querySelector("input"); box.focus(); box.setSelectionRange(filter.length, filter.length); }}), on = new Set(chosen.map(name_of));
   const one = (name, kind, act, more, place = null) => el("button", {type: "button", className: on.has(name) || placing?.name === name ? "on" : "", onclick: act, oncontextmenu: more, onpointerdown: place && (e => carry(e, place)), "aria-label": name}, badge({kind}), el("span", {textContent: name + ((counts[name] ?? 1) === 1 ? "" : ` ×${counts[name]}`)}));
-  const known = Object.entries(data().objects).filter(([name, o]) => !o.fixed && name.toLowerCase().includes(filter.toLowerCase())).map(([name, o]) => one(name, o.kind, () => { choose_object(name); if (!chosen.length) begin(name, o); }, e => { choose_object(name); object_menu(e); }, () => begin(name, o)));
-  side.replaceChildren(button("Insert object", insert_object, "", {id: "insert", className: "on"}), search, el("div", {className: "objects"}, one("Camera", "camera", () => { placing = ghost = null; chosen = [CAMERA]; tab = "chosen"; refresh(); }, e => e.preventDefault()), ...known), button("Library", () => open_file("library"))); side.querySelector(".objects").scrollTop = top;
+  const known = Object.entries(data().objects).filter(([name, o]) => !o.fixed && name.toLowerCase().includes(filter.toLowerCase())).sort((a, b) => prefer.sort === "name" ? a[0].localeCompare(b[0]) : prefer.sort === "kind" ? a[1].kind.localeCompare(b[1].kind) || a[0].localeCompare(b[0]) : 0).map(([name, o]) => one(name, o.kind, () => { choose_object(name); if (!chosen.length) begin(name, o); }, e => { choose_object(name); object_menu(e); }, () => begin(name, o)));
+  side.replaceChildren(button("Insert object", insert_object, "", {id: "insert", className: "on"}), search, el("div", {className: "objects" + (prefer.icons === "small" ? " small" : "")}, one("Camera", "camera", () => { placing = ghost = null; chosen = [CAMERA]; tab = "chosen"; refresh(); }, e => e.preventDefault()), ...known), button("Library", () => open_file("library"))); side.querySelector(".objects").scrollTop = top;
 }
 function choose_object(name) { placing = ghost = null; chosen = data().things.flatMap((t, n) => t.object === name ? [n] : []); tab = "chosen"; refresh(); }
 // Dragged from the list into the frame: another one of the same object
@@ -456,7 +461,7 @@ const keep = () => clip = chosen.filter(n => n !== CAMERA).map(n => copy([name_o
 function remove_object(name) { data().things = data().things.filter(t => t.object !== name); delete data().objects[name]; chosen = []; work.done(); }
 function object_menu(e) {
   const some = chosen.some(n => n !== CAMERA);
-  menu(e, [{label: "Insert object", act: insert_object}, null, {label: "Duplicate", off: !some, act: duplicate}, {label: "Clone", off: !some, act: clone}, null, {label: "Cut", off: !some, act() { keep(); remove(); }}, {label: "Copy", off: !some, act: keep}, {label: "Paste", off: !clip.length, act: paste}, {label: "Delete", off: !some, act: remove}, null, {label: "To the ground", off: !some, act: drop}, {label: "Center", act: focus}, {label: "Select all", act() { chosen = data().things.map((_, n) => n).filter(n => !fixed(n)); refresh(); }}]);
+  menu(e, [{label: "Insert object", act: insert_object}, null, {label: "Duplicate", off: !some, act: duplicate}, {label: "Clone", off: !some, act: clone}, null, {label: "Cut", off: !some, act() { keep(); remove(); }}, {label: "Copy", off: !some, act: keep}, {label: "Paste", off: !clip.length, act: paste}, {label: "Delete", off: !some, act: remove}, null, {label: "To the ground", off: !some, act: drop}, {label: "Center", act: focus}, null, {label: "Show object events", off: !some, act: () => parent.shell?.workspace.show_events(file, name_of(chosen[0]))}, {label: "Select all instances of the object", off: !some, act: () => choose_object(name_of(chosen[0]))}, {label: "Select all objects with the same qualifiers", off: !some, act() { const same = JSON.stringify([...(object(chosen[0]).qualifiers ?? [])].sort()); chosen = data().things.flatMap((t, n) => JSON.stringify([...(data().objects[t.object].qualifiers ?? [])].sort()) === same && !fixed(n) ? [n] : []); refresh(); }}, {label: "Select all", act() { chosen = data().things.map((_, n) => n).filter(n => !fixed(n)); refresh(); }}]);
 }
 // What the start of the frame looks like, for the storyboard
 let small_soon = 0;
@@ -523,10 +528,63 @@ function chosen_panel() {
     if ("solid" in o) made.push(field("Solid", choose(o.solid, [["still", "Yes, it stays there"], ["moves", "Yes, Python moves it"], ["", "No"]], v => { o.solid = v; work.done(); }, "Solid"), "What the player walks on and bumps into. What moves counts as a box"));
   } else made.push(el("h2", {textContent: `${chosen.length} things`}), el("p", {className: "quiet", textContent: names.slice(0, 12).join(", ")}));
   if (chosen.length === 1) made.push(...place_panel(chosen[0]));
+  if (one) made.push(...start_fields(o), ...movement_fields(o), ...body_fields(o), ...value_fields(o), ...animation_fields(o), ...event_fields(o, name));
   made.push(el("h2", {textContent: "Do"}), el("div", {className: "buttons"}, button("Duplicate", duplicate, "Ctrl+D"), button("Clone", clone), button("To the ground", drop, "End"), button("Center", focus, "F"), button("Delete", remove, "Delete")),
     el("div", {className: "buttons"}, reference_button(refer, chosen.length === 1 ? "What this is, where it stands, and the code that has to do with it." : "This area and what is in it.")));
   if (one && chosen.length === places) made.push(el("div", {className: "buttons"}, button("Delete the object", () => remove_object(name))));
   return made;
+}
+// --- What an object has besides its shape: movements, a body, values, animations, qualifiers and behaviours -----------------
+const MOVES = {static: ["Static", {}], ball: ["Bouncing ball", {speed: 40, ways: [], up: 0, gravity: 0, keeps: 1}], path: ["Path", {speed: 30, loop: true, turns_back: false, nodes: []}], mouse: ["Mouse controlled", {smooth: 0}], eight: ["Eight directions", {speed: 40, gain: 160, loss: 240, turns: true, camera: true}],
+  race: ["Race car", {speed: 60, gain: 40, loss: 30, turning: 120}], platform: ["Platform", {speed: 40, gain: 200, loss: 300, gravity: 150, jump: 60, camera: true}], circle: ["Circle", {speed: 90, radius: 20}], vector: ["Straight", {speed: 60, yaw: 0, up: 0, gravity: 0}], chase: ["Follow", {speed: 25, goal: "Player", near: 8}]};
+const SAID = {speed: "Speed", gain: "Acceleration", loss: "Deceleration", turning: "Rotating speed", gravity: "Gravity", jump: "Jump strength", radius: "Radius", yaw: "Direction", up: "Upwards", keeps: "Keeps its speed", smooth: "Smoothness", near: "Distance", ways: "Initial directions", loop: "Loop the movement", turns_back: "Reverse at end", turns: "Turns to its way", camera: "As the camera looks", goal: "Follows", running: "Moving at start"};
+const add_button = (name, act) => el("button", {type: "button", textContent: "+", "aria-label": name, onclick: act}), away = (name, act) => el("button", {type: "button", textContent: "×", "aria-label": name, onclick: act});
+const list_of = (o, name) => o[name] ??= [], tidy = (o, name) => { if (!(Array.isArray(o[name]) ? o[name].length : Object.keys(o[name] ?? {}).length)) delete o[name]; };
+let moving_at = 0;
+function movement_fields(o) {
+  const all = o.movements ?? [], made = [el("h2", {}, "Movement", add_button("New movement", () => { list_of(o, "movements").push({kind: "ball", ...copy(MOVES.ball[1])}); moving_at = o.movements.length - 1; work.done(); }))]; if (!all.length) return made;
+  moving_at = Math.min(moving_at, all.length - 1); const m = all[moving_at], change = (key, value) => { m[key] = value; work.done(); };
+  if (all.length > 1) made.push(field("Number", choose(moving_at, all.map((one, n) => [n, `${n} - ${MOVES[one.kind][0]}`]), v => { moving_at = v; refresh(); }, "Number of the movement")));
+  made.push(el("div", {className: "row"}, field("Type", choose(m.kind, Object.entries(MOVES).map(([k, [name]]) => [k, name]), v => { all[moving_at] = {kind: v, ...copy(MOVES[v][1])}; work.done(); }, "Type of movement")), away("Remove this movement", () => { all.splice(moving_at, 1); tidy(o, "movements"); work.done(); })));
+  for (const [key, usual] of Object.entries(MOVES[m.kind][1])) {
+    const now = m[key] ?? usual, name = SAID[key]; if (key === "nodes") continue;
+    if (key === "ways") made.push(field(name, text(now.join(", "), v => change(key, v.split(/[\s,]+/).filter(Boolean).map(Number).filter(Number.isFinite)), name))); else if (key === "goal") made.push(field(name, choose(now, ["Player", ...Object.keys(data().objects)], v => change(key, v), name)));
+    else if (typeof usual === "boolean") made.push(field(name, check(now, v => change(key, v), name))); else made.push(field(name, number(now, live(v => m[key] = v, key), {label: name, low: ["yaw", "up", "speed"].includes(key) ? -Infinity : 0, step: key === "keeps" ? .05 : 1})));
+  }
+  made.push(field(SAID.running, check(m.running !== false, v => { if (v) delete m.running; else m.running = false; work.done(); }, SAID.running)));
+  if (m.kind === "path") {
+    m.nodes ??= []; made.push(el("h2", {}, "Nodes", add_button("New node", () => { const last = m.nodes.at(-1)?.at ?? [0, 0, 0]; m.nodes.push({at: [last[0], last[1], last[2] + 30]}); work.done(); })));
+    m.nodes.forEach((node, n) => made.push(el("div", {className: "known box"}, el("div", {}, many(node.at, live(() => {}, "node"), {label: `Node ${n + 1}`, step: snap() || 1})), away("Remove this node", () => { m.nodes.splice(n, 1); work.done(); }), el("div", {className: "many"}, text(node.name ?? "", v => { if (v.trim()) node.name = v.trim(); else delete node.name; work.done(); }, "Name"), number(node.speed ?? m.speed, live(v => node.speed = v, "node speed"), {label: "Speed", low: 0}), number(node.pause ?? 0, live(v => { if (v) node.pause = v; else delete node.pause; }, "node pause"), {label: "Pause", low: 0, step: .1})))));
+  }
+  return made;
+}
+function body_fields(o) {
+  const kinds_ = [["", "None"], ["falls", "Falls"], ["moved", "Moved by events"], ["still", "Still"], ["touch", "Only notices"]], b = o.body, made = [el("h2", {textContent: "Physics"}), field("Body", choose(b?.kind ?? "", kinds_, v => { if (v) { o.body = {weight: 1, bounce: 0, grip: .5, shape: o.kind === "sphere" ? "ball" : "box", ...b, kind: v}; if ("solid" in o && ["falls", "touch"].includes(v)) o.solid = ""; } else delete o.body; work.done(); }, "Body"))];
+  if (b) made.push(field("Shape", choose(b.shape, [["box", "Box"], ["ball", "Ball"], ["cylinder", "Cylinder"], ["capsule", "Capsule"], ["hull", "Hull"]], v => { b.shape = v; work.done(); }, "Shape")), field("Weight", number(b.weight, live(v => b.weight = v, "weight"), {low: .01, label: "Weight", step: .5})), field("Elasticity", number(b.bounce, live(v => b.bounce = v, "bounce"), {low: 0, high: 1, step: .05, label: "Elasticity"})), field("Friction", number(b.grip, live(v => b.grip = v, "grip"), {low: 0, high: 2, step: .05, label: "Friction"})));
+  return made;
+}
+const plain_value = v => /^true$/i.test(v) ? true : /^false$/i.test(v) ? false : v.trim() !== "" && Number.isFinite(+v) ? +v : v;
+function value_fields(o) {
+  const put = (usual, ask_) => { const name = prompt(ask_, usual)?.trim(); if (!name) return; if (!/^[A-Za-z_]\w*$/.test(name)) return tell("Letters, digits and _ only", true); return name; }, make = (usual, ask_, first) => { const name = put(usual, ask_); if (!name) return; (o.values ??= {})[name] ??= first; work.done(); };
+  const rows = kind => Object.entries(o.values ?? {}).filter(([, v]) => typeof v === kind), drop_ = name => away("Remove " + name, () => { delete o.values[name]; tidy(o, "values"); work.done(); });
+  return [["Alterable values", "number", "health", "The new alterable value:", 0], ["Alterable strings", "string", "title", "The new alterable string:", ""], ["Flags", "boolean", "awake", "The new flag:", false]].flatMap(([title, kind, usual, ask_, first]) => [el("h2", {}, title, add_button("New: " + title, () => make(usual, ask_, first))),
+    ...rows(kind).map(([name, v]) => el("div", {className: "known"}, el("span", {textContent: name}), kind === "boolean" ? check(v, on => { o.values[name] = on; work.done(); }, name) : text(String(v), now => { o.values[name] = kind === "number" ? +now || 0 : now; work.done(); }, name), drop_(name)))]);
+}
+function animation_fields(o) {
+  if (o.kind !== "model") return []; const all = o.animations ?? {};
+  return [el("h2", {}, "Animations", add_button("New animation", () => { const name = prompt("The new animation:", "Walking")?.trim(); if (name) { (o.animations ??= {})[name] ??= [0, 20, 25, true]; work.done(); } })), ...Object.entries(all).map(([name, a]) => el("div", {className: "known box"}, el("strong", {textContent: name}), away("Remove " + name, () => { delete all[name]; tidy(o, "animations"); work.done(); }),
+    field("Frames", many([a[0], a[1]], ([x, y], final) => { [a[0], a[1]] = [x, y]; if (final) work.done(); }, {names: ["first", "last"], whole: true, low: 0, label: name})), field("Speed", number(a[2], live(v => a[2] = v, "speed"), {low: 0, label: "Frames per second"})), field("Loop", check(a[3] !== false, v => { a[3] = v; work.done(); }, "Loop"))))];
+}
+function event_fields(o, name) {
+  const known = [...new Set(Object.values(data().objects).flatMap(one => one.qualifiers ?? []))], lists = o.events ?? [];
+  return [el("h2", {textContent: "Events"}), field("Qualifiers", text((o.qualifiers ?? []).join(", "), v => { o.qualifiers = [...new Set(v.split(",").map(q => q.trim()).filter(Boolean))]; tidy(o, "qualifiers"); work.done(); }, "Qualifiers")), known.length ? el("div", {className: "buttons"}, ...known.filter(q => !(o.qualifiers ?? []).includes(q)).map(q => button(q, () => { list_of(o, "qualifiers").push(q); work.done(); }))) : null,
+    el("h2", {}, "Behaviours", add_button("New behaviour", async () => {
+      const path = `behaviours/${name.replace(/[^\w-]+/g, "_").toLowerCase()}${lists.length ? "_" + (lists.length + 1) : ""}.events`; try { if (!start.events.includes(path)) { await send("new", {file: path}); start.events.push(path); } } catch (problem) { return tell(problem.message, true); } list_of(o, "events").push(path); work.done(); open_file(path);
+    })), ...lists.map(path => el("div", {className: "row"}, button(path.split("/").at(-1), () => open_file(path)), away("Remove this behaviour", () => { o.events = lists.filter(p => p !== path); tidy(o, "events"); work.done(); }))),
+    start.events.filter(p => p.startsWith("behaviours/") && !lists.includes(p)).length ? choose("", [["", "+"], ...start.events.filter(p => p.startsWith("behaviours/") && !lists.includes(p)).map(p => [p, p.split("/").at(-1)])], v => { if (v) { list_of(o, "events").push(v); work.done(); } }, "Add a behaviour") : null];
+}
+function start_fields(o) {
+  const turn = (name, key) => field(name, check(!o[key], v => { if (v) delete o[key]; else o[key] = true; work.done(); }, name)); return [el("h2", {textContent: "Runtime"}), turn("Visible at start", "hidden"), turn("Created at start", "absent")];
 }
 function place_panel(n) {
   const t = thing(n), rows = [["Place", "at", snap() || 1], ["Turned", "turned", snap_angle() || 1]]; if (n !== CAMERA && !(object(n).kind in ICONS) && !["billboard", "water"].includes(object(n).kind)) rows.push(["Scale", "scale", .1]);
@@ -570,7 +628,7 @@ function world_panel() {
   const w = data().world;
   return [el("h2", {textContent: "Frame"}), setting(w, "background"), setting(w, "ambient"), file_choice(w, "sky", start.pictures, "Sky", "None"),
     field("Fog", check(!!w.fog, on => { w.fog = on ? [100, 600] : null; work.done(); }, "Fog")), w.fog && field("From, to", many(w.fog, live(() => {}), {label: "Fog", names: ["from", "to"], step: 10, low: 0})),
-    setting(w, "far", {low: 50, step: 50}), field("Smooth edges", choose(w.smooth_edges, [0, 2, 4, 6, 8], v => { w.smooth_edges = v; work.done(); }, "Smooth edges"))];
+    setting(w, "far", {low: 50, step: 50}), field("Gravity", number(w.gravity, live(v => w.gravity = v, "gravity"), {label: "Gravity", step: 5})), field("Smooth edges", choose(w.smooth_edges, [0, 2, 4, 6, 8], v => { w.smooth_edges = v; work.done(); }, "Smooth edges"))];
 }
 
 addEventListener("focus", () => files_again().catch(() => {}));                                   // A picture may have been changed in its editor
@@ -585,6 +643,6 @@ new ResizeObserver(() => stale = true).observe($("stage"));
 spaces.turned = [-15, data().camera.turned[1]]; { const a = spaces.turned[1] * Math.PI / 180; spaces.at = add(data().camera.at, [-40 * Math.sin(a), 40, -40 * Math.cos(a)]); }
 flat.middle = [...data().camera.at]; flat.size = 400;
 refresh(); requestAnimationFrame(tick); look_again();
-Object.assign(window.page, {panel: beside, choose(name, center = false) { choose_object(name); if (center && chosen.length) focus(); }, world() { placing = ghost = null; chosen = []; tab = "world"; refresh(); },
+Object.assign(window.page, {panel: beside, preferred(all) { Object.assign(prefer, all); refresh(); }, choose(name, center = false) { choose_object(name); if (center && chosen.length) focus(); }, world() { placing = ghost = null; chosen = []; tab = "world"; refresh(); },
   act(what, name) { choose_object(name); if (what === "clone") clone(); else remove_object(name); }});
 window.editor = {refer, work, renderer, spaces, flat, box_of, get chosen() { return chosen; }, set chosen(v) { chosen = v; refresh(); }};       // For tests

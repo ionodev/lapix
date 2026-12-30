@@ -5,6 +5,7 @@
 .stage .name { position: absolute; top: 8px; display: flex; gap: 4px; }
 .work { grid-template-columns: 150px minmax(0, 1fr) 280px; } .docked .work { grid-template-columns: 150px minmax(0, 1fr); }
 #left { display: flex; flex-direction: column; gap: 6px; padding: 8px; overflow: hidden; } #left .objects { flex: 1; overflow: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; align-content: start; } #left .objects button { display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: 0; padding: 7px 2px; font-size: 11px; line-height: 1.15; white-space: normal; overflow-wrap: anywhere; touch-action: none; } #left .objects button:hover { background: var(--raised); } #left .objects button.on { background: #51401f; color: inherit; } #left .badge { width: 28px; height: 28px; } #left .badge svg { width: 26px; height: 26px; } #left .objects span { max-width: 100%; }
+#left .objects.small { grid-template-columns: 1fr; } #left .objects.small button { flex-direction: row; padding: 3px 4px; text-align: left; } #left .objects.small .badge { width: 16px; height: 16px; } #left .objects.small .badge svg { width: 15px; height: 15px; }
 </style></head>
 <body>
 <header class="bar"><strong id="title"></strong><button id="save">Save</button><span class="set"><button id="undo">Undo</button><button id="redo">Redo</button></span>

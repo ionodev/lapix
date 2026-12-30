@@ -23,7 +23,7 @@ STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 MODELS = (".ply", ".obj", ".b3d")
 PICTURES = (".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tga", ".webp")
 SOUNDS = (".wav", ".ogg")
-LEFT_OUT = ("export", "reports", "__pycache__", "node_modules")
+LEFT_OUT = ("export", "reports", "backups", "__pycache__", "node_modules")
 DRAWN = (".png", ".jpg", ".jpeg", ".bmp")                                      # Pictures that can be changed here
 PROJECT = "game.lapix"
 PAGES = {".frame3d": "frame3d.html", ".events": "events.html", **dict.fromkeys(DRAWN, "pictures.html"), **dict.fromkeys(code.TEXTS, "code.html")}
@@ -129,6 +129,64 @@ class Editor:
         found, hidden = self.files(), self.hidden()
         found["models"] = [path for path in found["models"] if not any(fnmatch.fnmatchcase(path, one) for one in hidden)]
         return {**found, "name": os.path.basename(self.folder)}
+
+    # -- What somebody prefers: kept for all games
+    PREFERENCES = {"backups": 3, "undo": 200, "sort": "order", "icons": "large", "application opens": "story", "frame opens": "frame", "object opens": "edit", "events_view": "grid", "event zoom": 100}
+
+    def get_preferences(self):
+        try:
+            with open(PREFER, encoding="utf-8") as file:
+                return {**self.PREFERENCES, **json.load(file)}
+        except (OSError, ValueError):
+            return dict(self.PREFERENCES)
+
+    def do_prefer(self, **given):
+        kept = {**self.get_preferences(), **given}
+        os.makedirs(os.path.dirname(PREFER), exist_ok=True)
+        build.replace(PREFER, json.dumps({key: value for key, value in kept.items() if value is not None}, ensure_ascii=False, indent=1).encode())
+        return {}
+
+    def _back_up(self, path):
+        """Copies of what is overwritten: backups/start.frame3d.1 is the newest."""
+        many = int(self.get_preferences()["backups"] or 0)
+        if not many or not os.path.isfile(path):
+            return
+        name = os.path.join(self.folder, "backups", os.path.relpath(path, self.folder))
+        os.makedirs(os.path.dirname(name), exist_ok=True)
+        for number in range(many - 1, 0, -1):
+            if os.path.isfile("%s.%d" % (name, number)):
+                os.replace("%s.%d" % (name, number), "%s.%d" % (name, number + 1))
+        shutil.copyfile(path, name + ".1")
+
+    def get_find_all(self, words):
+        """Everywhere that has these words: names of objects, events in their sentences, and code. [{"file", "line", "where", "text"}]"""
+        words, found = words.lower().strip(), []
+        if not words:
+            return []
+        files = self.files()
+        for path in files["frames"]:
+            try:
+                with open(self.path(path), encoding="utf-8") as file:
+                    for name, one in (json.load(file).get("objects") or {}).items():
+                        if words in name.lower() or any(words in str(value).lower() for value in (one.get("values") or {})):
+                            found.append({"file": path, "line": 0, "where": "Object", "text": name})
+            except (OSError, ValueError, AttributeError):
+                continue
+        for path in files["events"]:
+            try:
+                data = events.load(self.path(path))
+            except (events.EventError, OSError):
+                continue
+            for number, event, _ in events.numbered(data["events"]):
+                said = [event.get("group", ""), event.get("note", "")]
+                for key, known, word in (("if", events.CONDITIONS, "is"), ("do", events.ACTIONS, "do")):
+                    for one in event.get(key, ()):
+                        if one.get(word) in known:
+                            said.append(re.sub(r"\{(\w+)\}", lambda part, one=one: str(one.get(part[1], "")), known[one[word]][1]))
+                said = [one for one in said if words in one.lower()]
+                if said:
+                    found.append({"file": path, "line": number, "where": "Event %d" % number, "text": said[0]})
+        return (found + [{"file": one["file"], "line": one["line"], "where": "Line %d" % one["line"], "text": one["text"]} for one in code.search(self, words)])[:300]
 
     # -- The application and its frames: see lapix/project.py
     def get_project(self):
@@ -329,6 +387,7 @@ class Editor:
             width, height, pixels = picture
             Image.frombytes("RGBA", (width, height), base64.b64decode(pixels)).convert("RGBA" if path.lower().endswith(".png") else "RGB").save(path)
             return {"changed": self.changed(file)}
+        self._back_up(path)
         listed = file.endswith(".events")
         if not listed:
             self.level(file)
@@ -576,7 +635,7 @@ class Editor:
         return {"making": bool(self.making), "trouble": self.trouble, "changed": self.changed(file) if file else ""}
 
 
-GAMES = os.path.join(system.CONFIG, "games.json")
+GAMES, PREFER = os.path.join(system.CONFIG, "games.json"), os.path.join(system.CONFIG, "editor.json")
 
 
 def _recent():

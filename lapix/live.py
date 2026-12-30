@@ -9,7 +9,7 @@ import time
 
 from . import build, system
 
-LEFT_OUT = {"export", "reports", "pictures", "saved", "__pycache__", "node_modules"}
+LEFT_OUT = {"export", "reports", "backups", "pictures", "saved", "__pycache__", "node_modules"}
 WRITTEN = ".py", ".frame3d", ".events", ".lapix", ".wgsl"                          # Only people write these. Building may write others
 
 

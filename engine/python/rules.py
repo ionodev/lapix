@@ -43,8 +43,7 @@ class Object:
         """Runs fn. A mistake in it is told, and the game goes on."""
         if clear:
             self.error = self.trace = ""
-        if _fired is not None:
-            _notice(fn)
+        began = _notice(fn) if _fired is not None else None
         _current.append(self)
         try:
             return fn()
@@ -53,6 +52,8 @@ class Object:
             return default
         finally:
             _current.pop()
+            if began and _fired is not None:
+                began[0][1] += (_clock() - began[1]) * 1000
 
     def fail(self, exc):
         try:
@@ -1700,6 +1701,7 @@ def _test(obj):
 
 
 # -- for "lapix run --debug" ----------------------------------------------
+_clock = __import__("time").perf_counter
 _fired = None                                   # {(function, file, line): how often}, while somebody looks
 
 
@@ -1707,7 +1709,10 @@ def _notice(function):
     code = getattr(getattr(function, "__func__", function), "__code__", None)
     if code and code.co_filename != _notice.__code__.co_filename:
         what = code.co_name, code.co_filename, code.co_firstlineno
-        _fired[what] = _fired.get(what, 0) + 1
+        about = _fired.setdefault(what, [0, 0.0])           # How often, and the milliseconds it took
+        about[0] += 1
+        return about, _clock()
+    return None
 
 
 @api
@@ -1716,7 +1721,7 @@ def debug_report(iid, objects, logging):
     global _fired
     made, fired = {"places": {}}, _fired
     _fired = {} if logging else None
-    made["fired"] = [[*what, times] for what, times in (fired or {}).items()]
+    made["fired"] = [[*what, *about] for what, about in (fired or {}).items()]
     _current.append(_objects[iid])
     try:
         for fixed in map(int, objects.split()):

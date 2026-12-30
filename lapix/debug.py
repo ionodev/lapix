@@ -111,8 +111,8 @@ class Debugger:
         state["count"] = len(state.get("objects", ()))
         fired = []
         state.pop("fired", None)
-        for name, file, line, times in python.get("fired", ()):
-            fired.append({"function": name, "file": file, "line": line, "times": times, "tick": state["tick"], "first": state["tick"]})
+        for name, file, line, times, took in python.get("fired", ()):
+            fired.append({"function": name, "file": file, "line": line, "times": times, "took": took, "tick": state["tick"], "first": state["tick"]})
         passed, self.ticks = state["tick"] - self.ticks, state["tick"]
         for one in fired:
             one["always"] = one["times"] >= passed > 1        # It ran on every tick since the last look

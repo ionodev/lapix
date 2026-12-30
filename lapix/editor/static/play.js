@@ -35,7 +35,7 @@ let looking = false;
 async function look() {
   if (!debugging || looking || document.hidden) return; looking = true;
   try { const first_time = !state; state = await debug("look", watches); if (first_time) { await debug("watch_events", true); if (kind === "output" && !failed) choose_kind("objects"); }
-    for (const one of state.fired) { const last = state_of_events[0]; if (last && last.file === one.file && last.line === one.line && last.function === one.function) { last.times += one.times; last.tick = one.tick; } else if (one.always) { const old = state_of_events.findIndex(e => e.always && e.file === one.file && e.line === one.line && e.function === one.function); if (old >= 0) state_of_events[old] = {...one, times: one.times + state_of_events[old].times}; else state_of_events.unshift(one); } else state_of_events.unshift(one); } state_of_events.length = Math.min(state_of_events.length, 400);
+    for (const one of state.fired) { const last = state_of_events[0]; if (last && last.file === one.file && last.line === one.line && last.function === one.function) { last.times += one.times; last.took += one.took; last.tick = one.tick; } else if (one.always) { const old = state_of_events.findIndex(e => e.always && e.file === one.file && e.line === one.line && e.function === one.function); if (old >= 0) state_of_events[old] = {...one, times: one.times + state_of_events[old].times, took: one.took + state_of_events[old].took}; else state_of_events.unshift(one); } else state_of_events.unshift(one); } state_of_events.length = Math.min(state_of_events.length, 400);
     heads(); show(); } catch (problem) { if (state) { state = null; heads(); } } finally { looking = false; }
 }
 const act = (what, ...given) => async () => { try { await debug(what, ...given); await look(); } catch (problem) { tell(problem.message, true); } };
@@ -69,7 +69,7 @@ function values() {
   return el("div", {className: "values"}, el("div", {}, el("h2", {textContent: "Watching"}), ...(state.watched || []).map(w => el("div", {className: "field"}, el("span", {}, el("button", {textContent: "×", "aria-label": "Stop watching " + w.spot, onclick() { watches = watches.filter(o => o !== w.spot); sessionStorage.watches = JSON.stringify(watches); look(); }}), " " + w.spot), w.python || w.problem || Array.isArray(w.value) ? el("span", {className: w.problem ? "quiet" : "", style: w.problem ? "" : "color: var(--text)", textContent: w.problem || plain(w.value)}) : text_field(plain(w.value), set(w.spot), w.spot))), add));
 }
 function events() {
-  return el("div", {}, el("table", {}, el("tbody", {}, ...state_of_events.map(e => el("tr", {onclick() { if (e.file) shell.open_file(e.file, e.line); }}, ...[`tick ${e.tick}`, `${e.file}:${e.line}`, e.function + "()", e.always ? "on every tick" : e.times > 1 ? `${e.times} times` : ""].map(t => el("td", {textContent: t})))))));
+  return el("div", {}, el("table", {}, el("tbody", {}, ...state_of_events.map(e => el("tr", {onclick() { if (e.file) shell.open_file(e.file, e.line); }}, ...[`tick ${e.tick}`, `${e.file}:${e.line}`, e.function + "()", `${(e.took / e.times).toFixed(3)} ms`, e.always ? "on every tick" : e.times > 1 ? `${e.times} times` : ""].map(t => el("td", {textContent: t})))))));
 }
 
 function lift(up) { high = up; $("below").classList.toggle("high", up); }

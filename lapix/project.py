@@ -98,6 +98,8 @@ def open_game(path="game.lapix"):
     if data["icon"]:
         game.icon = data["icon"]
         game.add_files(data["icon"])
+    if data["author"] or data["copyright"]:
+        game.companions["about.txt"] = ("\n".join(filter(None, (data["name"], data["author"], data["copyright"]))) + "\n").encode()
     game.keys = {way: key for way, key in data["keys"].items() if key}
     first_values = ["import lapix", *("%s = %r" % one for one in data["values"].items()), "lapix.players[1].score, lapix.players[1].lives = %r, %r" % (data["score"], data["lives"])]
     if data["values"] or data["score"] or data["lives"] != 3:

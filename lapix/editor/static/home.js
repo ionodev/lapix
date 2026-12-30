@@ -1,5 +1,5 @@
 // The window: which game, what is open, and playing it. Each file is edited in a page of its own inside it.
-import {$, ask, send, el, picture_address, tell, page_address, words, key} from "/static/common.js";
+import {$, ask, prefer, keep, send, el, picture_address, tell, page_address, words, key} from "/static/common.js";
 import * as playing from "/static/play.js";
 import * as workspace from "/static/workspace.js";
 
@@ -39,7 +39,7 @@ async function refresh() {
   if (!game) return;
   try { [known, games] = [await ask("files"), await ask("games")]; } catch (problem) { return tell(problem.message, true); }
   await workspace.look(); game.name = document.title = known.name = workspace.the_app()?.data.name ?? known.name; draw(); choices(); if (shown) return;
-  const home = el("div", {}, el("header", {}, el("h1", {textContent: known.name}), el("span", {className: "gap"}), button("Library", () => open_file("library")), button("Show folder", () => send("show_folder").catch(p => tell(p.message, true))), button("Games", start_page)),
+  const home = el("div", {}, el("header", {}, el("h1", {textContent: known.name}), el("span", {className: "gap"}), button("Library", () => open_file("library")), button("Show folder", () => send("show_folder").catch(p => tell(p.message, true))), button("Preferences", preferences), button("Games", start_page)),
     el("section", {id: "story", "aria-label": "Storyboard"}), loose(".frame3d").length ? section("Other frames", null, el("div", {className: "files"}, ...loose(".frame3d").map(row))) : null,
     section("Other events", button("New", () => make("New events", "more", ".events", file => send("new", {file}))), el("div", {className: "files"}, ...loose(".events").map(row))),
     section("Code", button("New", () => make("New file", "rules.py", "", file => send("save_text", {file, text: "", changed: ""}).then(a => a.json()).then(made => { if (made.conflict) throw new Error(`${file} is there already`); }))), el("div", {className: "files"}, ...[...known.scripts, ...known.texts].map(row))),
@@ -99,6 +99,19 @@ async function choose_folder(path) {
   await look(path);
 }
 
+// Everywhere in the application: objects, events, code
+function find_all() {
+  if (!game) return; const input = el("input", {type: "search", "aria-label": "Find all"}), list = el("div", {className: "files choose"}); let turn = 0;
+  const look = async () => { const mine = ++turn, found = input.value.trim().length > 1 ? await ask("find_all", {words: input.value}) : []; if (mine !== turn) return; list.replaceChildren(...found.map(f => button("", () => { box.close(); open_file(f.file, f.line); if (f.where === "Object") workspace.on_page(f.file, p => p.choose(f.text, true)); }, {type: "button", textContent: f.text})), ...(input.value.trim().length > 1 && !found.length ? [el("p", {className: "quiet", textContent: "Nothing"})] : [])); [...list.children].forEach((b, n) => found[n] && b.append(el("span", {textContent: `${short(found[n].file)}, ${found[n].where}`}))); };
+  input.oninput = look; box.replaceChildren(el("form", {onsubmit(e) { e.preventDefault(); list.querySelector("button")?.click(); }}, el("h2", {textContent: "Find all"}), el("label", {}, input), list)); box.showModal(); input.focus();
+}
+function preferences() {
+  const choose_ = (name, label, options) => { const s = el("select", {"aria-label": label}, ...options.map(([v, text]) => el("option", {value: v, textContent: text, selected: String(prefer[name]) === String(v)}))); return [el("label", {}, el("span", {textContent: label}), s), () => [name, typeof prefer[name] === "number" ? +s.value : s.value]]; }, editors = [["story", "Storyboard editor"], ["frame", "Frame editor"], ["grid", "Event editor"], ["list", "Event list editor"]];
+  const all = [choose_("backups", "Backups of each file", [0, 1, 2, 3, 5, 10, 20].map(n => [n, n])), choose_("undo", "Undo levels", [20, 50, 100, 200, 500, 1000].map(n => [n, n])), choose_("sort", "Order of objects", [["order", "As they were made"], ["name", "By name"], ["kind", "By type"]]), choose_("icons", "Icons of objects", [["large", "Large"], ["small", "Small"]]),
+    choose_("event zoom", "Zoom of the event editor", [50, 75, 100, 125, 150].map(n => [n, n + " %"])), choose_("application opens", "Double-click on the application", editors), choose_("frame opens", "Double-click on a frame", editors), choose_("object opens", "Double-click on an object", [["edit", "Frame editor"], ["events", "Event editor"]])];
+  dialog("Preferences", all.map(([field]) => field), "OK", async () => { for (const [, read] of all) { const [name, value] = read(); if (prefer[name] !== value) { prefer[name] = value; await send("prefer", {[name]: value}); } } for (const tab of tabs.values()) inside(tab)?.page?.preferred?.(prefer); workspace.draw(); });
+}
+
 // --- What is played -------------------------------------------------------------------------
 async function choices() {
   if (!game) return; const level = is_level(shown) ? shown : "";
@@ -116,7 +129,7 @@ const marked = () => { for (const tab of tabs.values()) inside(tab)?.page?.marks
 // --- Keys, also those that are pressed inside a page: see common.js ---------------------------------------
 function pressed(e) {
   if (!game) return; const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey; let act = null;
-  if (k === "f5") act = () => playing.play(); else if (k === "f6") act = () => playing.play(true); else if (ctrl && k === "p") act = find_file; else if (ctrl && k === "w" && shown) act = () => close(shown);
+  if (k === "f5") act = () => playing.play(); else if (k === "f6") act = () => playing.play(true); else if (ctrl && k === "p") act = find_file; else if (ctrl && e.shiftKey && k === "f" && shown !== "code") act = find_all; else if (ctrl && k === "w" && shown) act = () => close(shown);
   else if (ctrl && k === "s" && (e.shiftKey || !shown || $("dock").contains(document.activeElement))) act = () => { document.activeElement?.blur(); save_all(); };
   else if (ctrl && (k === "z" || k === "y") && $("dock").contains(document.activeElement) && !/^(text|search)$/.test(document.activeElement.type)) act = () => { const from = tabs.get(shown) && inside(tabs.get(shown)).page; k === "y" || e.shiftKey ? from?.redo?.() : from?.undo?.(); }; else if (ctrl && k === "tab") act = () => { const all = ["", ...tabs.keys()]; show(all.at((all.indexOf(shown) + (e.shiftKey ? -1 : 1)) % all.length)); };
   if (act) { e.preventDefault(); e.stopPropagation(); act(); }
@@ -125,7 +138,7 @@ addEventListener("keydown", pressed, true);
 $("play").onclick = () => playing.play(); $("play_frame").onclick = () => run_frame(); $("debug").onclick = () => playing.play(true); $("export").onclick = export_game;
 const run_frame = (file = workspace.current()) => playing.play(false, file);
 window.leave = () => ![...tabs.values()].some(dirty) || confirm("Some changes aren't saved. Go on without them?");               // Also asked by window.py
-window.shell = {tabs, workspace, run_frame, open_file, show, close, pressed, marked, save_all, scripts: () => [...known.scripts, ...known.events], what: here, has_game: () => !!games.games.length, marks(found) { marks = found; marked(); }, now: playing.now, get shown() { return shown; }};
+window.shell = {tabs, workspace, run_frame, open_file, show, close, pressed, marked, save_all, scripts: () => [...known.scripts, ...known.events], pictures: () => known.pictures, what: here, has_game: () => !!games.games.length, marks(found) { marks = found; marked(); }, now: playing.now, get shown() { return shown; }};
 
 start = await ask("start").catch(problem => { tell(problem.message, true); return {}; });
 if (!start.open) await start_page();
