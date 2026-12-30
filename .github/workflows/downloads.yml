@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       parts_from: {description: The number of an earlier run whose engines are taken, default: ""}
+      mac: {description: The macOS for Apple chips. Another one can have a shorter queue, type: choice, options: [macos-15, macos-26], default: macos-15}
       draft: {description: Make a draft of a release to try that step, type: boolean, default: false}
   push:
     tags: ["v*"]
@@ -40,8 +41,8 @@ jobs:
         include:
           - {system: linux, on: ubuntu-22.04, triple: x86_64-unknown-linux-gnu}
           - {system: windows, on: windows-2022, triple: x86_64-pc-windows-msvc}
-          - {system: mac-arm64, on: macos-15, triple: aarch64-apple-darwin}
-          - {system: mac-x86_64, on: macos-15-intel, triple: x86_64-apple-darwin}
+          - {system: mac-arm64, on: "${{ inputs.mac || 'macos-15' }}", triple: aarch64-apple-darwin, wheels: "--platform macosx_11_0_arm64 --python-version 3.12"}
+          - {system: mac-x86_64, on: macos-15-intel, triple: x86_64-apple-darwin, wheels: "--platform macosx_11_0_x86_64 --python-version 3.12"}
     runs-on: ${{ matrix.on }}
     defaults: {run: {shell: bash}}
     steps:
@@ -72,8 +73,8 @@ jobs:
         include:
           - {system: linux, on: ubuntu-22.04, triple: x86_64-unknown-linux-gnu}
           - {system: windows, on: windows-2022, triple: x86_64-pc-windows-msvc}
-          - {system: mac-arm64, on: macos-15, triple: aarch64-apple-darwin}
-          - {system: mac-x86_64, on: macos-15-intel, triple: x86_64-apple-darwin}
+          - {system: mac-arm64, on: "${{ inputs.mac || 'macos-15' }}", triple: aarch64-apple-darwin, wheels: "--platform macosx_11_0_arm64 --python-version 3.12"}
+          - {system: mac-x86_64, on: macos-15-intel, triple: x86_64-apple-darwin, wheels: "--platform macosx_11_0_x86_64 --python-version 3.12"}
     runs-on: ${{ matrix.on }}
     defaults: {run: {shell: bash}}
     steps:
@@ -86,7 +87,7 @@ jobs:
       - uses: actions/download-artifact@v7
         with: {pattern: parts-*, path: dist/parts, merge-multiple: true, run-id: "${{ inputs.parts_from || github.run_id }}", github-token: "${{ github.token }}"}
       - run: |
-          pip download --only-binary :all: --no-deps -d dist/wheels "$NUMPY" "$PILLOW"
+          pip download --only-binary :all: --no-deps ${{ matrix.wheels }} -d dist/wheels "$NUMPY" "$PILLOW"
           python tools/package.py app "$STANDALONE" dist/wheels
       - uses: actions/upload-artifact@v6
         with: {name: "lapix-${{ matrix.system }}", path: "dist/lapix-${{ matrix.system }}.*"}

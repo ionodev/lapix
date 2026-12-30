@@ -10,8 +10,10 @@ ZIG: the folder with zig, and cargo-zigbuild on the PATH: then the engine for Li
 import glob
 import hashlib
 import os
+import platform
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tarfile
@@ -110,6 +112,35 @@ exec "$app/ready/cpython/bin/python3" "$app/bin/lapix.py" edit
 """
 
 
+OLDEST_MAC = 11, 0                                            # As lapix/build.py promises in the Info.plist of games
+if system.MAC:                                                # Otherwise everything needs the macOS of the computer that builds it
+    os.environ["MACOSX_DEPLOYMENT_TARGET"] = "%d.%d" % OLDEST_MAC
+
+
+def for_old_macs(folder):
+    """Stops if a program or library in this folder needs a newer macOS than OLDEST_MAC."""
+    wrong = []
+    for here, _, names in os.walk(folder):
+        for path in (os.path.join(here, name) for name in names):
+            if os.path.islink(path):
+                continue
+            with open(path, "rb") as file:
+                head = file.read(32)
+                if head[:4] != b"\xcf\xfa\xed\xfe":
+                    continue
+                count, long = struct.unpack_from("<2I", head, 16)
+                orders, at = file.read(long), 0
+            for _ in range(count):
+                kind, size = struct.unpack_from("<2I", orders, at)
+                if kind in (0x32, 0x24):                      # LC_BUILD_VERSION and the older LC_VERSION_MIN_MACOSX
+                    needs = struct.unpack_from("<I", orders, at + (12 if kind == 0x32 else 8))[0]
+                    if (needs >> 16, needs >> 8 & 255) > OLDEST_MAC:
+                        wrong.append("%s needs macOS %d.%d" % (os.path.relpath(path, folder), needs >> 16, needs >> 8 & 255))
+                at += size
+    if wrong:
+        sys.exit("\n".join(wrong))
+
+
 def run(*words, **more):
     print("+", *words[:6], flush=True)
     subprocess.run(words, check=True, **more)
@@ -172,7 +203,7 @@ def engine(python, zig=None):
         with open(os.path.join(to, "python312._pth"), "w") as file:
             file.write("python\\python312.zip\npython\n")
     if system.MAC:
-        run("swiftc", "-O", os.path.join(ROOT, "tools", "window.swift"), "-o", os.path.join(to, "window"))
+        run("swiftc", "-O", "-target", "%s-apple-macosx%d.%d" % (platform.machine(), *OLDEST_MAC), os.path.join(ROOT, "tools", "window.swift"), "-o", os.path.join(to, "window"))
         for name in "lapix", "lapix-debug":
             path = os.path.join(to, name)
             for line in subprocess.run(["otool", "-L", path], capture_output=True, text=True, check=True).stdout.splitlines()[1:]:
@@ -182,6 +213,8 @@ def engine(python, zig=None):
         for path in glob.glob(os.path.join(to, "**", "*"), recursive=True):
             if os.path.isfile(path) and (path.endswith((".dylib", ".so")) or os.path.basename(path) in ("lapix", "lapix-debug", "window")):
                 run("codesign", "--force", "--sign", "-", path)            # A Mac with Apple's own chips starts nothing without
+    if system.MAC:
+        for_old_macs(to)
     print("made", to, os.listdir(to))
 
 
@@ -321,6 +354,7 @@ def mac(to, version):
     with open(os.path.join(inside, "Info.plist"), "w") as file:
         file.write((build.MAC_ABOUT % {"name": "Lapix", "mark": "editor"}).replace("<key>CFBundlePackageType", "<key>CFBundleIconFile</key><string>lapix</string>\n<key>CFBundlePackageType"))
     os.symlink("/Applications", os.path.join(folder, "Applications"))
+    for_old_macs(folder)
     run("codesign", "--force", "--deep", "--sign", "-", os.path.join(folder, "Lapix.app"))
     whole = os.path.join(DIST, "lapix-%s.dmg" % system.HERE)
     if os.path.exists(whole):
