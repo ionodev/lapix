@@ -15,6 +15,8 @@ RULES_GROUPS = [("lapix", "In the rules: general", "lapix"), ("Things", "In the 
 
 # What the library doesn't say about itself, or says too shortly. "name" goes for every class, "Class.name" for one
 DOCS = {
+    "lapix.players": "Scores and lives: lapix.players[1].score, .lives and .name. .ignored = True: the keys of movements do nothing.",
+    "lapix.each_one": "The object that a loop for each one of the events is at.",
     "lapix.level": "The name of the level where the player is.",
     "Game.frame": "What the World is made in: World(game.frame).",
     "lapix.translate": "Your function that gets every text before it is drawn, and returns what is drawn. For games in several languages.",

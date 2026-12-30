@@ -1211,8 +1211,8 @@ def add(world, file, frame=None, of=None):
     for level in uses(data, "level"):
         if level.endswith(".frame3d") and name_of(level) not in [one.name for one in game.frames]:
             game.open_frame(level)
-    if not game.values:
-        game.values.update(values_of(game.folder, short))
+    for name, first in values_of(game.folder, short).items():
+        game.values.setdefault(name, first)
     things = [thing.name for one in game.worlds for thing in one.things]
     lines = [line for one in game.worlds for line in one._panels]
     texts = [name for line in lines for name in re.findall(r"^lapix\._start_text\('(.+?)', 'text'", line)]

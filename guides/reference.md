@@ -45,12 +45,16 @@ Made by `tools/reference.py`. In a terminal: `lapix features WORDS`.
 | `add_body(name, kind='falls', shape='box', weight=1, bounce=0, grip=0.5)` | From now on all things of this name are bodies: they fall, roll, stack and push each other. The solid files of the level's models are floors and walls for them by themselves. |
 | `add_box(name, size=(10, 10, 10), at=(0, 0, 0), material=None, turned=(0, 0, 0))` | size: width, height, depth. at: its middle. Several places make copies: at=[(0, 5, 0), (20, 5, 0)]. That goes for everything here. |
 | `add_button(name, words, x, y, width, height=24, shown=True)` | A button, in pixels of a picture 240 high as add\_textbox(). It is pressed with the mouse, or chosen with Tab or the arrow keys and pressed with Enter. While a button, field or list is shown, the mouse is free and the player stands still. In the rules: lapix.button(name).pressed, .words, .show() and .hide(). |
+| `add_check(name, words, x, y, width, height=24, checked=False, shown=True)` | A box to tick, with words beside it. In the rules: lapix.button(name).checked |
+| `add_combo(name, x, y, width, height=24, rows=(), shown=True)` | A button that opens a list, and shows what was chosen. In the rules: lapix.button(name).value, .chosen, .rows and .changed |
 | `add_cone(name, width=10, height=10, at=(0, 0, 0), material=None, turned=(0, 0, 0), detail=24)` | at: the middle of its lower end. |
+| `add_counter(name, x, y, width=60, height=24, value=0, low=0, high=999999, look='number', of='', digits=0, places=0, colour=(248, 200, 88), second=None, words='', shown=True)` | A number on the screen. look: "number", "bar right", "bar left", "bar up", "bar down" or "hidden". of: "score" or "lives" of the player instead of a value of its own. digits: so many at least. places: after the point. colour, second: of the bar, from one to the other. In the rules: lapix.counter(name).value |
 | `add_cylinder(name, width=10, height=10, at=(0, 0, 0), material=None, turned=(0, 0, 0), detail=24)` | at: the middle of its lower end. |
 | `add_empty(name, at=(0, 0, 0))` | Something that is only a place, for the rules to find, or to attach things to. |
 | `add_events(*files)` | What happens in the game, from event lists: files that end in .events, which the editor makes. Text boxes, sounds and levels that they use and the game doesn't have yet are added. Rules in Python can stand beside them: add\_python(). |
 | `add_field(name, x, y, width, height=24, value='', hint='', most=40, shown=True)` | A line to type in. hint: grey words while it is empty. most: how many letters. In the rules: lapix.field(name).value and .entered. |
 | `add_ground(name, width, depth, at=(0, 0, 0), material=None, repeat=1, tiles=20)` | A flat floor. repeat: how many times the material's picture fits across. For hills there is add\_terrain(). |
+| `add_high_scores(name, x, y, width=200, height=126, rows=(), count=8, shown=True)` | A table of the best scores, which keeps itself. rows: [(score, name), ...] at first. In the rules: lapix.counter(name).add(score, name), .is\_high(score), .ask(score, field) |
 | `add_joint(kind, thing, other=None, at=None, to=None, axis=(0, 1, 0), limits=None, length=None, stiffness=200, damping=None)` | Holds a body to another one, or to the world without other. thing and other are names; "Plank#2" is the second plank. |
 | `add_light(name, at=(0, 100, 0), colour=(255, 255, 255), reach=500, direction=None, cone=0, sun=False, moving=False)` | A lamp. Eight shine at a time: those that reach nearest to the camera. |
 | `add_list(name, x, y, width, height, rows=(), shown=True)` | Rows to choose from, 15 pixels each and 6 more. It scrolls if there are more. In the rules: lapix.list(name).rows, .chosen, .value, .pressed and .add(). |
@@ -60,6 +64,7 @@ Made by `tools/reference.py`. In a terminal: `lapix features WORDS`.
 | `add_panel(name, x, y, width, height, picture=None)` | A picture that stays in front of the camera, for messages, menus and scores. Everything is in parts of the view's height: x and y are the middle, from the middle of the view. picture: a file in the game's folder. In the rules, .picture changes it and None hides it. |
 | `add_particles(name, at=(0, 0, 0), material=None, amount=50, seconds=(0.5, 1), speed=20, direction=(0, 1, 0), spread=15, size=(2, 4), colours=((255, 255, 255), (255, 255, 255)), area=None, gravity=0, fade=0.3, source=None, grow=1, turn=0, pull=None)` | Fire, smoke, sparks, rain, snow... amount: new ones per second. seconds and size: between these two. speed: units per second. |
 | `add_python(name='Rules', script='')` | What happens in the game: a file with the rules, or the rules themselves. Several share their names, as if they were one. |
+| `add_radio(name, x, y, width, height, rows=(), shown=True)` | Rows of which one is chosen, with a mark before each. In the rules: lapix.button(name).chosen, .value and .pressed |
 | `add_sky(picture)` | A picture all around: the left and right edges meet behind the player, the middle row is the horizon. Or the six pictures of a skybox, as {"front": ..., "right": ..., "back": ..., "left": ..., "up": ..., "down": ...}: the player looks to the front first. |
 | `add_sphere(name, radius=5, at=(0, 0, 0), material=None, detail=24)` | A ball. detail: how round it is. |
 | `add_sun(name='Sun', direction=(1, -2, 1), colour=(255, 255, 255))` | Light from one direction for the whole world. |
@@ -126,9 +131,9 @@ Made by `tools/reference.py`. In a terminal: `lapix features WORDS`.
 | `as_text(value)` | How a text shows a value: 3 instead of 3.0, and 0.33 instead of 0.3333333. |
 | `fade(much=1.0, seconds=0.5, colour=(0, 0, 0), then=None)` | Lets the picture disappear behind a colour, 1 is all of it, and 0 brings it back. then: a function that runs when it is done. |
 | `all_of(*names)` | Every object of several names, as one list: lapix.all\_of("Bat", "Rat"). |
-| `button(name)` | A button, field or list of the game: .show(), .hide(), .shown, .enabled, .pressed. |
-| `field(name)` | A button, field or list of the game: .show(), .hide(), .shown, .enabled, .pressed. |
-| `list(name)` | A button, field or list of the game: .show(), .hide(), .shown, .enabled, .pressed. |
+| `button(name)` | Something on the screen of the game, such as a button, a field, a list, a check box or a counter: .show(), .hide(), .shown, .enabled, .pressed. |
+| `field(name)` | Something on the screen of the game, such as a button, a field, a list, a check box or a counter: .show(), .hide(), .shown, .enabled, .pressed. |
+| `list(name)` | Something on the screen of the game, such as a button, a field, a list, a check box or a counter: .show(), .hide(), .shown, .enabled, .pressed. |
 | `level()` | The name of the level where the player is. |
 | `join(thing, other=None, kind='fixed', at=None, to=None, axis=(0, 1, 0), limits=None, length=None, stiffness=200, damping=None)` | Holds a body to another one, or to the world with None: kind is "fixed", "hinge", "ball", "rope" or "spring". Gives a Joint: joint.release() lets go. |
 | `when_touching(one, other, ended=False)` | @lapix.when\_touching("Ball", "Goal") above a function: it runs once each time when they begin to touch, with the two as its arguments. ended=True: when they stop. The first one is a body, or a "touch" zone. |
@@ -136,7 +141,7 @@ Made by `tools/reference.py`. In a terminal: `lapix features WORDS`.
 | `lines(lines)` | Lines in the world, until the next call: [((x, y, z), (x, y, z), (red, green, blue)), ...]. For finding faults. |
 | `screenshot(path)` | Keeps the next picture as a PNG file. |
 | `arguments()` | What was written after the game's name when it was started: ./play.sh -console gives ["-console"]. |
-| `quit()` | Ends the game. |
+| `quit(_before=_quit)` | Ends the game. |
 | `letters()` | The pixel font of add\_textbox(), for rules that draw words themselves: letters()["A"] is (width, 14 rows of bits), the highest of 16 bits on the left. |
 | `save(name, data)` | lapix.save("evening", {"place": (1, 2, 3)}): keeps numbers, texts, lists, dictionaries, True, False and None under a name, also after the game has ended. |
 | `load(name, default=None)` | What save() kept under this name, or default. Tuples come back as lists. If the save is damaged, it is the one before it. |
@@ -150,6 +155,61 @@ Made by `tools/reference.py`. In a terminal: `lapix features WORDS`.
 | `pad_down(button)` | While a button of any gamepad is held, as key\_down() for keys: lapix.pad\_down("a"). lapix.pad.down() has their names. |
 | `pad` | All gamepads together, for one player: lapix.pad.left is the left stick, lapix.pad.down("a") a button. |
 | `pads` | The gamepads that are plugged in, for several players. |
+| `movement(thing)` | How this thing moves, see \_Mover: .speed, .stop(), .go(), .reverse(), .bounce(), .choose(1), .stopped, ... |
+| `pointer_shown()` | Whether the pointer of the mouse can be seen. |
+| `players()` | Scores and lives: lapix.players[1].score, .lives and .name. .ignored = True: the keys of movements do nothing. |
+| `pause_ended()` | Only in the moment when pause\_game() is over. |
+| `frame_loaded()` | Only in the moment when load\_frame() has brought everything back. |
+| `demo_plays()` | Whether play\_demo() plays now. |
+| `paragraph_of(name)` | Which paragraph a text shows, from 1. |
+| `paragraphs(name)` | All paragraphs of a text. |
+| `all_gone(name, now)` | Only in the moment when the last one is destroyed. name: another one for each place that asks. |
+| `mouse_down(button='left')` | While a button of the mouse is held. |
+| `moment(tick)` | Whether something that \_Mover wrote down happened just now. |
+| `randomize(number)` | The same number gives the same random ones after it. |
+| `run_program(words)` | Starts another program of the computer. Not in browsers. |
+| `set_loop(name, index)` | For loops of events: which number comes next. None ends the loop. |
+| `next_loop(name, now)` | Which number of a loop comes after this one, see set\_loop(). |
+| `set_player_key(way, key)` | Another key for the player: "forward", "back", "left", "right" or "jump". Also for movements that keys steer. |
+| `look_from_player(x, y, z)` | Turns the player to a place. |
+| `high_score(table, place, what=0)` | The score at a place of a table, from 1, or with what=1 the name. |
+| `each_one()` | The object that a loop for each one of the events is at. |
+| `group_switched_on(name, on)` | Only in the moment when a group of events is switched on. |
+| `frame_time()` | Seconds since this level began, or the player came to it. |
+| `set_frame_time(seconds)` | Sets the clock of frame\_time(). |
+| `on_leave(level=None)` | @lapix.on\_leave("Cellar") above a function: it runs just before the player goes to another level. Without a name: from any. |
+| `on_end(function)` | @lapix.on\_end above a function: it runs when the rules end the game. |
+| `idle()` | For how many seconds the player has touched nothing. |
+| `fire(name, delay=0, times=1, between=0)` | Lets lapix.fired(name) be true for one tick, after delay seconds, and so many times. |
+| `fired(name)` | Only in the tick for which fire() asked. |
+| `any_key_pressed()` | Only in the moment when any key goes down. |
+| `double_clicked(button='left')` | Only in the moment when a button of the mouse goes down for the second time quickly. |
+| `pointer_in(x, y, width, height)` | Whether the mouse is in this part of the picture, which is 240 high. |
+| `pointer_at()` | (x, y): where the mouse is, in pixels of a picture 240 high, as for add\_textbox(). |
+| `wheel()` | How far the wheel of the mouse was turned in this tick: 1 is one step up, -1 one down. |
+| `show_pointer(on=True)` | Shows or hides the pointer of the mouse. |
+| `pause_game(key='')` | Everything stands still until this key is pressed, or any. |
+| `go_on()` | Ends pause\_game(). |
+| `restart_game()` | The whole game from its beginning, as if it was started again. |
+| `save_frame(name, values=None)` | Keeps where everything in this level is, under a name, together with values: {"score": 3}. |
+| `load_frame(name)` | Brings back what save\_frame() kept. Gives its values, or None if there is none. |
+| `record_demo(name)` | Writes down every key and movement of the mouse until stop\_demo(), under a name. |
+| `play_demo(name)` | Plays what record\_demo() wrote down, instead of the player's own keys and mouse. False if there is none. |
+| `stop_demo()` | Ends recording or playing. |
+| `play_sample(name, channel=None, times=1)` | Plays a sound on a channel from 1 to 32, or on one that is free and not locked. times: 0 is again and again. Gives the channel. |
+| `change_sound(sound, what, number=0)` | Changes a sound while it plays, by its name or its channel, 0 for all: "volume" 0 to 100, "pan" -100 to 100, "position" in seconds, "frequency" 1 is as recorded, "pause", "resume", "stop". |
+| `lock_channel(channel, on=True)` | A locked channel is left out when play\_sample() looks for a free one. |
+| `is_playing(sound=None)` | Whether this sound plays, by its name or channel. Without one: any. |
+| `sound_is_paused(sound)` | Whether this sound waits, by its name or channel. |
+| `sound_position(sound)` | Where a sound is, in seconds, or 0. |
+| `launch(name, from_, speed, up=0)` | Creates an object where another one is, and lets it fly the way that one is turned. |
+| `all_objects()` | How many objects there are in this level. |
+| `array(name)` | An array of the game: .read(), .write(), .size, .clear(), .save() and .load(). |
+| `ini(name='settings')` | A file of groups and items, by its name. |
+| `counter(name)` | A counter or a table of high scores of the game. |
+| `paragraph(name, number)` | Shows a paragraph of a text, from 1. Gives which one it is. |
+| `background(red, green, blue)` | Another colour behind everything, each part from 0 to 255. |
+| `full_screen(on=True)` | The game fills the screen, or is in a window again. |
 
 ## In the rules: objects
 
@@ -198,6 +258,15 @@ Made by `tools/reference.py`. In a terminal: `lapix features WORDS`.
 | `spin` | How fast a body turns around x, y and z, in degrees per second. |
 | `push(x, y, z, at=None)` | A knock for a body that falls. One that weighs 1 gets faster by (x, y, z) units per second, one that weighs 10 by a tenth of that. |
 | `touching` | Everything that a body touches now, or that is in a "touch" zone: a list of objects. |
+| `animate(name, speed=None, times=0)` | Plays an animation by the name it has in the properties of the object. times: 1 stops at its last frame, 0 goes on. |
+| `animation` | The name of the animation that animate() started. |
+| `frame` | Which frame of its animation it shows. |
+| `frame_speed` | How many frames it plays in a second. 0 stops it. |
+| `animation_over` | Whether an animation that plays once is at its end. |
+| `flash(seconds)` | Shows and hides it in turn, each for so many seconds. 0 ends it. |
+| `swap(other)` | Changes places with another object. |
+| `is_in(x, y, z, width, height, depth)` | Whether it is inside this box: its middle, and how wide, high and deep it is. |
+| `is_on_line(start, end)` | Whether a straight line between two places goes through its box. |
 | `create(*place)` | place: x, y, or x, y, z in a 3D world. |
 
 ## In the rules: the player
@@ -329,6 +398,67 @@ Made by `tools/reference.py`. In a terminal: `lapix features WORDS`.
 | *control* is visible | `shown`, `control` |
 | Option *row* of *menu* selected | `picked`, `menu`, `row` |
 | *menu* is open | `menu open`, `menu` |
+| End of frame | `frame ends` |
+| Answer to *menu* is correct | `answer right`, `menu` |
+| Answer to *menu* is false | `answer wrong`, `menu` |
+| End of application | `game ends` |
+| On each *thing* of loop *loop* | `on each`, `thing`, `loop` |
+| Group *group* has just been activated | `group begins`, `group` |
+| Command line contains *words* | `command line`, `words` |
+| End of pause | `pause ends` |
+| Frame position has just been loaded | `frame loaded` |
+| A demo is playing | `demo plays` |
+| Number of the frame *how* *number* | `frame number`, `how`, `number` |
+| On event *words* | `on event`, `words` |
+| User has left the computer for *seconds* seconds | `idle`, `seconds` |
+| Upon pressing any key | `any key` |
+| Mouse pointer lays within zone (*x*, *y*), *width* x *height* | `in spot`, `x`, `y`, `width`, `height` |
+| User clicks with *button* button within zone (*x*, *y*), *width* x *height* | `clicks in`, `button`, `x`, `y`, `width`, `height` |
+| User double-clicks with *button* button | `clicks twice`, `button` |
+| Repeat while *button* mouse-key is pressed | `mouse held`, `button` |
+| Mouse wheel is moved up | `wheel up` |
+| Mouse wheel is moved down | `wheel down` |
+| Mouse cursor is displayed | `pointer shown` |
+| Score *how* *number* | `score`, `how`, `number` |
+| Number of lives *how* *number* | `lives`, `how`, `number` |
+| Number of lives reaches 0 | `no lives` |
+| Total number of objects *how* *number* | `total`, `how`, `number` |
+| No sample is playing | `no sound` |
+| Sample *sound* is not playing | `sound over`, `sound` |
+| Channel *channel* is not playing | `channel over`, `channel` |
+| Sample *sound* is paused | `sound paused`, `sound` |
+| Channel *channel* is paused | `channel paused`, `channel` |
+| *thing* is stopped | `stopped`, `thing` |
+| *thing* is bouncing | `bounces`, `thing` |
+| Speed of *thing* *how* *number* | `speed`, `thing`, `how`, `number` |
+| Acceleration of *thing* *how* *number* | `gain`, `thing`, `how`, `number` |
+| Deceleration of *thing* *how* *number* | `loss`, `thing`, `how`, `number` |
+| Movement of *thing* *how* *number* | `movement`, `thing`, `how`, `number` |
+| *thing* has reached a node in the path | `node`, `thing` |
+| *thing* has reached node *words* | `named node`, `thing`, `words` |
+| *thing* has reached the end of its path | `path over`, `thing` |
+| *thing* is in zone (*x*, *y*, *z*), *width* x *height* x *depth* | `in zone`, `thing`, `x`, `y`, `z`, `width`, `height`, `depth` |
+| *thing* is on the line from (*x*, *y*, *z*) to (*a*, *b*, *c*) | `on line`, `thing`, `x`, `y`, `z`, `a`, `b`, `c` |
+| Fixed value of *thing* = *number* | `fixed`, `thing`, `number` |
+| Number of *thing* in zone (*x*, *y*, *z*), *width* x *height* x *depth* *how* *number* | `count in zone`, `thing`, `x`, `y`, `z`, `width`, `height`, `depth`, `how`, `number` |
+| No *thing* in zone (*x*, *y*, *z*), *width* x *height* x *depth* | `none in zone`, `thing`, `x`, `y`, `z`, `width`, `height`, `depth` |
+| All *thing* have been destroyed | `all gone`, `thing` |
+| Animation *animation* of *thing* is playing | `animation`, `thing`, `animation` |
+| Animation *animation* of *thing* has finished | `animation over`, `thing`, `animation` |
+| Animation frame of *thing* *how* *number* | `animation frame`, `thing`, `how`, `number` |
+| *thing* is attached | `attached`, `thing` |
+| Text of *text* = *words* | `text is`, `text`, `words` |
+| Paragraph of *text* *how* *number* | `paragraph`, `text`, `how`, `number` |
+| *counter* *how* *number* | `counter`, `counter`, `how`, `number` |
+| *number* is a hi-score in *best* | `high score`, `best`, `number` |
+| *control* is enabled | `enabled`, `control` |
+| *control* has focus | `focused`, `control` |
+| *control* is checked | `checked`, `control` |
+| Selection of *control* has changed | `combo changed`, `control` |
+| List of *control* is dropped | `combo open`, `control` |
+| Selection of *control* has changed | `radio changed`, `control` |
+| Text of *control* = *words* | `field text`, `control`, `words` |
+| Index *axis* of *array* is at end | `array end`, `array`, `axis` |
 
 ## Actions of events
 
@@ -404,3 +534,139 @@ Made by `tools/reference.py`. In a terminal: `lapix features WORDS`.
 | *control*: Make invisible | `hide control`, `control` |
 | *menu*: Open | `open menu`, `menu` |
 | *menu*: Close | `close menu`, `menu` |
+| *thing*: Start loop *group* for each one | `each`, `thing`, `group` |
+| Randomize with seed *number* | `random seed`, `number` |
+| Execute program *words* | `program`, `words` |
+| Stop loop *group* | `stop loop`, `group` |
+| Set index of loop *group* to *number* | `loop index`, `group`, `number` |
+| Set timer to *seconds* seconds | `set timer`, `seconds` |
+| Fire event *words* after *seconds* seconds | `fire`, `words`, `seconds` |
+| Fire event *words* *number* times, after *seconds* seconds, every *between* seconds | `fire often`, `words`, `number`, `seconds`, `between` |
+| Hide mouse pointer | `hide pointer` |
+| Show mouse pointer | `show pointer` |
+| Restart the application | `restart game` |
+| Pause and resume when *key* is pressed | `pause`, `key` |
+| Pause and resume when any key is pressed | `pause any` |
+| Save frame position *words* | `save frame`, `words` |
+| Load frame position *words* | `load frame`, `words` |
+| Record demo *words* | `record demo`, `words` |
+| Play demo *words* | `play demo`, `words` |
+| Stop demo | `stop demo` |
+| Set background colour to *colour* | `background`, `colour` |
+| Full screen mode | `full screen` |
+| Windowed mode | `window` |
+| Set fog to *number* times | `fog`, `number` |
+| See as far as *number* | `see far`, `number` |
+| Set angle of view to *number* | `view`, `number` |
+| Set gravity to (*x*, *y*, *z*) | `gravity`, `x`, `y`, `z` |
+| Save a picture as *words* | `screenshot`, `words` |
+| Jump to frame number *number* | `frame number`, `number` |
+| Jump to the frame with password *words* | `password`, `words` |
+| Set score to *number* | `set score`, `number` |
+| Add *number* to score | `add score`, `number` |
+| Subtract *number* from score | `subtract score`, `number` |
+| Set number of lives to *number* | `set lives`, `number` |
+| Add *number* to number of lives | `add lives`, `number` |
+| Subtract *number* from number of lives | `subtract lives`, `number` |
+| Set player name to *words* | `player name`, `words` |
+| Set key for *way* to *key* | `player key`, `way`, `key` |
+| Look in the direction of (*x*, *y*, *z*) | `player looks`, `x`, `y`, `z` |
+| Play sample *sound* on channel *channel* | `sound on`, `sound`, `channel` |
+| Play sample *sound* on channel *channel*, *number* times | `loop on`, `sound`, `channel`, `number` |
+| Pause sample *sound* | `sound pause`, `sound` |
+| Pause channel *channel* | `channel pause`, `channel` |
+| Pause all sounds | `all pause` |
+| Resume sample *sound* | `sound resume`, `sound` |
+| Resume channel *channel* | `channel resume`, `channel` |
+| Resume all sounds | `all resume` |
+| Stop channel *channel* | `channel stop`, `channel` |
+| Stop any sample | `all stop` |
+| Set volume of all samples to *number* | `main volume`, `number` |
+| Set pan of all samples to *number* | `main pan`, `number` |
+| Set volume of *sound* to *number* | `sound volume`, `sound`, `number` |
+| Set pan of *sound* to *number* | `sound pan`, `sound`, `number` |
+| Set position of *sound* to *number* seconds | `sound position`, `sound`, `number` |
+| Set frequency of *sound* to *number* times | `sound frequency`, `sound`, `number` |
+| Set volume of channel *channel* to *number* | `channel volume`, `channel`, `number` |
+| Set pan of channel *channel* to *number* | `channel pan`, `channel`, `number` |
+| Set position of channel *channel* to *number* seconds | `channel position`, `channel`, `number` |
+| Set frequency of channel *channel* to *number* times | `channel frequency`, `channel`, `number` |
+| Lock channel *channel* | `lock channel`, `channel` |
+| Unlock channel *channel* | `unlock channel`, `channel` |
+| Create object named *words* at (*x*, *y*, *z*) | `create named`, `words`, `x`, `y`, `z` |
+| *thing*: Stop movement | `movement stop`, `thing` |
+| *thing*: Start movement | `movement start`, `thing` |
+| *thing*: Bounce | `bounce`, `thing` |
+| *thing*: Reverse | `reverse`, `thing` |
+| *thing*: Set speed to *number* | `speed`, `thing`, `number` |
+| *thing*: Set maximum speed to *number* | `top speed`, `thing`, `number` |
+| *thing*: Set acceleration to *number* | `gain`, `thing`, `number` |
+| *thing*: Set deceleration to *number* | `loss`, `thing`, `number` |
+| *thing*: Set rotating speed to *number* | `turning`, `thing`, `number` |
+| *thing*: Set gravity to *number* | `movement gravity`, `thing`, `number` |
+| *thing*: Go to node *words* | `to node`, `thing`, `words` |
+| *thing*: Branch node *words* | `branch node`, `thing`, `words` |
+| *thing*: Next movement | `next movement`, `thing` |
+| *thing*: Previous movement | `previous movement`, `thing` |
+| *thing*: Select movement *number* | `select movement`, `thing`, `number` |
+| *thing*: Set velocity to (*x*, *y*, *z*) | `body speed`, `thing`, `x`, `y`, `z` |
+| *thing*: Set angular velocity to (*x*, *y*, *z*) | `body spin`, `thing`, `x`, `y`, `z` |
+| *thing*: Join to *to* with *joint* | `join`, `thing`, `to`, `joint` |
+| *thing*: Attach to *to* at (*x*, *y*, *z*) | `attach`, `thing`, `to`, `x`, `y`, `z` |
+| *thing*: Swap position with *to* | `swap`, `thing`, `to` |
+| *thing*: Set direction to *number* | `direction`, `thing`, `number` |
+| *thing*: Launch *what* with speed *speed* | `launch`, `thing`, `what`, `speed` |
+| *thing*: Change animation to *animation* | `animate`, `thing`, `animation` |
+| *thing*: Play animation *animation* once | `animate once`, `thing`, `animation` |
+| *thing*: Set animation speed to *number* | `animation speed`, `thing`, `number` |
+| *thing*: Set animation frame to *number* | `animation frame`, `thing`, `number` |
+| *thing*: Stop animation | `animation stop`, `thing` |
+| *thing*: Start animation | `animation start`, `thing` |
+| *thing*: Flash every *seconds* seconds | `flash`, `thing`, `seconds` |
+| *thing*: Set scale to *number* | `scale`, `thing`, `number` |
+| *thing*: Set *axis* scale to *number* | `scale axis`, `thing`, `axis`, `number` |
+| Set *value* of material *material* to *number* | `shader`, `material`, `value`, `number` |
+| *thing*: Emit *number* particles per second | `emit`, `thing`, `number` |
+| *thing*: Set text to *words* | `words of`, `thing`, `words` |
+| *thing*: Spread *number* in *value* | `spread`, `thing`, `number`, `value` |
+| *text*: Display paragraph *number* | `paragraph`, `text`, `number` |
+| *text*: Next paragraph | `next paragraph`, `text` |
+| *text*: Previous paragraph | `previous paragraph`, `text` |
+| *counter*: Set counter to *number* | `set counter`, `counter`, `number` |
+| *counter*: Add *number* to counter | `add counter`, `counter`, `number` |
+| *counter*: Subtract *number* from counter | `subtract counter`, `counter`, `number` |
+| *counter*: Set minimum value to *number* | `counter low`, `counter`, `number` |
+| *counter*: Set maximum value to *number* | `counter high`, `counter`, `number` |
+| *counter*: Set colour to *colour* | `counter colour`, `counter`, `colour` |
+| *counter*: Set colour 2 to *colour* | `counter second`, `counter`, `colour` |
+| *best*: Insert score *number* of *words* | `insert score`, `best`, `number`, `words` |
+| *best*: Ask for the name in *field* if *number* is a hi-score | `ask name`, `best`, `field`, `number` |
+| *best*: Reset | `reset scores`, `best` |
+| *best*: Change score *place* to *number* | `change score`, `best`, `place`, `number` |
+| *best*: Change name *place* to *words* | `change name`, `best`, `place`, `words` |
+| *control*: Enable | `enable`, `control` |
+| *control*: Disable | `disable`, `control` |
+| *control*: Set focus | `focus`, `control` |
+| *control*: Lose focus | `lose focus`, `control` |
+| *control*: Check | `check`, `control` |
+| *control*: Uncheck | `uncheck`, `control` |
+| *control*: Set limit to *number* letters | `field limit`, `control`, `number` |
+| *control*: Insert line *words* before *place* | `insert row`, `control`, `words`, `place` |
+| *control*: Change line *place* to *words* | `change row`, `control`, `place`, `words` |
+| *control*: Delete line *place* | `delete row`, `control`, `place` |
+| *control*: Set current line to *place* | `choose row`, `control`, `place` |
+| *control*: Scroll to line *place* | `scroll row`, `control`, `place` |
+| *control*: Set current line to *place* | `combo choose`, `control`, `place` |
+| *control*: Select radio button *place* | `radio choose`, `control`, `place` |
+| *array*: Write *number* to (*x*, *y*, *z*) | `array write`, `array`, `number`, `x`, `y`, `z` |
+| *array*: Write string *words* to (*x*, *y*, *z*) | `array write string`, `array`, `words`, `x`, `y`, `z` |
+| *array*: Write *number* to current position | `array write here`, `array`, `number` |
+| *array*: Set index *axis* to *number* | `array index`, `array`, `axis`, `number` |
+| *array*: Add 1 to index *axis* | `array on`, `array`, `axis` |
+| *array*: Clear | `array clear`, `array` |
+| *array*: Save to file *words* | `array save`, `array`, `words` |
+| *array*: Load from file *words* | `array load`, `array`, `words` |
+| Set *item* in group *place* of file *words* to *number* | `ini set`, `words`, `place`, `item`, `number` |
+| Set *item* in group *place* of file *words* to string *text* | `ini string`, `words`, `place`, `item`, `text` |
+| Delete *item* in group *place* of file *words* | `ini delete`, `words`, `place`, `item` |
+| Delete group *place* of file *words* | `ini delete group`, `words`, `place` |

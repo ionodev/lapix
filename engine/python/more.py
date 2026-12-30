@@ -37,7 +37,7 @@ def _on_leave(level=None):
 
 
 def _on_end(function):
-    """@lapix.on_end above a function: it runs when quit() ends the game."""
+    """@lapix.on_end above a function: it runs when the rules end the game."""
     _enders.append(function)
     return function
 
@@ -374,6 +374,7 @@ def _is_playing(sound=None):
 
 
 def _sound_is_paused(sound):
+    """Whether this sound waits, by its name or channel."""
     return any(_sound_paused.get(channel) for channel in _channels_of(sound))
 
 
@@ -938,6 +939,7 @@ def _set_loop(name, index):
 
 
 def _next_loop(name, now):
+    """Which number of a loop comes after this one, see set_loop()."""
     return _loops.pop(name, now + 1)
 
 
