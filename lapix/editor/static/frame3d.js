@@ -76,7 +76,7 @@ function draw() {
   const scale = devicePixelRatio, w = canvas.clientWidth, h = canvas.clientHeight;
   for (const c of [scene, canvas]) if (c.width !== Math.round(w * scale) || c.height !== Math.round(h * scale)) { c.width = Math.round(w * scale); c.height = Math.round(h * scale); }
   pen.setTransform(scale, 0, 0, scale, 0, 0); pen.clearRect(0, 0, w, h);
-  const world = data().world, lamps = data().things.filter(t => data().objects[t.object].kind === "light").map(t => ({at: t.at, ...data().objects[t.object]}));
+  const world = data().world, lamps = data().things.filter(t => data().objects[t.object].kind === "light").map(t => ({at: t.at, turned: t.turned, ...data().objects[t.object]}));
   for (const view of views()) {
     view.setup(world.far); renderer.start(view, world, $("bright").checked || view.flat);
     const items = data().things.flatMap((t, n) => {
@@ -468,7 +468,7 @@ let small_soon = 0;
 function small_picture() {
   clearTimeout(small_soon); small_soon = setTimeout(() => {
     if (!canvas.clientWidth || drag) return; const w = scene.width, h = scene.height, view = new View("3d"), ratio = scene.width / canvas.clientWidth; view.at = [...data().camera.at]; view.turned = [...data().camera.turned]; view.rect = [0, 0, 320 / ratio, 180 / ratio]; if (w < 320 || h < 180) return;
-    view.setup(data().world.far); renderer.start(view, data().world, false); const lamps = data().things.filter(t => data().objects[t.object].kind === "light").map(t => ({at: t.at, ...data().objects[t.object]}));
+    view.setup(data().world.far); renderer.start(view, data().world, false); const lamps = data().things.filter(t => data().objects[t.object].kind === "light").map(t => ({at: t.at, turned: t.turned, ...data().objects[t.object]}));
     renderer.surfaces(data().things.flatMap(t => { const o = data().objects[t.object], mesh = has_shape(o) && renderer.mesh(o); return mesh ? [{mesh, matrix: matrix_of(t, o, view), material: data().materials[o.material], light: t.light, mark: null}] : []; }), lamps);
     const small = el("canvas", {width: 320, height: 180}); small.getContext("2d").drawImage(scene, 0, 0, 320, 180, 0, 0, 320, 180); stale = true; const picture = small.toDataURL("image/jpeg", .8); send("small_picture", {file, picture}).then(() => parent.shell?.workspace.new_picture(file, picture)).catch(() => {});
   }, 900);

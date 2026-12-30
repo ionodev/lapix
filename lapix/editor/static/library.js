@@ -2,7 +2,7 @@
 import {$, rolled, ask, choose, edit_button, el, field, picture_address, send, tell} from "/static/common.js";
 import {Renderer, View, add, place, times} from "/static/view3d.js";
 
-const WORLD = {background: [92, 98, 106], ambient: [150, 150, 150], fog: null, sky: "", far: 5000}, LAMP = {at: [4000, 9000, -7000], reach: 1e9, colour: [255, 255, 255], strong: 70};
+const WORLD = {background: [92, 98, 106], ambient: [150, 150, 150], fog: null, sky: "", far: 5000}, LAMP = {at: [4000, 9000, -7000], reach: 1e9, colour: [255, 255, 255], strong: .39};
 const GROUPS = {models: "Models", tiles: "Textures", pictures: "Whole pictures"};
 let group = "models", chosen = null, known = {models: [], pictures: []}, cards = [], frame = 0, look = "", action = "", playing = false, turned = [-14, 35], near = 1, stale = true;
 const file_name = path => path.split("/").at(-1), first_time = {}, thumbs = new Map(), waiting = [];

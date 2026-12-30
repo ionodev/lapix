@@ -1,4 +1,4 @@
-// Draws a 3D frame as the engine does: left-handed, x right, y up, z away; light is worked out at every corner.
+// Draws a 3D frame as the engine does: left-handed, x right, y up, z away; light is worked out at every dot.
 // Matrices have a thing's axes as rows, so a place times a matrix gives where it ends up.
 import {picture_address, send, tell} from "/static/common.js";
 
@@ -43,35 +43,42 @@ function inverse(m) {                                   // Of a place: axes and 
 const LIGHTS = 8;
 const CORNERS = `#version 300 es
 layout(location=0) in vec3 place; layout(location=1) in vec3 normal; layout(location=2) in vec2 spot; layout(location=3) in vec4 tint;
-uniform mat4 world, screen; uniform vec3 eye, ambient, colour, glow; uniform float shiny; uniform bool lit, own, given; uniform vec3 light_here; uniform int count;
-uniform vec4 lamps[${LIGHTS}]; uniform vec3 lampColours[${LIGHTS}];
-out vec4 light; out vec3 shine; out vec2 uv; out float far;
+uniform mat4 world, screen; uniform vec3 eye;
+out vec4 painted; out vec3 n, at; out vec2 uv; out float far;
 void main() {
-  vec4 at = world * vec4(place, 1.); gl_Position = screen * at; uv = spot; far = distance(at.xyz, eye);
-  mat3 turn = transpose(inverse(mat3(world)));
-  vec3 n = normalize(turn * normal), base = own ? tint.rgb : colour, sum = ambient, extra = vec3(0.);
-  // Not lit by lamps: the light is painted into the corners, or known for the whole thing. A tint with 254 as its alpha shines by itself
-  if (!lit || given) { light = vec4(tint.rgb * (given && abs(tint.a * 255. - 254.) > .5 ? light_here : vec3(1.)), tint.a); shine = extra; return; }
-  sum *= own ? vec3(1.) : colour;
-  for (int i = 0; i < count; ++i) {
-    vec3 to = lamps[i].xyz - at.xyz; float d = length(to);
-    if (d > lamps[i].w) continue;
-    float strength = 100. / max(d, .001), facing = dot(n, to / d);
-    if (facing > 0.) {
-      sum += base * lampColours[i] * facing * strength;
-      if (shiny > 0.) extra += lampColours[i] * pow(max(0., dot(n, normalize(to / d + normalize(eye - at.xyz)))), shiny) * strength;
-    }
-  }
-  light = vec4(min(sum + glow, 1.), tint.a); shine = min(extra, 1.);
+  vec4 there = world * vec4(place, 1.); gl_Position = screen * there; at = there.xyz; uv = spot; far = distance(at, eye);
+  n = transpose(inverse(mat3(world))) * normal; painted = tint;
 }`;
+// The same sums as in engine/src/modern.wgsl: the picture, the colour of the material and the colours in the corners, all times the light
 const SURFACE = `#version 300 es
 precision highp float;
-in vec4 light; in vec3 shine; in vec2 uv; in float far; out vec4 made;
+in vec4 painted; in vec3 n, at; in vec2 uv; in float far; out vec4 made;
+uniform vec3 eye, ambient, colour, glow; uniform float shiny; uniform bool lit, given; uniform vec3 light_here; uniform int count;
+uniform vec4 lamps[${LIGHTS}], ways[${LIGHTS}]; uniform vec3 lampColours[${LIGHTS}]; uniform vec2 edges[${LIGHTS}];
 uniform sampler2D picture; uniform bool pictured, cutout; uniform vec3 fogColour; uniform vec2 fog; uniform vec4 mark;
+// Where the light of a lamp comes from, and how much of it gets here. ways.w: 0 to all sides, 1 a cone, 2 the sun
+vec4 from_lamp(int i) {
+  if (ways[i].w > 1.5) return vec4(-ways[i].xyz, 1.);
+  vec3 away = lamps[i].xyz - at; float d = max(length(away), .001), reach = lamps[i].w;
+  float cone = ways[i].w > .5 ? smoothstep(edges[i].y, edges[i].x, dot(-away / d, ways[i].xyz)) : 1.;
+  return vec4(away / d, min(reach / d, 1.5) * clamp((1. - d / reach) * 4., 0., 1.) * cone);
+}
 void main() {
-  vec4 c = light; if (pictured) c *= texture(picture, uv);
+  vec4 c = vec4(painted.rgb * colour, 1.); if (pictured) c *= texture(picture, uv);
   if (cutout && c.a < .5) discard;
-  c.rgb += shine;
+  vec3 light = vec3(1.), shine = vec3(0.);
+  // Known for the whole thing. A corner with 254 as its alpha shines by itself
+  if (given) { if (abs(painted.a * 255. - 254.) > .5) light = light_here; }
+  else if (lit) {
+    vec3 up = normalize(n), back = normalize(eye - at); light = ambient;
+    for (int i = 0; i < count; ++i) {
+      vec4 lamp = from_lamp(i); float facing = max(dot(up, lamp.xyz), 0.);
+      light += lampColours[i] * facing * lamp.w;
+      if (shiny > 0. && facing > 0.) shine += lampColours[i] * pow(max(dot(up, normalize(lamp.xyz + back)), 0.), shiny) * min(lamp.w, 1.);
+    }
+    light = min(light, 1.);
+  }
+  c.rgb = c.rgb * light + shine + glow;
   if (fog.y > 0.) c.rgb = mix(c.rgb, fogColour, clamp((far - fog.x) / (fog.y - fog.x), 0., 1.));
   made = vec4(mix(c.rgb, mark.rgb, mark.a), c.a);
 }`;
@@ -204,10 +211,13 @@ export class Renderer {
     gl.uniform3fv(at.fogColour, world.background.map(n => n / 255)); gl.uniform2fv(at.fog, world.fog && !view.flat && !this.bright ? world.fog : [0, 0]);
     const near = this.bright ? [] : [...lamps].sort((a, b) => long(sub(a.at, view.eye)) - long(sub(b.at, view.eye))).slice(0, LIGHTS);
     // Without lights there is one next to the eye
-    const all = this.bright ? [{at: add(view.eye, times(view.up, 1e4)).map((n, k) => n - view.ahead[k] * 6e3), reach: 1e9, colour: [255, 255, 255], strong: 80}] : near;
+    const all = this.bright ? [{at: add(view.eye, times(view.up, 1e4)).map((n, k) => n - view.ahead[k] * 6e3), reach: 1e9, colour: [255, 255, 255], strong: .45}] : near;
     gl.uniform1i(at.count, all.length);
     if (all.length) {
       gl.uniform4fv(at.lamps, all.flatMap(l => [...l.at, l.reach])); gl.uniform3fv(at.lampColours, all.flatMap(l => l.colour.map(n => n / 255 * (l.strong || 1))));
+      // A cone and the sun shine down until somebody turns them
+      gl.uniform4fv(at.ways, all.flatMap(l => l.sun || l.cone ? [...unit(place([0, 0, 0], [(l.turned?.[0] ?? 0) + 90, l.turned?.[1] ?? 0, l.turned?.[2] ?? 0], [1, 1, 1]).slice(8, 11)), l.sun ? 2 : 1] : [0, 0, 1, 0]));
+      gl.uniform2fv(at.edges, all.flatMap(l => { const wide = (l.cone || 0) * Math.PI / 180, edge = Math.cos(wide / 2); return [Math.max(Math.cos(wide * .35), edge + .001), edge]; }));
     }
     gl.uniform3fv(at.ambient, this.bright ? [.5, .5, .5] : world.ambient.map(n => n / 255));
     const depth = item => dot(sub(item.matrix.slice(12, 15), view.eye), view.ahead);
@@ -220,7 +230,7 @@ export class Renderer {
       if (blend === "add" || blend === "picture") { gl.enable(gl.BLEND); gl.depthMask(false); blend === "add" ? gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR) : gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); }
       else { gl.disable(gl.BLEND); gl.depthMask(true); }
       gl.uniform1i(at.cutout, blend === "cutout" || !m && item.mesh.parts.some(p => p.picture)); gl.uniform1i(at.lit, m ? m.lit : 1);
-      gl.uniform1i(at.given, !!item.light); gl.uniform3fv(at.light_here, !item.light || this.bright ? [1, 1, 1] : item.light); gl.uniform1i(at.own, !m);
+      gl.uniform1i(at.given, !!item.light); gl.uniform3fv(at.light_here, !item.light || this.bright ? [1, 1, 1] : item.light);
       gl.uniform3fv(at.colour, (m?.colour || [255, 255, 255]).map(n => n / 255)); gl.uniform3fv(at.glow, (m?.glow || [0, 0, 0]).map(n => n / 255)); gl.uniform1f(at.shiny, m?.shiny || 0);
       gl.bindVertexArray(item.mesh.corners);
       if (item.mesh.plain) gl.vertexAttrib4f(3, 1, 1, 1, 1);
