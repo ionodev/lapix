@@ -7,6 +7,9 @@ An event has conditions and actions. It is asked 60 times a second, from top to 
 - **Event editor**: conditions on the left, a column for each object, and a mark where an event has actions for it. Click an empty square for the actions of that object, a mark to edit them.
 - **Event list editor**: the same events with all their actions written out.
 - **New condition** shows the objects. Click one and choose from its menu.
+- Drag a mark, a condition or a column to another place. With Ctrl a copy goes there.
+- A **child event** only happens when its parent does, with the objects that its parent picked.
+- The timer counts from the start of the frame.
 - **ƒ** beside a value opens the expression editor: functions, the values of every object, and whether it is valid.
 - **OR operator** in the menu of a condition: one of the parts is enough. *Filtered*: actions act on what the true part picked. *Logical*: on all of an object that no true part picked.
 - The right button on a condition, a number, a square or an object shows what can be done with it.
@@ -15,13 +18,27 @@ An event has conditions and actions. It is asked 60 times a second, from top to 
 - **What was just created is picked**, so the next actions change only the new one.
 - **Values change once for each event**, however many things were picked. `picked(Light)` says how many.
 - **Collision between** is true once, when two begin to touch. **Is overlapping** is true as long as they do.
-- **Only one action when event loops** keeps an event from happening 60 times a second. **Run this event once** is for the whole game, **Restrict actions** for a time.
+- **Only one action when event loops** keeps an event from happening 60 times a second. **Run this event once** is for each time in a frame, **Restrict actions** for a time.
 - **Restart the current frame** brings back its objects and the player. Global values stay.
 - **Wait** makes the actions below it come later.
 - **Groups** can be switched on and off. *Fast loop* groups wait for the action *Start loop*, any number of times; `loop` counts them. **On loop** makes a single event wait for it. What a group *takes*, such as `speed, height`, are values that the action gives it.
 - **For each** makes a group belong to a thing: its events happen for every bat by itself, with clocks of its own.
 - **Qualifiers** give one name to several objects. *Enemy is closer than 10 to Player* then means bats and rats.
 - **Buttons, fields, lists and menus** are made on the left. While one is shown, the mouse is free and the player stands still. A row of a menu such as `Music = music 0-10` is a bar for the value `music`.
+
+## Objects of an event list
+
+They are made in the properties, while an event list is open.
+
+| | |
+|---|---|
+| **Texts** | Words on the screen, with paragraphs to show one after the other |
+| **Counters** | A number or a bar: a value of its own, the score or the lives |
+| **Hi-scores** | A table of the best, which keeps itself. It can ask for the name |
+| **Buttons, check boxes, radio buttons, fields, lists, combo boxes** | What the player clicks and types |
+| **Menus** | With a *correct* row a menu is a question |
+| **Arrays** | Many numbers or texts, by up to three positions |
+| **INI files** | Values that stay: file, group, item. They need no making |
 
 ## Calculations
 

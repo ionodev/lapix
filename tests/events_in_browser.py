@@ -107,6 +107,49 @@ def main(pictures):
         page("document_.querySelector('#choose').close()")
         time.sleep(0.2)
         assert len(data()["events"]) == len(first["events"]) + 1, "nothing chosen leaves no empty event"
+        # -- Marks, conditions and columns are dragged
+        def at(css): return page("const f = document.querySelector('iframe:not([hidden])').getBoundingClientRect(), one = document_.querySelector(%s); one.scrollIntoView({block: 'nearest', inline: 'nearest'}); const r = one.getBoundingClientRect(); return [f.x + r.x + r.width / 2, f.y + r.y + r.height / 2]" % json.dumps(css))
+        def pull(one, other): browser.drag(at(one), [at(one)[0] + 9, at(one)[1] + 3], at(other), at(other)); time.sleep(0.4)
+        turns = data()["events"][1]["do"]
+        pull('[data-key="2.Object:Light"]', '[data-key="1.Object:Light"]')
+        now = data()
+        assert turns[0] in now["events"][0]["do"] and now["events"][1]["do"] == [], now["events"][:2]
+        pull('[data-key="1.Object:Light"]', '[data-key="2.Object:Crate"]')
+        assert data()["events"][1]["do"] == [{**turns[0], "thing": "Crate"}], "it belongs to another object now"
+        chord(CTRL, "z")
+        chord(CTRL, "z")
+        assert data()["events"][1]["do"] == turns, data()["events"][:2]
+        order = page("return [...document_.querySelectorAll('.column')].map(c => c.dataset.id)")
+        pull('[data-id="Object:Light"]', '[data-id="Object:Crate"]')
+        moved = page("return [...document_.querySelectorAll('.column')].map(c => c.dataset.id)")
+        assert moved.index("Object:Light") == order.index("Object:Crate"), moved
+        # -- A folder, a filter, a child event, and another object that takes over
+        page("const c = document_.querySelector('[data-id=\"Object:Lamp\"]'), r = c.getBoundingClientRect(); c.dispatchEvent(new w.MouseEvent('contextmenu', {bubbles: true, cancelable: true, clientX: r.x + 5, clientY: r.y + 60}))")
+        pick("Insert object folder")
+        soon("w.document.querySelector('[data-id=\"Folder:Folder 1\"]')")
+        page("document_.querySelector('[data-id=\"Folder:Folder 1\"]').dispatchEvent(new w.MouseEvent('dblclick', {bubbles: true}))")
+        soon("!w.document.querySelector('[data-id=\"Object:Lamp\"]')")
+        page("const s = document_.querySelector('#shows'); s.value = 'used'; s.onchange()")
+        soon("w.document.querySelectorAll('.column').length === 3")
+        page("const s = document_.querySelector('#shows'); s.value = ''; s.onchange()")
+        page("const n = document_.querySelectorAll('.erow.event .nr')[2], r = n.getBoundingClientRect(); n.dispatchEvent(new w.MouseEvent('contextmenu', {bubbles: true, cancelable: true, clientX: r.x + 5, clientY: r.y + 5}))")
+        shot("event_menu")
+        pick("Add a new child condition")
+        soon("w.document.querySelector('#choose[open] .objects button')")
+        chosen("Special conditions")
+        pick("Always")
+        soon("w.editor.work.data.events[2].children?.[0].if.length === 1")
+        assert page("return document_.querySelectorAll('.grid .kid').length") == 1
+        shot("child")
+        soon("w.editor.read.mistakes.length === 0")
+        page("const c = document_.querySelector('[data-id=\"Object:Light\"]'), r = c.getBoundingClientRect(); c.dispatchEvent(new w.MouseEvent('contextmenu', {bubbles: true, cancelable: true, clientX: r.x + 5, clientY: r.y + 60}))")
+        pick("Replace by another object", "House")
+        soon("w.editor.work.data.events[2].if[0].thing === 'House'")
+        assert "Light" not in json.dumps(data()["events"][:4]), data()["events"]
+        for _ in range(3):
+            page("document_.activeElement.blur()")
+            chord(CTRL, "z")
+        soon("!w.editor.work.data.events[2].children && w.editor.work.data.events[2].if[0].thing === 'Light'")
         click(".nr", -2)
         browser.keys(DELETE)
         soon("w.editor.work.data.events.length === %d" % len(first["events"]))

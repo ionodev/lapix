@@ -196,6 +196,8 @@ def _restart_game():
 # -- A frame as it is now, to come back to
 def _state_of(thing):
     own = {name: value for name, value in vars(thing).items() if not name.startswith("_") and name != "id" and isinstance(value, (int, float, str, bool))}
+    if thing.transparency:
+        own["transparency"] = thing.transparency
     return [list(thing.position), list(thing.rotation), list(thing.scale), bool(thing.visible), own]
 
 
@@ -278,12 +280,18 @@ def _begin_demo(kept, records, name):
     _stop_demo()
     random.seed(1)
     _demo, _demo_at, plain, last = (kept, records, name, _access), -1, _access, {}
+    held = set(_keys_now)                       # What began it isn't part of it
 
     def through(iid, what, *more):
         if what not in _REPLAYED or _demo is None:
             return plain(iid, what, *more)
         if records:
             told = plain(iid, what, *more)
+            if what == "senses" and held:
+                keys, line, pad = told.partition("/")
+                held.intersection_update(keys.split())
+                kept["ticks"][-1].setdefault(what, " ".join(key for key in keys.split() if key not in held) + line + pad) if kept["ticks"] else None
+                return told
             kept["ticks"][-1].setdefault(what, told) if kept["ticks"] else None
             return told
         now = kept["ticks"][_demo_at] if 0 <= _demo_at < len(kept["ticks"]) else {}
@@ -299,6 +307,7 @@ def _stop_demo():
         kept, records, name, plain = _demo
         _demo, _access = None, plain
         if records:
+            kept["ticks"] = kept["ticks"][:-1]      # Without the key that stopped it
             _save("demo " + name, kept)
 
 
@@ -406,6 +415,16 @@ class Thing3D(Thing3D):
         """Whether an animation that plays once is at its end."""
         frame, first, last, _ = self._frames()
         return last > first and frame >= last - 0.001
+
+    @property
+    def transparency(self):
+        """How much one can see through it: 0 it is solid, 1 it can't be seen."""
+        return self.__dict__.get("_see_through", 0.0)
+
+    @transparency.setter
+    def transparency(self, much):
+        self.__dict__["_see_through"] = much = max(0.0, min(1.0, float(much)))
+        self._do("see through", much)
 
     def flash(self, seconds):
         """Shows and hides it in turn, each for so many seconds. 0 ends it."""

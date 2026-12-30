@@ -10,7 +10,7 @@ struct World {
     fade: vec4f,
 }
 struct Material { tone: vec4f, kind: vec4f, glow: vec4f, flow: vec4f, own: array<vec4f, 2> }       // kind: cut below this alpha, 1 with a picture, 1 for added light, 1 with fog. glow: and how shiny
-struct Thing { place: mat4x4f, kind: vec4f }                    // kind.w: 1 if the lamps light it
+struct Thing { place: mat4x4f, kind: vec4f }                    // kind.w: 1 if the lamps light it, and 2 more for each sixteenth that is see-through
 @group(0) @binding(0) var<uniform> world: World;
 @group(1) @binding(0) var<uniform> material: Material;
 @group(1) @binding(1) var picture: texture_2d<f32>;
@@ -69,13 +69,22 @@ fn from_lamp(k: i32, at: vec3f) -> vec4f {
     return Out(world.projection * seen, uv + fract(material.flow.xy * world.time), vec4f(colour.rgb, 1.0), turned * swung(normal, copy.wind), at.xyz, seen.z, thing.kind.w);
 }
 
+// A thing that is partly see-through leaves out some dots, in an even pattern: hidden of 16
+fn leaves_out(at: vec2f, hidden: f32) -> bool {
+    var order = array<f32, 16>(0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+    let spot = vec2u(at) % vec2u(4u, 4u);
+    return order[spot.y * 4u + spot.x] < hidden;
+}
+
 @fragment fn surface_dot(in: Out) -> @location(0) vec4f {
     let read = textureSample(picture, dots, in.uv);
+    let hidden = floor(in.lit * 0.5 + 0.1);
+    if (hidden > 0.5 && leaves_out(in.position.xy, hidden)) { discard; }
     var c = select(vec4f(1.0), read, material.kind.y > 0.5) * vec4f(material.tone.rgb, 1.0) * in.colour;
     if (c.a < material.kind.x) { discard; }
     var light = vec3f(1.0);
     var shine = vec3f(0.0);
-    if (in.lit > 0.5) {
+    if (in.lit - hidden * 2.0 > 0.5) {
         let n = normalize(in.normal);
         let back = normalize(world.eye.xyz - in.at);
         light = world.ambient.rgb;

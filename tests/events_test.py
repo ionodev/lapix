@@ -357,6 +357,28 @@ press("t"); wait(0.1); time_ = ask("lapix.time()"); wait(0.4); expect(ask("lapix
 """), 0)
 
     @unittest.skipUnless("play" in sys.argv, "needs the engine")
+    def test_play_bodies_and_demos(self):
+        level = json.loads(json.dumps(starter.LEVEL))
+        level["world"] = {**level.get("world", {}), "gravity": -40}
+        level["objects"]["Crate"].update(solid="", body={"kind": "falls", "weight": 1, "bounce": 0, "grip": 0.5, "shape": "box"})
+        level["objects"]["Weight"] = {"kind": "sphere", "radius": 3, "material": "wood", "body": {"kind": "falls", "shape": "ball"}}
+        level["things"].append({"object": "Weight", "at": [150, 80, 0]})
+        level["objects"]["Hook"] = {"kind": "box", "size": [2, 2, 2], "material": "wood", "body": {"kind": "still"}}
+        level["things"].append({"object": "Hook", "at": [150, 90, 0]})
+        press = lambda key, *do: {"if": [{"is": "pressed", "key": key}], "do": list(do)}
+        data = {"values": {"runs": 0, "ends": 0, "walked": 0}, "events": [
+            {"if": [{"is": "start"}], "do": [{"do": "join", "thing": "Weight", "to": "Hook", "joint": "rope"}]}, press("u", {"do": "push", "thing": "Crate", "way": "up", "speed": "60"}), press("z", {"do": "gravity", "x": "0", "y": "0", "z": "0"}),
+            press("r", {"do": "record demo", "words": "walk"}), press("s", {"do": "stop demo"}), press("p", {"do": "put player", "x": "0", "y": "14", "z": "-50"}, {"do": "play demo", "words": "walk"}),
+            {"if": [{"is": "held", "key": "f"}, {"is": "one time"}], "do": [{"do": "add", "value": "runs", "number": "1"}]}, press("g", {"do": "restart"}), {"if": [{"is": "frame ends"}], "do": [{"do": "add", "value": "ends", "number": "1"}]},
+            press("t", {"do": "transparency", "thing": "Hook", "number": "50"})]}
+        self.assertEqual(self.play(self.make(data, level), """
+at = lambda name: ask("[round(v, 1) for v in lapix.objects['%s'][0].position]" % name)
+wait(1.5); expect(at("Weight")[1] > 70, "it hangs on a rope: %s" % at("Weight")); low = at("Crate")[1]; press("u"); wait(0.3); expect(at("Crate")[1] > low + 5, "pushed up: %s" % at("Crate"))
+press("f"); wait(0.1); press("f"); wait(0.1); expect(ask("runs") == 1, "once"); press("g"); wait(0.3); expect(ask("ends") == 1, "the end of the frame"); press("f"); wait(0.1); expect(ask("runs") == 2, "and once more in the frame that began again: %s" % ask("runs"))
+press("t"); wait(0.1); expect(ask("lapix.objects['Hook'][0].transparency") == 0.5, "half see-through")
+"""), 0)
+
+    @unittest.skipUnless("play" in sys.argv, "needs the engine")
     def test_play_frames(self):
         """An application of three frames: each has its own events, all share the values, and transitions lie between them."""
         count = lambda name: {"if": [{"is": "always"}], "do": [{"do": "add", "value": name, "number": "1"}]}

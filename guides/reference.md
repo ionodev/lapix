@@ -263,6 +263,7 @@ Made by `tools/reference.py`. In a terminal: `lapix features WORDS`.
 | `frame` | Which frame of its animation it shows. |
 | `frame_speed` | How many frames it plays in a second. 0 stops it. |
 | `animation_over` | Whether an animation that plays once is at its end. |
+| `transparency` | How much one can see through it: 0 it is solid, 1 it can't be seen. |
 | `flash(seconds)` | Shows and hides it in turn, each for so many seconds. 0 ends it. |
 | `swap(other)` | Changes places with another object. |
 | `is_in(x, y, z, width, height, depth)` | Whether it is inside this box: its middle, and how wide, high and deep it is. |
@@ -626,6 +627,7 @@ Made by `tools/reference.py`. In a terminal: `lapix features WORDS`.
 | *thing*: Set scale to *number* | `scale`, `thing`, `number` |
 | *thing*: Set *axis* scale to *number* | `scale axis`, `thing`, `axis`, `number` |
 | Set *value* of material *material* to *number* | `shader`, `material`, `value`, `number` |
+| *thing*: Set transparency to *number* % | `transparency`, `thing`, `number` |
 | *thing*: Emit *number* particles per second | `emit`, `thing`, `number` |
 | *thing*: Set text to *words* | `words of`, `thing`, `words` |
 | *thing*: Spread *number* in *value* | `spread`, `thing`, `number`, `value` |

@@ -697,7 +697,7 @@ impl Renderer {
             let back = if known.scenery || way == Way::Solid { 0.0 } else { -0.0015 };
             let kind_ = [known.scenery, false, !known.bends && !known.scenery, self.looks[look].lit && !known.scenery].map(|v| v as u8 as f32);
             self.sit(id, thing, kind, middle.z);
-            let numbers = ThingNumbers { place: matrix.to_cols_array_2d(), kind: [kind_[0], back, kind_[2], kind_[3]], wind: known.swing.map_or([0.0; 4], |[x, z, seconds]| [x.to_radians(), z.to_radians(), std::f32::consts::TAU / seconds.max(0.1), id as f32 * 0.8]) };
+            let numbers = ThingNumbers { place: matrix.to_cols_array_2d(), kind: [kind_[0], back, kind_[2], kind_[3] + 2.0 * (thing.hidden * 16.0).round()], wind: known.swing.map_or([0.0; 4], |[x, z, seconds]| [x.to_radians(), z.to_radians(), std::f32::consts::TAU / seconds.max(0.1), id as f32 * 0.8]) };
             // Solid surfaces by their look, then what lies over them, the farthest first. Light is added last and in any order,
             // so that the same things can be drawn together. Panels lie over all of it
             let away = (-(if loose { deep } else { middle.z }) * 1024.0) as i64;

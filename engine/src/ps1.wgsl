@@ -11,7 +11,7 @@ struct World {
     fade: vec4f,
 }
 struct Material { tone: vec4f, kind: vec4f, glow: vec4f, flow: vec4f, own: array<vec4f, 2> }    // kind: cut below this alpha, 1 with a picture, 1 for added light, 1 with fog
-struct Thing { place: mat4x4f, kind: vec4f }    // kind: 1 for scenery, steps back, 1 if it doesn't bend, 1 if the lamps light it
+struct Thing { place: mat4x4f, kind: vec4f }    // kind: 1 for scenery, steps back, 1 if it doesn't bend, 1 if the lamps light it, and 2 more for each sixteenth that is see-through
 @group(0) @binding(0) var<uniform> world: World;
 @group(1) @binding(0) var<uniform> material: Material;
 @group(1) @binding(1) var picture: texture_2d<f32>;
@@ -28,7 +28,7 @@ fn placed(n: u32) -> Placed {
 var<private> thing: Thing;
 fn sit(p: Placed) { thing = Thing(mat4x4f(p.x, p.y, p.z, p.at), p.kind); }
 
-struct Out { @builtin(position) position: vec4f, @location(0) uv: vec3f, @location(1) light: vec4f, @location(2) screen: vec3f, @location(3) seen: vec4f }     // seen: where it really is, without whole pixels, and how much it is sorted back
+struct Out { @builtin(position) position: vec4f, @location(0) uv: vec3f, @location(1) light: vec4f, @location(2) screen: vec3f, @location(3) seen: vec4f, @location(4) hidden: f32 }     // seen: where it really is, without whole pixels, and how much it is sorted back
 struct Dot { @location(0) colour: vec4f, @builtin(frag_depth) deep: f32 }
 
 // The wind comes and goes. Whole things swing around the place where they hang: copy.wind has two angles, how fast, and when it begins.
@@ -102,7 +102,7 @@ fn lamps_on(n: vec3f) -> vec3f {
         }
     } else {
         light = colour.rgb;
-        if (thing.kind.w > 0.5) { light = light * min(lamps_on(normalize((thing.place * vec4f(normal_, 0.0)).xyz)), vec3f(0.86)) * world.bright; }
+        if (thing.kind.w - floor(thing.kind.w * 0.5) * 2.0 > 0.5) { light = light * min(lamps_on(normalize((thing.place * vec4f(normal_, 0.0)).xyz)), vec3f(0.86)) * world.bright; }
     }
     let bend = select(saturate((middle - 9.0) / 18.0), 0.0, thing.kind.z > 0.5);
     let k = mix(1.0, p.w / max(middle, 1.0), bend);
@@ -115,6 +115,7 @@ fn lamps_on(n: vec3f) -> vec3f {
     out.light = vec4f(mix(light, vec3f(1.0 - material.kind.z), fog) * k, fog);
     out.screen = p.xyw;
     out.seen = vec4f(seen.xyz, back);
+    out.hidden = floor(thing.kind.w * 0.5);
     return out;
 }
 
@@ -143,8 +144,16 @@ fn exact(in: Out, slant: vec3f) -> f32 {
     return Dot(tone(in), exact(in, slant));
 }
 
+// A thing that is partly see-through leaves out some dots, in an even pattern: hidden of 16
+fn leaves_out(at: vec2f, hidden: f32) -> bool {
+    var order = array<f32, 16>(0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+    let spot = vec2u(at) % vec2u(4u, 4u);
+    return order[spot.y * 4u + spot.x] < hidden;
+}
+
 fn tone(in: Out) -> vec4f {
     let read = textureSample(picture, dots, in.uv.xy / in.uv.z);
+    if (in.hidden > 0.5 && leaves_out(in.position.xy, in.hidden)) { discard; }
     var c = select(vec4f(1.0), read, material.kind.y > 0.5) * vec4f(material.tone.rgb, 1.0);
     var lit = in.light.rgb / in.uv.z;
     //own dot: let made = own(Here(c, lit, in.uv.xy / in.uv.z, transpose(mat3x3f(world.view[0].xyz, world.view[1].xyz, world.view[2].xyz)) * in.seen.xyz + world.eye.xyz, length(in.seen.xyz), world.time)); c = made.colour; lit = made.light;

@@ -41,6 +41,8 @@ world = game.worlds[0]                              # The World of the first fra
 world.add_python("Rules", "rules.py")
 ```
 
+Its properties are in the workspace: window, icon, keys, score and lives at the start, and global values.
+
 Events of a frame only happen in it, those of the application in all frames. Global values are the same everywhere.
 
 ## Using a frame in a game made in code
@@ -58,6 +60,19 @@ world.add_python("Rules", "rules.py")               # A file with the rules, or 
 ### The frame editor
 
 **Insert object** shows what there is, with the models of the game's folder. Choose one, then click where it goes. Or drag an object from the list on the left into the frame: another one of the same kind. **Duplicate** does that too, **Clone** makes an object with settings of its own.
+
+**Properties** of an object:
+
+| | |
+|---|---|
+| Runtime | Visible, and there at all, at the start |
+| Movement | How it moves by itself: bouncing ball, path with nodes, mouse, eight directions, race car, platform, circle, straight, or following something. Several, one at a time |
+| Physics | It falls, is moved by events, stands still, or only notices |
+| Alterable values, strings, flags | What each one of it has |
+| Animations | Names for the frames of a model |
+| Events | Qualifiers, and behaviours: events that belong to the object, for each one of it |
+
+**Preferences**, beside the storyboard, has backups, undo, the order of objects, and what a double-click opens. Ctrl+Shift+F finds words in objects, events and code.
 
 ### Moving about in the frame editor
 

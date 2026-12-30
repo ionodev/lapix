@@ -172,6 +172,7 @@ ACTIONS = {
     "scale": ("Object/Scale/Set scale", "{thing}: Set scale to {number}", {**THING, "number": ("number", "1")}, "{one}.scale = ({number},) * 3"),
     "scale axis": ("Object/Scale/Set scale of an axis", "{thing}: Set {axis} scale to {number}", {**THING, "axis": ("axis", "X"), "number": ("number", "1")}, "{one}.scale = [{number} if n == {axis} else part for n, part in enumerate({one}.scale)]"),
     "shader": ("Special/Set a value of an effect", "Set {value} of material {material} to {number}", {"material": ("material", ""), "value": ("own", "speed"), "number": NUMBER}, "setattr(lapix.materials[{material}], {value}, {number})"),
+    "transparency": ("Object/Effect/Set transparency", "{thing}: Set transparency to {number} %", {**THING, "number": ("number", "50")}, "{one}.transparency = {number} / 100"),
     "emit": ("Object/Effect/Set amount of particles", "{thing}: Emit {number} particles per second", {**THING, "number": ("number", "50")}, "{one}.emit({number})"),
     "words of": ("Object/Set text", "{thing}: Set text to {words}", {**THING, "words": ("words", "")}, "{one}.text = {words}"),
     "spread": ("Object/Alterable values/Spread value", "{thing}: Spread {number} in {value}", {**THING, "number": NUMBER, "value": ("own", "number")}, None),
@@ -221,11 +222,11 @@ ACTIONS = {
 }
 
 # Expressions: name -> (how many values, Python with {0}, {1}, ...; a name of something goes in as it is, see NAMED)
-NAMED = {"speed": "one", "fixed": "one", "width": "one", "height": "one", "depth": "one", "frame_of": "one", "movement_of": "one", "node_of": "one", "animation_of": "one",
+NAMED = {"speed": "one", "fixed": "one", "width": "one", "height": "one", "depth": "one", "frame_of": "one", "transparency": "one", "movement_of": "one", "node_of": "one", "animation_of": "one",
          "counter": "counter", "low": "counter", "high": "counter", "best_score": "best", "best_name": "best", "array": "array", "index": "array", "words_of": "textbox", "paragraph": "textbox", "rows": "list", "row_text": "list",
          "checked": "check", "picked_combo": "combo", "picked_radio": "radio", "volume": "sound", "position_of": "sound"}
 FUNCTIONS = {
-    "speed": (1, "lapix.movement({0}).speed"), "fixed": (1, "{0}.id"), "width": (1, "{0}.box[0]"), "height": (1, "{0}.box[1]"), "depth": (1, "{0}.box[2]"), "frame_of": (1, "{0}.frame"),
+    "speed": (1, "lapix.movement({0}).speed"), "fixed": (1, "{0}.id"), "width": (1, "{0}.box[0]"), "height": (1, "{0}.box[1]"), "depth": (1, "{0}.box[2]"), "frame_of": (1, "{0}.frame"), "transparency": (1, "({0}.transparency * 100)"),
     "movement_of": (1, "lapix.movement({0}).number"), "node_of": (1, "lapix.movement({0}).node"), "animation_of": (1, "{0}.animation"),
     "counter": (1, "{0}.value"), "low": (1, "{0}.low"), "high": (1, "{0}.high"), "best_score": (2, "lapix.high_score({0}, {1})"), "best_name": (2, "lapix.high_score({0}, {1}, 1)"),
     "array": (None, "{0}.read({rest})"), "index": (2, "{0}.at[{1}]"), "words_of": (1, "(lapix.text({0}).said or '')"), "paragraph": (1, "lapix.paragraph_of({0})"),

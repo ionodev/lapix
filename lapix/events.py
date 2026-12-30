@@ -1134,7 +1134,7 @@ class Rules:
         head += ["", *("%s = %r" % one for one in self.values.items() if one[0] not in self.others)] if set(self.values) - self.others else []
         head += ["", self.groups_name + " = %r" % {name: not group.get("starts off") for name, group in self.groups.items()}] if self.groups else []
         head += ["", "ran = {}", "", "", "def again(name, seconds):", "    now = lapix.time()", "    if name in ran and now < ran[name] + seconds:", "        return False",
-                 "    ran[name] = now", "    return True"] if self.restricts else []
+                 "    ran[name] = now", "    return True", "", "", "@lapix.on_leave()", "def forget_what_ran():", "    ran.clear()"] if self.restricts else []
         head += ["", "", "def as_number(words):", "    try:", "        return float(words)", "    except ValueError:", "        return 0"] if self.reads_numbers else []
         head += ["", "", "def merged(found, name):", "    return list({thing.id: thing for part in found for thing in part.get(name, ())}.values())"] if self.merges else []
         lines, numbers = list(head), [0] * len(head)

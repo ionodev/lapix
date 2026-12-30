@@ -56,6 +56,8 @@ pub struct Thing {
     pub frames: (f32, f32, f32),
     /// It stops at the last one
     pub once: bool,
+    /// How much of it can be seen through: 0 nothing, 1 all
+    pub hidden: f32,
     pub frame: f32,
     pub light: Option<Light>,
     pub cloud: Option<Cloud>,
@@ -360,7 +362,7 @@ impl World {
         }
         let thing = Thing {
             kind, level: known.filter(|t| !t.everywhere).map(|t| t.level), at: place.at.into(), turned: place.turned.into(), scale: place.scale.into(), visible: known.is_some_and(|t| !t.hidden), material, values,
-            path: VecDeque::new(), speed: 0.0, frames: (0.0, f32::MAX, 25.0), once: false, frame: 0.0,
+            path: VecDeque::new(), speed: 0.0, frames: (0.0, f32::MAX, 25.0), once: false, hidden: 0.0, frame: 0.0,
             light: known.and_then(|t| t.light.clone()), cloud: known.and_then(|t| t.particles.as_ref()).map(|p| Cloud::new(p, self.next)), words: known.and_then(|t| t.text.as_ref()).map(|t| t.words.clone()), was: None, fixed: None, kept: Cell::new(None),
         };
         let id = self.next;
@@ -704,6 +706,7 @@ impl World {
             }
             // Which frame it shows, from which to which it goes, and how fast. Changes the frame or the speed
             "frame of" => return Value::Text(format!("{}|{}|{}|{}", thing.frame, thing.frames.0, if thing.frames.1 == f32::MAX { -1.0 } else { thing.frames.1 }, thing.frames.2)),
+            "see through" => thing.hidden = number(1).clamp(0.0, 1.0),
             "to frame" => thing.frame = number(1),
             "frame speed" => thing.frames.2 = number(1),
             "glide" | "follow" => {
