@@ -335,6 +335,7 @@ lights = count("Light"); press("l"); wait(0.3); expect(count("Light") == lights 
             press("p", {"do": "next paragraph", "text": "Hint"}, {"do": "next paragraph", "text": "Hint"}), press("q", {"do": "loop on", "sound": "sounds/bell.wav", "channel": "4", "number": "0"}, {"do": "main volume", "number": "50"}, {"do": "sound volume", "sound": "sounds/bell.wav", "number": "80"}), press("r", {"do": "channel stop", "channel": "4"}),
             press("v", {"do": "show control", "control": "Face"}, {"do": "place control", "control": "Face", "x": "0", "y": "0"}, {"do": "place text", "text": "Hint", "x": "20", "y": "100"}),
             {"if": [{"is": "any key"}], "do": [plus("keys")]}, press("t", {"do": "pause any"}), press("u", {"do": "swap", "thing": "Star", "to": "Lamp"}, {"do": "flash", "thing": "Star", "seconds": "0.1"})]
+        data["controls"]["Power"] = {"kind": "counter", "look": "bar right", "value": 40, "high": 100, "colour": [250, 40, 40], "at": [200, 200, 100, 14]}
         level["objects"]["Star"]["animations"] = {"spin": [0, 10, 50, True]}
         behaviour = {"values": {}, "texts": {}, "events": [{"if": [{"is": "own", "thing": "Star", "value": "power", "how": "<", "number": "10"}], "do": [{"do": "add own", "thing": "Star", "value": "power", "number": "1"}]}]}
         path = self.make(data, level, **{"star.events": events.text(events.complete(behaviour))})
@@ -347,6 +348,7 @@ lights = count("Light"); press("l"); wait(0.3); expect(count("Light") == lights 
             file.writeframes(bytes(16000))
         self.assertEqual(self.play(path, """
 wait(0.4); expect(ask("lapix.objects['Star'][0].power") == 10, "its behaviour, from its own value: %s" % ask("lapix.objects['Star'][0].power")); now = ask("lapix.frame_time()"); expect(0.2 < now < 1, "the timer of the frame: %s" % now)
+from PIL import Image; shown = Image.open(picture("bar")).convert("RGB"); scale = shown.height / 240; red = [shown.getpixel((int(x * scale), int(207 * scale)))[0] > 200 for x in (205, 230, 250, 290)]; expect(red == [True, True, False, False], "a bar that is 40 of 100 full: %s" % red)
 press("a"); wait(0.1); expect(100 < ask("lapix.frame_time()") < 101, "set"); press("b"); wait(0.6); expect(ask("fires") == 3, "three events fired: %s" % ask("fires"))
 press("c"); wait(0.1); expect(ask("[lapix.players[1].score, lapix.players[1].lives, lapix.counter('Count').value, gone]") == [250, 0, 251, 1], "score, lives, a counter: %s" % ask("[lapix.players[1].score, lapix.players[1].lives, lapix.counter('Count').value, gone]"))
 press("d"); wait(0.1); expect(ask("got") == 47, "an array and a file: %s" % ask("got")); press("e"); wait(0.1); expect(ask("goods") == 4, "a qualifier of the properties: %s" % ask("goods"))

@@ -611,8 +611,9 @@ class Counter(Text):
                 along = (high - 1 - y if upright else x) if not back else (y if upright else wide - 1 - x)
                 mix = along / max(1, (high if upright else wide) - 1)
                 red, green, blue = (round(a + (b - a) * mix) for a, b in zip(one, two))
-                dots += bytes((blue, green, red, 255)) if along < full else bytes((30, 24, 20, 150))
+                dots += bytes((blue, green, red, 250)) if along < full else bytes((30, 24, 20, 150))
         self.draw(wide, high, bytes(dots))
+        self.__dict__.update(_shown=253, _steps=253)            # All of it at once: in words, how solid a dot is says when it comes
 
 
 class Best(Text):
