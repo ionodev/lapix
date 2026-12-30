@@ -53,16 +53,55 @@ def main(pictures):
         run("shell.open_file('rules.events')")
         soon("w.editor?.read.python")
         assert page("return w.editor.read.mistakes.length") == 0
+        # -- The grid: a new condition from the menu of an object, and an action in the column of another one
+        def pick(*labels):
+            for label in labels:
+                page("[...document_.querySelectorAll('.menu .entry > button')].filter(b => b.offsetParent).find(b => b.textContent === %s).click()" % json.dumps(label))
+        def chosen(name): page("[...document_.querySelectorAll('#kinds.objects button')].find(b => b.textContent === %s).click()" % json.dumps(name))
+        first = data()
+        assert page("return document_.querySelectorAll('.grid .cell.has').length") > 3
+        shot("grid")
+        click(".grid .new")
+        soon("w.document.querySelector('#choose[open] .objects button')")
+        shot("objects")
+        chosen("Mouse and keyboard")
+        pick("The keyboard")
+        shot("menu")
+        pick("Upon pressing a key")
+        soon("w.editor.work.data.events.at(-1).if?.[0]?.is === 'pressed'")
+        number = page("return w.editor.chosen[0]")
+        page("document_.querySelector('[data-key=\"%d.Object:Light\"]').click()" % number)
+        pick("Visibility", "Make object invisible")
+        soon("w.editor.work.data.events.at(-1).do.length === 1")
+        assert data()["events"][-1]["do"] == [{"do": "hide", "thing": "Light"}]
+        page("document_.querySelector('[data-key=\"%d.Object:Light\"]').click()" % number)
+        soon("w.document.querySelector('#actions[open] .line')")
+        shot("actions")
+        page("document_.querySelector('#actions footer button').click()")
+        page("const l = document_.querySelector('.grid .erow.on .line'), r = l.getBoundingClientRect(); l.dispatchEvent(new w.MouseEvent('contextmenu', {bubbles: true, cancelable: true, clientX: r.x + 20, clientY: r.y + 10}))")
+        shot("condition")
+        pick("Negate")
+        soon("w.editor.work.data.events.at(-1).if[0].not")
+        click(".grid .new")
+        soon("w.document.querySelector('#choose[open]')")
+        page("document_.querySelector('#choose').close()")
+        time.sleep(0.2)
+        assert len(data()["events"]) == len(first["events"]) + 1, "nothing chosen leaves no empty event"
+        click(".nr", -2)
+        browser.keys(DELETE)
+        soon("w.editor.work.data.events.length === %d" % len(first["events"]))
+        click("#view_list")
+        soon("!w.document.querySelector('.grid') && w.document.querySelector('.event .both') && w.document.querySelectorAll('.nr').length === %d" % page("return w.editor.rows().length"))
         # -- An event: when E is pressed, a crate comes
         click(".nr", -1)
         click("#add_event")
         soon("w.document.querySelector('#choose[open]')")
-        browser.keys(*"is pressed", ENTER)
+        browser.keys(*"upon pressing a key", ENTER)
         soon("w.editor.work.data.events.at(-1).if.length === 1")
         assert data()["events"][-1]["if"][0] == {"is": "pressed", "key": "e"}
         click(".event.on .plus", -1)
         soon("w.document.querySelector('#choose[open]')")
-        browser.keys(*"create at", ENTER)
+        browser.keys(*"create object", ENTER)
         soon("w.editor.work.data.events.at(-1).do.length === 1")
         page("const s = document_.querySelectorAll('.event.on select')[1]; s.focus(); s.value = 'Crate'; s.onchange()")
         time.sleep(0.2)
@@ -98,8 +137,8 @@ def main(pictures):
         soon("w.editor.work.data.events[0].if[0]?.is === 'pressed'")
         shot("events")
         # -- Buttons, menus, one name for several things, and groups that take values or belong to a thing
-        page("w.prompt = (_, usual) => usual; [...document_.querySelectorAll('#left h2')].filter(h => /^(Buttons|Fields|Lists|Menus|Several things)/.test(h.textContent)).forEach(h => h.textContent)")
-        for name in "Buttons", "Fields", "Lists", "Menus", "Several things":
+        page("w.prompt = (_, usual) => usual")
+        for name in "Buttons", "Fields", "Lists", "Menus", "Qualifiers":
             page("[...document_.querySelectorAll('#left h2')].find(h => h.textContent.startsWith('%s')).querySelector('button').click()" % name)
             time.sleep(0.2)
         now = data()

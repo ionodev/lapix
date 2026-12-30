@@ -1,8 +1,10 @@
 // The Events tab: a game without code. Each event is a row of sentences, and what stands in them is changed right there.
 import {$, Work, ask, copy, el, file, number, send, session, tell, typing, words} from "/static/common.js";
+import {menu} from "/static/menu.js";
 
 const start = await ask("events", {file}), work = new Work(start.data, () => draw()), {conditions, actions} = start;
 $("title").textContent = file; const list = $("list"); let chosen = [], read = {python: "", lines: [], mistakes: []}, folded = new Set(), problems = [], filter = "", last_thing = "";
+let grid = localStorage.events_view !== "list", hidden = new Set();
 let page = null; page = session(work, start.changed, () => ask("events", {file}).then(fresh => { Object.assign(start, {...fresh, data: null}); return fresh; }));
 const data = () => work.data, row_of = event => rows().find(r => r.event === event);
 
@@ -15,7 +17,7 @@ const picked = () => { const all = rows(); return chosen.map(n => all[n - 1]).fi
 function choose(number, more = false) { chosen = more ? (chosen.includes(number) ? chosen.filter(n => n !== number) : [...chosen, number].sort((a, b) => a - b)) : [number]; marks(); }
 function insert(made, open = true) {
   const at = picked().at(-1); if (at && "group" in at.event && !("group" in made)) at.event.events.unshift(made); else if (at) at.list.splice(at.at + 1, 0, made); else data().events.push(made);
-  chosen = [row_of(made).number]; work.done(); list.querySelector(".on")?.scrollIntoView({block: "nearest"}); if (open && made.if) add(made.if, conditions, "is");
+  chosen = [row_of(made).number]; work.done(); list.querySelector(".on")?.scrollIntoView({block: "nearest"}); if (open && made.if) add(made.if, conditions, "is", made);
 }
 function remove() { const gone = new Set(picked().map(r => r.event)); const clean = events => { for (let n = events.length; n--;) if (gone.has(events[n])) events.splice(n, 1); else if (events[n].events) clean(events[n].events); }; clean(data().events); chosen = []; work.done(); }
 const top_only = found => found.filter(r => !r.inside.some(g => found.some(o => o.event === g)));
@@ -54,7 +56,7 @@ function control(one, name, how, key) {
   if (!long) box.setAttribute("list", how.kind === "own" ? "own" : "sums"); const fit = () => box.style.width = `calc(${Math.max(long ? 10 : 2, Math.min(60, box.value.length + 1))}ch + 16px)`; box.addEventListener("input", fit); fit(); return box;
 }
 function make(kind) {
-  const name = prompt({value: "The new value:", textbox: "The new text:", group: "The new group:", button: "The new button:", field: "The new field:", list: "The new list:", menu: "The new menu:", kind: "One name for several things:"}[kind], {value: "score", textbox: "Hint", group: "Group", button: "Play", field: "Name", list: "Choices", menu: "Pause", kind: "Enemy"}[kind])?.trim(); if (!name) return "";
+  const name = prompt({value: "The new value:", textbox: "The new text:", group: "The new group:", button: "The new button:", field: "The new field:", list: "The new list:", menu: "The new menu:", kind: "The new qualifier:"}[kind], {value: "score", textbox: "Hint", group: "Group", button: "Play", field: "Name", list: "Choices", menu: "Pause", kind: "Enemy"}[kind])?.trim(); if (!name) return "";
   if (kind === "kind") { if (options("thing").includes(name)) { tell(`${name} is there already`, true); return ""; } data().kinds[name] = []; return name; }
   if (options(kind).includes(name)) return name;
   if (kind === "value") { if (!/^[A-Za-z_]\w*$/.test(name)) { tell("Letters, digits and _ only", true); return ""; } data().values[name] = 0; } else if (kind === "textbox") data().texts[name] = [12, 12 + 28 * Object.keys(data().texts).length, 190, 24]; else if (kind === "group") data().events.push({group: name, called: true, events: []});
@@ -73,22 +75,27 @@ const icon = (textContent, label, onclick, on = false) => el("button", {classNam
 function lines(event, name, known, word, number) {
   const all = event[name] ??= [], box = el("div", {});
   if (name === "if" && all.length > 1) box.append(el("div", {className: "line"}, el("div", {className: "words"}, el("select", {"aria-label": "How many must be true", "data-key": `${number}.any`, onchange() { if (this.value) event.any = true; else delete event.any; work.done(); }}, el("option", {value: "", textContent: "All are true", selected: !event.any}), el("option", {value: "1", textContent: "One is true", selected: !!event.any})))));
-  for (const [n, one] of all.entries()) box.append(el("div", {className: "line"},
+  for (const [n, one] of all.entries()) box.append(el("div", {className: "line", oncontextmenu(e) { if (e.target.closest("input")) return; choose(number); one_menu(e, event, name, n, known, word); }},
     word === "is" ? icon("not", "Not", () => { if (one.not) delete one.not; else one.not = true; work.done(); }, !!one.not) : null, el("div", {className: "words"}, ...sentence(one, known, word, `${number}.${name}.${n}`)),
     n ? icon("↑", "Up", () => { all.splice(n - 1, 0, all.splice(n, 1)[0]); work.done(); }) : null, icon("×", "Remove", () => { all.splice(n, 1); work.done(); })));
-  box.append(el("button", {className: "plus", "data-key": `${number}.${name}.+`, textContent: name === "if" ? "+ Condition" : "+ Action", onclick() { choose(number); add(all, known, word); }})); return box;
+  box.append(el("button", {className: "plus", "data-key": `${number}.${name}.+`, textContent: name === "if" ? "+ New condition" : "+ New action", onclick() { choose(number); add(all, known, word); }})); return box;
 }
+// The line of a group and of a comment
+function group_line(event, mine) {
+  const rename = value => { value = value.trim(); if (!value || value === event.group || options("group").includes(value)) return work.show(); for (const r of rows()) for (const one of [...r.event.if ?? [], ...r.event.do ?? []]) if (one.group === event.group) one.group = value; event.group = value; work.done(); };
+  const tick = (label, name) => el("label", {}, el("input", {type: "checkbox", checked: !!event[name], onchange() { if (this.checked) event[name] = true; else delete event[name]; work.done(); }}), label);
+  return el("div", {className: "row_"}, el("button", {className: "fold", textContent: folded.has(event.group) ? "▸" : "▾", "aria-label": "Fold", onclick() { folded.has(event.group) ? folded.delete(event.group) : folded.add(event.group); draw(); }}), el("input", {type: "text", value: event.group, "aria-label": "Group", "data-key": `${mine}.group`, onchange() { rename(this.value); }}), event.of ? null : tick("Fast loop", "called"), event.called || event.of ? null : tick("Inactive at start", "starts off"),
+        event.called ? el("label", {}, "Takes", el("input", {type: "text", value: (event.takes ?? []).join(", "), "data-key": `${mine}.takes`, "aria-label": "What the group takes", className: "takes", onchange() { event.takes = this.value.split(/[\s,]+/).filter(Boolean); if (!event.takes.length) delete event.takes; work.done(); }})) : el("label", {}, "For each", control_of(event, `${mine}.of`)));
+}
+function note_line(event, mine) { return el("div", {className: "row_"}, el("input", {type: "text", value: event.note, "aria-label": "Comment", "data-key": `${mine}.note`, onchange() { event.note = this.value; work.done(); }})); }
 function draw_events(events, first, inside) {
   const made = []; let number = first;
   for (const event of events) {
-    const mine = ++number, nr = el("div", {className: "nr", textContent: mine, onpointerdown(e) { pull(e, mine); }}), tag = more => ({"data-number": mine, className: more + (event.off || inside.some(g => g.off) ? " off" : "")});
+    const mine = ++number, nr = el("div", {className: "nr", textContent: mine, onpointerdown(e) { pull(e, mine); }, oncontextmenu(e) { if (!chosen.includes(mine)) choose(mine); event_menu(e, event); }}), tag = more => ({"data-number": mine, className: more + (event.off || inside.some(g => g.off) ? " off" : "")});
     if ("group" in event) {
       const [inner, end] = draw_events(event.events ??= [], number, [...inside, event]), shut = folded.has(event.group) && !filter; number = end;
-      const rename = value => { value = value.trim(); if (!value || value === event.group || options("group").includes(value)) return work.show(); for (const r of rows()) for (const one of [...r.event.if ?? [], ...r.event.do ?? []]) if (one.group === event.group) one.group = value; event.group = value; work.done(); };
-      const tick = (label, name) => el("label", {}, el("input", {type: "checkbox", checked: !!event[name], onchange() { if (this.checked) event[name] = true; else delete event[name]; work.done(); }}), label);
-      made.push(el("div", tag("group"), el("header", {}, nr, el("div", {className: "row_"}, el("button", {className: "fold", textContent: shut ? "▸" : "▾", "aria-label": "Fold", onclick() { shut ? folded.delete(event.group) : folded.add(event.group); draw(); }}), el("input", {type: "text", value: event.group, "aria-label": "Group", "data-key": `${mine}.group`, onchange() { rename(this.value); }}), event.of ? null : tick("Only when done", "called"), event.called || event.of ? null : tick("Starts off", "starts off"),
-        event.called ? el("label", {}, "Takes", el("input", {type: "text", value: (event.takes ?? []).join(", "), "data-key": `${mine}.takes`, "aria-label": "What the group takes", className: "takes", onchange() { event.takes = this.value.split(/[\s,]+/).filter(Boolean); if (!event.takes.length) delete event.takes; work.done(); }})) : el("label", {}, "For each", control_of(event, `${mine}.of`)))), shut ? "" : el("div", {}, ...inner)));
-    } else if ("note" in event) made.push(el("div", tag("note"), nr, el("div", {className: "row_"}, el("input", {type: "text", value: event.note, "aria-label": "Note", "data-key": `${mine}.note`, onchange() { event.note = this.value; work.done(); }}))));
+      made.push(el("div", tag("group"), el("header", {}, nr, group_line(event, mine)), shut ? "" : el("div", {}, ...inner)));
+    } else if ("note" in event) made.push(el("div", tag("note"), nr, note_line(event, mine)));
     else { const box = el("div", tag("event"), nr, el("div", {className: "both"}, lines(event, "if", conditions, "is", mine), lines(event, "do", actions, "do", mine))); if (!filter || JSON.stringify(event).toLowerCase().includes(filter)) made.push(box); }
   }
   return [made, number];
@@ -98,8 +105,8 @@ function control_of(event, key) { const all = options("thing"), now = event.of ?
 let waiting = 0;
 function draw() {                                        // A moment later: Tab goes from field to field first, and then finds its field again
   page?.buttons(); if (waiting) return; waiting = setTimeout(() => {
-    waiting = 0; const key = document.activeElement?.dataset?.key, top = list.scrollTop; list.replaceChildren(...draw_events(data().events, 0, [])[0]); list.scrollTop = top; left(); helpers(); marks();
-    if (key) { const again = document.querySelector(`[data-key="${CSS.escape(key)}"]`); again?.focus({preventScroll: true}); if (again?.type === "text") again.select(); } look_soon();
+    waiting = 0; const key = document.activeElement?.dataset?.key, inside = document.activeElement?.closest?.("dialog") ? "dialog " : "", top = list.scrollTop; const across = list.scrollLeft; list.classList.toggle("grid", grid); list.replaceChildren(...(grid ? draw_grid() : draw_events(data().events, 0, [])[0])); list.scrollTop = top; list.scrollLeft = across; if ($("actions").open) edit_actions(); left(); helpers(); marks();
+    if (key) { const again = document.querySelector(`${inside}[data-key="${CSS.escape(key)}"]`); again?.focus({preventScroll: true}); if (again?.type === "text") again.select(); } look_soon();
   }, 0);
 }
 function marks() {
@@ -122,7 +129,7 @@ function left() {
   const values = data().values, texts = data().texts, plus = (label, act) => el("button", {textContent: "+", "aria-label": label, onclick: act});
   const renamed = (all, old, value) => { value = value.trim(); if (!value || value in all) return work.show(); const kept = Object.entries(all); for (const k of Object.keys(all)) delete all[k]; for (const [k, v] of kept) all[k === old ? value : k] = v; for (const r of rows()) for (const one of [...r.event.if ?? [], ...r.event.do ?? []]) { const name = all === values ? "value" : "text"; if (one[name] === old) one[name] = value; } work.done(); };
   const read_value = v => v.trim() !== "" && Number.isFinite(+v) ? +v : v;
-  $("left").replaceChildren(el("h2", {}, "Values", plus("New value", () => { if (make("value")) work.done(); })), ...Object.entries(values).map(([name, value]) => el("div", {className: "known"}, el("input", {type: "text", value: name, "aria-label": "Name", "data-key": `v.${name}`, onchange() { renamed(values, name, this.value); }}), el("input", {type: "text", value, "aria-label": `${name} at the start`, "data-key": `w.${name}`, onchange() { values[name] = read_value(this.value); work.done(); }}), el("button", {textContent: "×", "aria-label": "Remove " + name, onclick() { delete values[name]; work.done(); }}))),
+  $("left").replaceChildren(el("h2", {}, "Global values", plus("New value", () => { if (make("value")) work.done(); })), ...Object.entries(values).map(([name, value]) => el("div", {className: "known"}, el("input", {type: "text", value: name, "aria-label": "Name", "data-key": `v.${name}`, onchange() { renamed(values, name, this.value); }}), el("input", {type: "text", value, "aria-label": `${name} at the start`, "data-key": `w.${name}`, onchange() { values[name] = read_value(this.value); work.done(); }}), el("button", {textContent: "×", "aria-label": "Remove " + name, onclick() { delete values[name]; work.done(); }}))),
     el("h2", {}, "Texts", plus("New text", () => { if (make("textbox")) work.done(); })), ...Object.entries(texts).map(([name, place]) => el("div", {className: "known box"}, el("input", {type: "text", value: name, "aria-label": "Name", "data-key": `t.${name}`, onchange() { renamed(texts, name, this.value); }}), el("button", {textContent: "×", "aria-label": "Remove " + name, onclick() { delete texts[name]; work.done(); }}), el("div", {className: "many"}, ...place.map((v, n) => number(v, (to, final) => { place[n] = to; if (final) work.done(); }, {low: 0, high: 430, whole: true, label: `${name} ${["left", "top", "width", "height"][n]}`}))))), ...screen_parts(plus));
 }
 const spot = (name, at) => el("div", {className: "many"}, ...at.map((v, n) => number(v, (to, final) => { at[n] = to; if (final) work.done(); }, {low: 0, high: 430, whole: true, label: `${name} ${["left", "top", "width", "height"][n]}`})));
@@ -138,19 +145,100 @@ function screen_parts(plus) {
   for (const kind of SCREEN) made.push(el("h2", {}, {button: "Buttons", field: "Fields", list: "Lists"}[kind], add_new(kind)), ...Object.entries(controls).filter(([, how]) => how.kind === kind).map(([name, how]) => head(controls, name, [spot(name, how.at),
     kind === "button" ? line("Words", how.words ?? name, v => how.words = v, `c.${name}.words`) : kind === "field" ? line("Hint", how.hint ?? "", v => how.hint = v, `c.${name}.hint`) : lines_of("Rows", (how.rows ?? []).join("\n"), v => how.rows = v.split("\n").filter(Boolean), `c.${name}.rows`), yes("Shown", how.shown !== false, v => { if (v) delete how.shown; else how.shown = false; })])));
   made.push(el("h2", {}, "Menus", add_new("menu")), ...Object.entries(menus).map(([name, how]) => head(menus, name, [spot(name, how.at), line("Title", how.title ?? name, v => how.title = v, `m.${name}.title`), lines_of("Rows", (how.rows ?? []).map(row_text).join("\n"), v => how.rows = v.split("\n").filter(Boolean).map(row_of_text), `m.${name}.rows`), yes("Escape opens it", how.escape !== false, v => how.escape = v)])));
-  made.push(el("h2", {}, "Several things", add_new("kind")), ...Object.entries(kinds).map(([name, of]) => head(kinds, name, start.things.map(thing => yes(thing, of.includes(thing), v => { if (v) of.push(thing); else of.splice(of.indexOf(thing), 1); })))));
+  made.push(el("h2", {}, "Qualifiers", add_new("kind")), ...Object.entries(kinds).map(([name, of]) => head(kinds, name, start.things.map(thing => yes(thing, of.includes(thing), v => { if (v) of.push(thing); else of.splice(of.indexOf(thing), 1); })))));
   return made;
 }
 
-// --- Choosing a condition or an action --------------------------------------------------------------
-function add(all, known, word) {
-  const box = $("choose"), search = el("input", {type: "search", "aria-label": "Find"}), found = el("div", {id: "kinds"});
-  const take = kind => { const made = {[word]: kind}; for (const [name, how] of Object.entries(known[kind].fields)) { const some = options(how.kind); made[name] = how.usual || (how.kind === "thing" || how.kind === "someone" ? (start.things.includes(last_thing) ? last_thing : start.things[0]) : some?.[0]) || ""; } all.push(made); box.close(); work.done(); };
-  const show = () => { const parts = search.value.toLowerCase().split(/\s+/), made = []; let group = ""; for (const [kind, how] of Object.entries(known)) { if (!parts.every(p => (how.group + " " + how.words + " " + kind).toLowerCase().includes(p))) continue; if (how.group !== group) made.push(el("h3", {textContent: group = how.group})); made.push(el("button", {type: "button", onclick() { take(kind); }}, ...how.words.split(/(\{\w+\})/).filter(Boolean).map(p => p[0] === "{" ? el("b", {textContent: p.slice(1, -1)}) : p))); } found.replaceChildren(...made); };
+// --- Objects: each has a column in the grid, and a menu of its own ---------------------------------------
+const SYSTEM = {Special: "Special conditions", Sound: "Sound", Storyboard: "Storyboard controls", Timer: "Timer", Create: "Create new objects", Keyboard: "Mouse and keyboard", Player: "Player"};
+const DRAWN = {Special: '<circle cx="8" cy="8" r="3"/><path d="M8 1v3M8 12v3M1 8h3M12 8h3M3 3l2 2M11 11l2 2M13 3l-2 2M5 11l-2 2"/>', Sound: '<path d="M2 6h3l4-3v10l-4-3H2zM11 6c1 1 1 3 0 4M13 4c2 2 2 6 0 8"/>', Storyboard: '<path d="M2 3h12v10H2zM2 6h12M5 3v3M9 3v3M13 3v3"/>', Timer: '<circle cx="8" cy="9" r="5"/><path d="M8 9V6M6 1h4M8 1v3"/>',
+  Create: '<path d="M8 6l5 2.500-5 2.500-5-2.500zM3 11.500l5 2.500 5-2.500M12 1v4M10 3h4"/>', Keyboard: '<path d="M1 5h14v7H1zM3.500 7.500h1M6.500 7.500h1M9.500 7.500h1M12.500 7.500h.1M5 10h6"/>', Player: '<circle cx="8" cy="5" r="3"/><path d="M2 15c0-8 12-8 12 0"/>',
+  Text: '<path d="M3 4V3h10v1M8 3v10M6 13h4"/>', Button: '<path d="M1.500 5h13v6h-13zM5 8h6"/>', Field: '<path d="M1.500 5h13v6h-13zM4 6.500v3"/>', List: '<path d="M2 2.500h12v11H2zM4 6h8M4 8.500h8M4 11h5"/>', Menu: '<path d="M3 2.500h10v11H3zM5 5.500h6M5 8h6M5 10.500h6"/>'};
+function objects() {
+  const of = kind => options(kind).map(name => ({name, kind: {thing: "Object", textbox: "Text", button: "Button", field: "Field", list: "List", menu: "Menu"}[kind]}));
+  return [...Object.entries(SYSTEM).map(([kind, name]) => ({kind, name})), ...["thing", "textbox", "button", "field", "list", "menu"].flatMap(of)].map(o => ({...o, id: `${o.kind}:${o.name}`}));
+}
+const HOLDS = {Object: "thing", Text: "text", Button: "control", Field: "control", List: "control", Control: "control", Menu: "menu"};
+// Which object an action belongs to
+function object_of(one) { const kind = actions[one.do]?.group.split("/")[0], name = one[HOLDS[kind]]; return !kind ? "" : !HOLDS[kind] ? `${kind}:${SYSTEM[kind]}` : kind === "Control" ? `${{button: "Button", field: "Field", list: "List"}[data().controls[name]?.kind ?? start.controls[name]]}:${name}` : `${kind}:${name}`; }
+function badge(object) {
+  const made = el("span", {className: "badge " + object.kind}); if (DRAWN[object.kind]) made.innerHTML = `<svg viewBox="0 0 16 16">${DRAWN[object.kind]}</svg>`;
+  else { let sum = 0; for (const c of object.name) sum = (sum * 31 + c.charCodeAt(0)) % 360; made.textContent = (/\s/.test(object.name.trim()) ? object.name.trim().split(/\s+/).map(w => w[0]).join("").toUpperCase() : object.name).slice(0, 2) || "?"; made.style.background = `hsl(${sum} 45% 32%)`; } return made;
+}
+const mine = (object, known) => Object.entries(known).filter(([, how]) => { const kind = how.group.split("/")[0]; return kind === object.kind || kind === "Control" && ["Button", "Field", "List"].includes(object.kind); });
+function made_of(kind, known, word, object) {
+  const made = {[word]: kind}; for (const [name, how] of Object.entries(known[kind].fields)) made[name] = how.usual || (how.kind === "thing" || how.kind === "someone" ? (start.things.includes(last_thing) ? last_thing : start.things[0]) : options(how.kind)?.[0]) || "";
+  if (object && HOLDS[object.kind]) made[HOLDS[object.kind]] = object.name; return made;
+}
+// The entries of an object's menu, in submenus as their paths say
+function entries(object, known, take) {
+  const top = []; for (const [kind, how] of mine(object, known)) { const path = how.group.split("/").slice(1), label = path.pop(); let at = top; for (const part of path) { let sub = at.find(i => i.items && i.label === part); if (!sub) at.push(sub = {label: part, items: []}); at = sub.items; } at.push({label, act: () => take(kind)}); }
+  return top;
+}
+const needs_more = (made, known, word) => Object.keys(known[made[word]].fields).some(name => !["thing", "text", "control", "menu"].includes(name));
+
+// --- Choosing a condition or an action: first the object, then from its menu ---------------------------------
+function add(all, known, word, fresh = null, at = all.length, instead = 0) {
+  const box = $("choose"), search = el("input", {type: "search", "aria-label": "Find"}), found = el("div", {id: "kinds"}); let taken = false;
+  const take = (kind, object) => { taken = true; const made = made_of(kind, known, word, object); all.splice(at, instead, made); box.close(); work.done(); if (word === "do" && grid && needs_more(made, known, word)) edit_actions(); };
+  const show = () => {
+    const parts = search.value.toLowerCase().split(/\s+/).filter(Boolean); found.className = parts.length ? "" : "objects";
+    if (!parts.length) return found.replaceChildren(...objects().filter(o => mine(o, known).length).map(o => { const go = e => menu(e.clientX ? e : {preventDefault() {}, stopPropagation() {}, clientX: e.target.getBoundingClientRect().right, clientY: e.target.getBoundingClientRect().top}, entries(o, known, kind => take(kind, o))); return el("button", {type: "button", onclick: go, oncontextmenu: go}, badge(o), el("span", {textContent: o.name})); }));
+    const made = []; let group = ""; for (const [kind, how] of Object.entries(known)) { if (!parts.every(p => (how.group + " " + how.words).toLowerCase().includes(p))) continue; const [top, ...path] = how.group.split("/"); if (top !== group) made.push(el("h3", {textContent: SYSTEM[group = top] ?? top})); made.push(el("button", {type: "button", textContent: path.join(" › "), onclick() { take(kind); }})); } found.replaceChildren(...made);
+  };
   search.oninput = show; search.onkeydown = e => { if (e.key === "ArrowDown") { e.preventDefault(); found.querySelector("button")?.focus(); } };
   found.onkeydown = e => { const way = {ArrowDown: "nextElementSibling", ArrowUp: "previousElementSibling"}[e.key]; if (!way) return; e.preventDefault(); let to = document.activeElement[way]; while (to && to.tagName !== "BUTTON") to = to[way]; (to || search).focus(); };
-  box.replaceChildren(el("form", {onsubmit(e) { e.preventDefault(); found.querySelector("button")?.click(); }}, search), found); show(); box.showModal(); search.focus();
+  box.onclose = () => { if (!taken && fresh && !fresh.if.length && !fresh.do.length) { const r = row_of(fresh); if (r) { r.list.splice(r.at, 1); chosen = []; work.done(); } } };       // Nothing chosen: no empty event
+  box.replaceChildren(el("h2", {textContent: word === "is" ? "New condition" : "New action"}), el("form", {onsubmit(e) { e.preventDefault(); if (search.value) found.querySelector("button")?.click(); }}, search), found); show(); box.showModal(); search.focus();
 }
+
+// --- The grid: conditions on the left, a column for each object, and a mark where it has actions -----------------
+const columns = () => objects().filter(o => !hidden.has(o.id));
+function draw_grid() {
+  const across = columns(), wide = {style: `grid-template-columns: 38px var(--conditions) repeat(${across.length}, 32px)`}, made = [], shut = new Set();
+  const head = el("div", {className: "erow head", ...wide}, el("div", {className: "corner"}), ...across.map(o => el("div", {className: "column", oncontextmenu: e => column_menu(e, o)}, el("span", {className: "name", textContent: o.name}), badge(o))));
+  for (const {event, number, inside} of rows()) {
+    if (inside.some(g => shut.has(g)) || filter && event.if && !JSON.stringify(event).toLowerCase().includes(filter)) continue;
+    const off = event.off || inside.some(g => g.off) ? " off" : "", nr = el("div", {className: "nr", textContent: number, onpointerdown(e) { pull(e, number); }, oncontextmenu(e) { if (!chosen.includes(number)) choose(number); event_menu(e, event); }}), deep = `padding-left: ${8 + 18 * inside.length}px`;
+    if ("group" in event) { if (folded.has(event.group) && !filter) shut.add(event); made.push(el("div", {"data-number": number, className: "erow group" + off}, nr, el("header", {style: deep}, group_line(event, number)))); }
+    else if ("note" in event) made.push(el("div", {"data-number": number, className: "erow note" + off}, nr, el("div", {style: deep}, note_line(event, number))));
+    else {
+      const has = new Map(); for (const one of event.do ??= []) { const id = object_of(one); has.set(id, (has.get(id) ?? 0) + 1); }
+      const conditions_ = lines(event, "if", conditions, "is", number); conditions_.className = "conditions"; conditions_.style = deep;
+      made.push(el("div", {"data-number": number, className: "erow event" + off, ...wide}, nr, conditions_, ...across.map(o => el("button", {className: "cell" + (has.get(o.id) ? " has" : ""), "data-key": `${number}.${o.id}`, "aria-label": `${o.name}, ${number}`, textContent: has.get(o.id) ? "✓" : "",
+        onclick(e) { choose(number); if (has.get(o.id)) edit_actions(); else cell_menu(e, event, o); }, oncontextmenu(e) { choose(number); cell_menu(e, event, o); }}))));
+    }
+  }
+  return [head, ...made, el("div", {className: "erow"}, el("div", {className: "nr", textContent: rows().length + 1}), el("button", {className: "new", textContent: "New condition", onclick() { chosen = []; insert({if: [], do: []}); }}))];
+}
+function cell_menu(e, event, object) {
+  const here = (event.do ?? []).filter(one => object_of(one) === object.id), take = kind => { const made = made_of(kind, actions, "do", object); event.do.push(made); work.done(); if (needs_more(made, actions, "do")) edit_actions(); }, all = entries(object, actions, take);
+  if (here.length) all.push(null, {label: "Edit", act: edit_actions}, {label: "Delete", act() { event.do = event.do.filter(one => !here.includes(one)); work.done(); }}); if (all.length) menu(e, all); else e.preventDefault();
+}
+function column_menu(e, object) {
+  menu(e, [{label: "Hide", act() { hidden.add(object.id); draw(); }}, {label: "Insert hidden object", off: !hidden.size, items: hidden.size ? objects().filter(o => hidden.has(o.id)).map(o => ({label: o.name, act() { hidden.delete(o.id); draw(); }})) : undefined}, null,
+    {label: "Delete any action in column", act() { for (const {event} of rows()) if (event.do) event.do = event.do.filter(one => object_of(one) !== object.id); work.done(); }}]);
+}
+// The actions of the chosen event, in their order
+function edit_actions() {
+  const at = picked().at(-1), box = $("actions"); box.onclose = () => box.replaceChildren(); if (!at?.event.do) return box.open && box.close();
+  box.replaceChildren(el("h2", {textContent: `Event ${at.number}`}), lines(at.event, "do", actions, "do", at.number), el("footer", {}, el("button", {type: "button", textContent: "OK", onclick() { box.close(); }}))); if (!box.open) box.showModal();
+}
+
+// --- Menus of an event and of what stands in it ----------------------------------------------------------
+const held = word => { try { return JSON.parse(sessionStorage["held " + word] ?? "null"); } catch { return null; } };
+function one_menu(e, event, name, n, known, word) {
+  const all = event[name], one = all[n], keep = () => sessionStorage["held " + word] = JSON.stringify(one), gone = () => { all.splice(n, 1); work.done(); }, line = e.currentTarget;
+  menu(e, [{label: "Edit", off: !Object.keys(known[one[word]]?.fields ?? {}).length, act() { line.querySelector(".words select, .words input")?.focus(); }}, {label: "Replace", act() { add(all, known, word, null, n, 1); }}, {label: "Insert", act() { add(all, known, word, null, n + 1); }}, ...(word === "is" ? [{label: "Negate", act() { if (one.not) delete one.not; else one.not = true; work.done(); }}] : []), null,
+    {label: "Cut", act() { keep(); gone(); }}, {label: "Copy", act: keep}, {label: "Paste", off: !held(word), act() { all.splice(n + 1, 0, held(word)); work.done(); }}, {label: "Delete", act: gone}]);
+}
+function event_menu(e, event) {
+  const events = top_only(picked()).map(r => r.event), plain = "if" in event || "do" in event;
+  menu(e, [...(plain ? [{label: "Edit the actions", act: edit_actions}, {label: "Add a new condition", act() { add(event.if ??= [], conditions, "is"); }}] : []), {label: "Insert", items: [{label: "A new comment", act: add_note}, {label: "A new event", act() { insert({if: [], do: []}); }}, {label: "A group of events", act: add_group}]}, null,
+    {label: "Activate / Inactivate line", act: () => switch_off(events)}, null, {label: "Cut", act() { keep_events(events); remove(); }}, {label: "Copy", act: () => keep_events(events)}, {label: "Paste", off: !sessionStorage.events, act() { paste(JSON.parse(sessionStorage.events)); }}, {label: "Delete", act: remove}]);
+}
+const keep_events = events => { sessionStorage.events = JSON.stringify(events); navigator.clipboard?.writeText(sessionStorage.events).catch(() => {}); };
+const switch_off = events => { const off = !events[0]?.off; for (const one of events) if (off) one.off = true; else delete one.off; work.done(); };
 
 // --- Moving rows with the mouse, by their number ---------------------------------------------------------
 function pull(e, mine) {
@@ -164,17 +252,20 @@ function pull(e, mine) {
 // --- Keys and the bar ---------------------------------------------------------------------------
 const paste = made => { const at = picked().at(-1); const events = copy(made); for (const e of events) if ("group" in e) { let n = 2, name = e.group; while (options("group").includes(name)) name = `${e.group} ${n++}`; e.group = name; } (at ? at.list : data().events).splice(at ? at.at + 1 : data().events.length, 0, ...events); chosen = events.map(e => row_of(e).number); work.done(); };
 addEventListener("keydown", async e => {
-  if (typing() || $("choose").open) return; const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey, found = top_only(picked()).map(r => r.event);
-  if (k === "delete" || k === "backspace") remove(); else if (ctrl && (k === "c" || k === "x") && !getSelection().toString()) { if (!found.length) return; sessionStorage.events = JSON.stringify(found); navigator.clipboard?.writeText(sessionStorage.events).catch(() => {}); if (k === "x") remove(); }
+  if (typing() || document.querySelector("dialog[open], .menu")) return; const k = e.key.toLowerCase(), ctrl = e.ctrlKey || e.metaKey, found = top_only(picked()).map(r => r.event);
+  if (k === "delete" || k === "backspace") remove(); else if (ctrl && (k === "c" || k === "x") && !getSelection().toString()) { if (!found.length) return; keep_events(found); if (k === "x") remove(); }
   else if (ctrl && k === "v") { try { paste(JSON.parse(sessionStorage.events || "[]")); } catch {} } else if (ctrl && k === "d") { if (found.length) paste(found); } else if (ctrl && k === "a") { chosen = rows().map(r => r.number); marks(); }
   else if (e.altKey && (k === "arrowup" || k === "arrowdown")) move(k === "arrowup" ? -1 : 1); else if (k === "arrowup" || k === "arrowdown") { const n = Math.max(1, Math.min(rows().length, (chosen.at(-1) ?? 0) + (k === "arrowup" ? -1 : 1))); choose(n); list.querySelector(".on")?.scrollIntoView({block: "nearest"}); }
-  else if (k === "insert") insert({if: [], do: []}); else if (ctrl && k === "f") { $("find").focus(); } else if (k === "o" && !ctrl && found.length) { const off = !found[0].off; for (const one of found) if (off) one.off = true; else delete one.off; work.done(); } else return;
+  else if (k === "insert") insert({if: [], do: []}); else if (ctrl && k === "f") { $("find").focus(); } else if (k === "o" && !ctrl && found.length) switch_off(found); else return;
   e.preventDefault();
 });
-list.onclick = e => { if (e.target.closest("button, input, select, label")) return; const box = e.target.closest("[data-number]"); if (box && !e.target.closest(".nr")) choose(+box.dataset.number, e.ctrlKey || e.shiftKey); };
-$("add_event").onclick = () => insert({if: [], do: []}); $("add_note").onclick = () => { insert({note: ""}, false); setTimeout(() => list.querySelector(".on input")?.focus(), 30); };
-$("add_group").onclick = () => { let n = 1; while (options("group").includes("Group " + n)) n++; insert({group: "Group " + n, events: []}, false); setTimeout(() => list.querySelector(".on input")?.select(), 30); };
-$("python").onclick = () => { const box = $("code"); box.hidden = !box.hidden; document.querySelector(".work").classList.toggle("python", !box.hidden); $("python").classList.toggle("on", !box.hidden); if (!box.hidden) { show_python(); box.querySelector(".on")?.scrollIntoView({block: "center"}); } };
+list.onclick = e => { if (e.target.closest("button, input, select, label, .menu")) return; const box = e.target.closest("[data-number]"); if (box && !e.target.closest(".nr")) choose(+box.dataset.number, e.ctrlKey || e.shiftKey); };
+$("add_event").onclick = () => insert({if: [], do: []}); function add_note() { insert({note: ""}, false); setTimeout(() => list.querySelector(".on input")?.focus(), 30); };
+$("add_note").onclick = add_note; function add_group() { let n = 1; while (options("group").includes("Group " + n)) n++; insert({group: "Group " + n, events: []}, false); setTimeout(() => list.querySelector(".on input")?.select(), 30); };
+$("add_group").onclick = add_group;
+for (const view of ["grid", "list"]) $("view_" + view).onclick = () => { grid = view === "grid"; localStorage.events_view = view; views(); draw(); };
+function views() { $("view_grid").classList.toggle("on", grid); $("view_list").classList.toggle("on", !grid); }
+views(); $("python").onclick = () => { const box = $("code"); box.hidden = !box.hidden; document.querySelector(".work").classList.toggle("python", !box.hidden); $("python").classList.toggle("on", !box.hidden); if (!box.hidden) { show_python(); box.querySelector(".on")?.scrollIntoView({block: "center"}); } };
 $("find").oninput = () => { filter = $("find").value.toLowerCase(); draw(); };
 Object.assign(window.page, {async go(_, line) { if (!read.lines.length) read = await (await send("read_events", {data: data()})).json(); const n = read.lines[line - 1]; if (n) { choose(n); list.querySelector(".on")?.scrollIntoView({block: "center"}); } }, marks(found) { problems = found.filter(p => p.file === file); marks(); }});
 draw(); setInterval(async () => { if (document.hidden || typing()) return; try { const fresh = await ask("events", {file}); for (const name of ["things", "materials", "boxes", "levels", "sounds", "controls", "menus"]) start[name] = fresh[name]; helpers(); } catch {} }, 6000);

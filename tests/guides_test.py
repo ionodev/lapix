@@ -142,9 +142,9 @@ class Guides(unittest.TestCase):
                     self.assertEqual(made.write()[2], [], words)
         named = set(re.findall(r"\*([A-Z][^*]+)\*", text)) | set(re.findall(r"\*([A-Z][^*]+)\*", TEXTS["guides/first-game.md"]))
         said = [re.sub(r"\{\w+\}", "", words).lower() for known in (events.CONDITIONS, events.ACTIONS) for _, words, _ in known.values()]
-        for one in "Do the group", "Only once while the rest is true", "Destroy", "Create":
+        for one in "Start loop", "Only one action when event loops", "Run this event once", "Restrict actions", "Collision between", "Is overlapping", "Destroy", "Create":
             self.assertTrue(any(one.lower() in words for words in said), one)
-        self.assertIn("Do the group", named)
+        self.assertIn("Start loop", named)
 
     def test_shader(self):
         if not build._fresh(os.path.join(build.ENGINE, "target", "release", "lapix")):

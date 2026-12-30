@@ -2,16 +2,22 @@
 
 A game without code: `lapix new --events my_game`, or **New game** with **Events** as its rules. [Falling stars](../examples/stars) is made of events alone.
 
-An event has conditions on the left and actions on the right. It is asked 60 times a second, from top to bottom.
+An event has conditions and actions. It is asked 60 times a second, from top to bottom.
 
-- **Conditions pick things, actions act on them.** *Light is closer than 10 to Player* picks the lights that are near, and *Destroy Light* removes only those. If no condition picks a thing, all of its copies are meant.
+- **Event editor**: conditions on the left, a column for each object, and a mark where an event has actions for it. Click an empty square for the actions of that object, a mark to edit them.
+- **Event list editor**: the same events with all their actions written out.
+- **New condition** shows the objects. Click one and choose from its menu.
+- The right button on a condition, a number, a square or an object shows what can be done with it.
+
+- **Conditions pick objects, actions act on them.** *Light is closer than 10 to Player* picks the lights that are near, and *Light: Destroy* removes only those. If no condition picks a thing, all of its copies are meant.
 - **What was just created is picked**, so the next actions change only the new one.
 - **Values change once for each event**, however many things were picked. `picked(Light)` says how many.
-- **Only once while the rest is true** keeps an event from happening 60 times a second.
+- **Collision between** is true once, when two begin to touch. **Is overlapping** is true as long as they do.
+- **Only one action when event loops** keeps an event from happening 60 times a second. **Run this event once** is for the whole game, **Restrict actions** for a time.
 - **Wait** makes the actions below it come later.
-- **Groups** can be switched on and off. *Only when done* groups wait for the action *Do the group*, any number of times; `loop` counts them. What a group *takes*, such as `speed, height`, are values that the action gives it.
+- **Groups** can be switched on and off. *Fast loop* groups wait for the action *Start loop*, any number of times; `loop` counts them. What a group *takes*, such as `speed, height`, are values that the action gives it.
 - **For each** makes a group belong to a thing: its events happen for every bat by itself, with clocks of its own.
-- **Several things** gives one name to a few of them. *Enemy is closer than 10 to Player* then means bats and rats.
+- **Qualifiers** give one name to several objects. *Enemy is closer than 10 to Player* then means bats and rats.
 - **Buttons, fields, lists and menus** are made on the left. While one is shown, the mouse is free and the player stands still. A row of a menu such as `Music = music 0-10` is a bar for the value `music`.
 
 ## Calculations

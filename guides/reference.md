@@ -278,105 +278,118 @@ Made by `tools/reference.py`. In a terminal: `lapix features WORDS`.
 
 | In the editor | In the file |
 |---|---|
-| The game starts | `start` |
 | Always | `always` |
-| Every *seconds* seconds | `every`, `seconds` |
-| *seconds* seconds after the start | `after`, `seconds` |
-| Only once while the rest is true | `once` |
-| With a chance of *percent* % | `chance`, `percent` |
-| *key* is pressed | `pressed`, `key` |
-| *key* is held | `held`, `key` |
-| *button* is pressed on a gamepad | `pad pressed`, `button` |
-| *button* is held on a gamepad | `pad held`, `button` |
-| The *button* mouse button is pressed | `click`, `button` |
-| *thing* is closer than *far* to *to* | `near`, `thing`, `far`, `to` |
-| *thing* touches *to* | `touches`, `thing`, `to` |
-| The player looks at *thing* from less than *far* | `looked at`, `thing`, `far` |
-| The mouse points at *thing* | `clicked`, `thing` |
-| *part* of *thing* *how* *number* | `place`, `thing`, `part`, `how`, `number` |
-| Value *value* of *thing* *how* *number* | `own`, `thing`, `value`, `how`, `number` |
-| *thing* is visible | `visible`, `thing` |
-| *thing* is gliding | `gliding`, `thing` |
-| Pick one *thing* | `random one`, `thing` |
-| The number of *thing* *how* *number* | `count`, `thing`, `how`, `number` |
+| Never | `never` |
+| *percent* chances out of 100 at random | `chance`, `percent` |
 | *value* *how* *number* | `value`, `value`, `how`, `number` |
 | *number* *how* *other* | `compare`, `number`, `how`, `other` |
-| The player stands on the ground | `on ground` |
-| The player stands on *thing* | `stands on`, `thing` |
-| *part* of the player *how* *number* | `player place`, `part`, `how`, `number` |
-| *text* is still writing | `says`, `text` |
-| The button *control* is pressed | `button`, `control` |
-| Enter is pressed in *control* | `entered`, `control` |
-| A row of *control* is chosen | `listed`, `control` |
-| *control* is shown | `shown`, `control` |
-| *row* is chosen in *menu* | `picked`, `menu`, `row` |
-| The menu *menu* is open | `menu open`, `menu` |
-| The player comes to *level* | `enters`, `level` |
-| The level is *level* | `in level`, `level` |
-| The group *group* is on | `group on`, `group` |
+| Run this event once | `one time` |
+| Only one action when event loops | `once` |
+| Restrict actions for *seconds* seconds | `restrict`, `seconds` |
+| Group *group* is activated | `group on`, `group` |
 | Python: *code* | `python`, `code` |
+| Start of frame | `frame starts` |
+| Start of application | `start` |
+| Start of frame *level* | `enters`, `level` |
+| Current frame is *level* | `in level`, `level` |
+| Every *seconds* seconds | `every`, `seconds` |
+| Timer equals *seconds* seconds | `after`, `seconds` |
+| Timer is less than *seconds* seconds | `timer less`, `seconds` |
+| Timer is greater than *seconds* seconds | `timer greater`, `seconds` |
+| Upon pressing *key* | `pressed`, `key` |
+| Repeat while *key* is pressed | `held`, `key` |
+| Mouse pointer is over *thing* | `clicked`, `thing` |
+| User clicks with *button* button | `click`, `button` |
+| User clicks with *button* button on *thing* | `clicks on`, `button`, `thing` |
+| Upon pressing *button* on a gamepad | `pad pressed`, `button` |
+| Repeat while *button* is pressed on a gamepad | `pad held`, `button` |
+| Player is on the ground | `on ground` |
+| Player is standing on *thing* | `stands on`, `thing` |
+| Player is looking at *thing* closer than *far* | `looked at`, `thing`, `far` |
+| *part* of Player *how* *number* | `player place`, `part`, `how`, `number` |
+| Collision between *thing* and *to* | `collides`, `thing`, `to` |
+| *thing* is overlapping *to* | `touches`, `thing`, `to` |
+| *thing* is moving to a position | `gliding`, `thing` |
+| *thing* is closer than *far* to *to* | `near`, `thing`, `far`, `to` |
+| *part* of *thing* *how* *number* | `place`, `thing`, `part`, `how`, `number` |
+| Pick *thing* at random | `random one`, `thing` |
+| Pick *thing* closest to *to* | `closest`, `thing`, `to` |
+| Number of *thing* *how* *number* | `count`, `thing`, `how`, `number` |
+| *thing* is visible | `visible`, `thing` |
+| *value* of *thing* *how* *number* | `own`, `thing`, `value`, `how`, `number` |
+| *text* is still writing | `says`, `text` |
+| Button *control* clicked | `button`, `control` |
+| Enter pressed in *control* | `entered`, `control` |
+| Line selected in *control* | `listed`, `control` |
+| *control* is visible | `shown`, `control` |
+| Option *row* of *menu* selected | `picked`, `menu`, `row` |
+| *menu* is open | `menu open`, `menu` |
 
 ## Actions of events
 
 | In the editor | In the file |
 |---|---|
-| Create *thing* at *x*, *y*, *z* | `create`, `thing`, `x`, `y`, `z` |
-| Create *thing* at *to* | `create at`, `thing`, `to` |
-| Destroy *thing* | `destroy`, `thing` |
-| Put *thing* at *x*, *y*, *z* | `put`, `thing`, `x`, `y`, `z` |
-| Put *thing* where *to* is | `put at`, `thing`, `to` |
-| Show *thing* | `show`, `thing` |
-| Hide *thing* | `hide`, `thing` |
-| Paint *thing* with *material* | `paint`, `thing`, `material` |
-| Set value *value* of *thing* to *number* | `set own`, `thing`, `value`, `number` |
-| Add *number* to value *value* of *thing* | `add own`, `thing`, `value`, `number` |
-| Move *thing* *way* by *speed* per second | `move`, `thing`, `way`, `speed` |
-| Move *thing* forward by *speed* per second | `forward`, `thing`, `speed` |
-| Turn *thing* by *speed* degrees per second | `turn`, `thing`, `speed` |
-| Set *part* of *thing* to *number* | `set part`, `thing`, `part`, `number` |
-| Turn *thing* towards *to* | `face`, `thing`, `to` |
-| Let *thing* glide to *x*, *y*, *z* with speed *speed* | `glide`, `thing`, `x`, `y`, `z`, `speed` |
-| Let *thing* glide to *to* with speed *speed* | `glide to`, `thing`, `to`, `speed` |
-| Stop *thing* | `halt`, `thing` |
-| Push *thing* *way* with *speed* | `push`, `thing`, `way`, `speed` |
-| Throw *thing* where the player looks with speed *speed* | `throw`, `thing`, `speed` |
-| Let the player hold *thing* | `hold`, `thing` |
-| Let go of *thing* | `let go`, `thing` |
-| Play the frames *first* to *last* of *thing* | `frames`, `thing`, `first`, `last` |
-| Make *thing* *number* times as large | `size`, `thing`, `number` |
-| Let *thing* throw *number* particles | `burst`, `thing`, `number` |
-| Give the lamp *thing* the colour *colour* | `light`, `thing`, `colour` |
-| Let the lamp *thing* reach *number* far | `reach`, `thing`, `number` |
 | Set *value* to *number* | `set`, `value`, `number` |
 | Add *number* to *value* | `add`, `value`, `number` |
-| Save all values | `save` |
-| Load the saved values | `load` |
-| Write in *text*: *words* | `write`, `text`, `words` |
-| Write in *text*, letter by letter: *words* | `say`, `text`, `words` |
-| Clear *text* | `clear`, `text` |
-| Show *control* | `show control`, `control` |
-| Hide *control* | `hide control`, `control` |
-| Write on the button *control*: *words* | `words`, `control`, `words` |
-| Put into the field *control*: *words* | `fill`, `control`, `words` |
-| Add to the list *control*: *words* | `add row`, `control`, `words` |
-| Empty the list *control* | `clear list`, `control` |
-| Open the menu *menu* | `open menu`, `menu` |
-| Close the menu *menu* | `close menu`, `menu` |
-| Let the picture disappear in *seconds* seconds behind *colour* | `fade out`, `seconds`, `colour` |
-| Bring the picture back in *seconds* seconds | `fade in`, `seconds` |
-| Play *sound* | `sound`, `sound` |
-| Play *sound* from *to* | `sound at`, `sound`, `to` |
-| Play *sound* again and again | `loop`, `sound` |
-| Stop *sound* | `silence`, `sound` |
-| Put the player at *x*, *y*, *z* | `put player`, `x`, `y`, `z` |
-| Set the player's speed to *number* | `player speed`, `number` |
-| Set how high the player jumps to *number* | `player jump`, `number` |
-| Freeze the player | `freeze` |
-| Let the player move again | `unfreeze` |
-| Go to *level*, dark for *fade* seconds | `level`, `level`, `fade` |
-| Wait *seconds* seconds, then go on | `wait`, `seconds` |
-| Turn the group *group* on | `group on`, `group` |
-| Turn the group *group* off | `group off`, `group` |
-| Do the group *group*, *number* times | `run`, `group`, `number` |
+| Subtract *number* from *value* | `subtract`, `value`, `number` |
+| Activate group *group* | `group on`, `group` |
+| Deactivate group *group* | `group off`, `group` |
+| Start loop *group* *number* times | `run`, `group`, `number` |
 | Python: *code* | `python`, `code` |
-| End the game | `quit` |
+| Play sample *sound* | `sound`, `sound` |
+| Play and loop sample *sound* | `loop`, `sound` |
+| Play sample *sound* at *to* | `sound at`, `sound`, `to` |
+| Stop sample *sound* | `silence`, `sound` |
+| Next frame | `next frame` |
+| Previous frame | `previous frame` |
+| Jump to frame *level*, fade *fade* seconds | `level`, `level`, `fade` |
+| End the application | `quit` |
+| Fade out in *seconds* seconds to *colour* | `fade out`, `seconds`, `colour` |
+| Fade in in *seconds* seconds | `fade in`, `seconds` |
+| Save the global values | `save` |
+| Load the global values | `load` |
+| Wait *seconds* seconds | `wait`, `seconds` |
+| Create *thing* at (*x*, *y*, *z*) | `create`, `thing`, `x`, `y`, `z` |
+| Create *thing* at *to* | `create at`, `thing`, `to` |
+| Set position at (*x*, *y*, *z*) | `put player`, `x`, `y`, `z` |
+| Set speed to *number* | `player speed`, `number` |
+| Set jump strength to *number* | `player jump`, `number` |
+| Ignore control | `freeze` |
+| Restore control | `unfreeze` |
+| *thing*: Stop | `halt`, `thing` |
+| *thing*: Move to (*x*, *y*, *z*) with speed *speed* | `glide`, `thing`, `x`, `y`, `z`, `speed` |
+| *thing*: Move to *to* with speed *speed* | `glide to`, `thing`, `to`, `speed` |
+| *thing*: Move *way* by *speed* per second | `move`, `thing`, `way`, `speed` |
+| *thing*: Move forward by *speed* per second | `forward`, `thing`, `speed` |
+| *thing*: Apply impulse *way* of *speed* | `push`, `thing`, `way`, `speed` |
+| *thing*: Launch where Player looks with speed *speed* | `throw`, `thing`, `speed` |
+| *thing*: Attach to Player | `hold`, `thing` |
+| *thing*: Detach | `let go`, `thing` |
+| *thing*: Set position at (*x*, *y*, *z*) | `put`, `thing`, `x`, `y`, `z` |
+| *thing*: Set position at *to* | `put at`, `thing`, `to` |
+| *thing*: Set *part* to *number* | `set part`, `thing`, `part`, `number` |
+| *thing*: Look in the direction of *to* | `face`, `thing`, `to` |
+| *thing*: Rotate by *speed* degrees per second | `turn`, `thing`, `speed` |
+| *thing*: Play animation frames *first* to *last* | `frames`, `thing`, `first`, `last` |
+| *thing*: Make invisible | `hide`, `thing` |
+| *thing*: Make reappear | `show`, `thing` |
+| *thing*: Set material to *material* | `paint`, `thing`, `material` |
+| *thing*: Emit *number* particles | `burst`, `thing`, `number` |
+| *thing*: Set light colour to *colour* | `light`, `thing`, `colour` |
+| *thing*: Set light reach to *number* | `reach`, `thing`, `number` |
+| *thing*: Set *value* to *number* | `set own`, `thing`, `value`, `number` |
+| *thing*: Add *number* to *value* | `add own`, `thing`, `value`, `number` |
+| *thing*: Subtract *number* from *value* | `subtract own`, `thing`, `value`, `number` |
+| *thing*: Multiply scale by *number* | `size`, `thing`, `number` |
+| *thing*: Destroy | `destroy`, `thing` |
+| *text*: Set text to *words* | `write`, `text`, `words` |
+| *text*: Write *words* letter by letter | `say`, `text`, `words` |
+| *text*: Clear | `clear`, `text` |
+| *control*: Change text to *words* | `words`, `control`, `words` |
+| *control*: Set text to *words* | `fill`, `control`, `words` |
+| *control*: Add line *words* | `add row`, `control`, `words` |
+| *control*: Reset | `clear list`, `control` |
+| *control*: Make visible | `show control`, `control` |
+| *control*: Make invisible | `hide control`, `control` |
+| *menu*: Open | `open menu`, `menu` |
+| *menu*: Close | `close menu`, `menu` |

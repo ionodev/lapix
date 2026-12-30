@@ -170,6 +170,39 @@ press("g"); wait(0.2); expect(ask("lapix.level") == "cellar" and ask("score") ==
 """), 0)
 
     @unittest.skipUnless("play" in sys.argv, "needs the engine")
+    def test_play_collisions_and_limits(self):
+        level = json.loads(json.dumps(starter.LEVEL))
+        for name, z in ("Ball", 0), ("Wall", 60):
+            level["objects"][name] = {"kind": "sphere", "radius": 4, "material": "shine"}
+        add = lambda name: [{"do": "add", "value": name, "number": "1"}]
+        data = {"values": dict.fromkeys(("hits", "over", "ones", "slow", "frames", "early", "late", "none", "left"), 0), "events": [
+            {"if": [{"is": "pressed", "key": "e"}], "do": [{"do": "create", "thing": "Ball", "x": "0", "y": "100", "z": "0"}, {"do": "create", "thing": "Wall", "x": "40", "y": "100", "z": "0"}, {"do": "create", "thing": "Wall", "x": "-90", "y": "100", "z": "0"}]},
+            {"if": [{"is": "held", "key": "r"}], "do": [{"do": "set part", "thing": "Ball", "part": "x", "number": "40"}]},
+            {"if": [{"is": "held", "key": "t"}], "do": [{"do": "set part", "thing": "Ball", "part": "x", "number": "0"}]},
+            {"if": [{"is": "collides", "thing": "Ball", "to": "Wall"}], "do": add("hits")},
+            {"if": [{"is": "touches", "thing": "Ball", "to": "Wall"}], "do": add("over")},
+            {"if": [{"is": "held", "key": "f"}, {"is": "one time"}], "do": add("ones")},
+            {"if": [{"is": "held", "key": "f"}, {"is": "restrict", "seconds": "0.5"}], "do": add("slow")},
+            {"if": [{"is": "frame starts"}], "do": add("frames")},
+            {"if": [{"is": "timer less", "seconds": "0.2"}], "do": add("early")},
+            {"if": [{"is": "timer greater", "seconds": "0.2"}], "do": add("late")},
+            {"if": [{"is": "never"}], "do": add("none")},
+            {"if": [{"is": "pressed", "key": "c"}, {"is": "closest", "thing": "Wall", "to": "Ball"}], "do": [{"do": "destroy", "thing": "Wall"}, {"do": "subtract", "value": "left", "number": "1"}]},
+            {"if": [{"is": "pressed", "key": "n"}], "do": [{"do": "next frame"}]},
+            {"if": [{"is": "pressed", "key": "b"}], "do": [{"do": "previous frame"}]},
+            {"if": [{"is": "pressed", "key": "g"}], "do": [{"do": "level", "level": "levels/cellar.frame3d"}]}]}
+        path = self.make(data, level, starter.script("T", events=True), **{"levels/cellar.frame3d": frame3d.text(frame3d.new())})
+        self.assertEqual(self.play(path, """
+wait(0.4); expect(ask("frames") == 1 and 8 < ask("early") < 15 and ask("late") > 5 and ask("none") == 0, "the timer: %s" % ask("[frames, early, late, none]"))
+press("e"); wait(0.2); expect(ask("[hits, over]") == [0, 0], "apart at first")
+hold("r", 0.5); wait(0.1); expect(ask("hits") == 1 and ask("over") > 20, "one collision, and overlapping all the time: %s" % ask("[hits, over]"))
+hold("t", 0.2); wait(0.1); hold("r", 0.2); wait(0.1); expect(ask("hits") == 2, "again after a break: %s" % ask("hits"))
+hold("f", 1.2); expect(ask("ones") == 1 and ask("slow") == 3, "once, and at most twice a second: %s" % ask("[ones, slow]"))
+press("c"); wait(0.1); expect(count("Wall") == 1 and get("Wall.x") == -90 and ask("left") == -1, "only the closest")
+first = ask("lapix.level"); press("n"); wait(0.2); expect(ask("lapix.level") == "cellar" and ask("frames") == 2, "the next frame"); press("b"); wait(0.2); expect(ask("lapix.level") == first and ask("frames") == 3, "and back")
+"""), 0)
+
+    @unittest.skipUnless("play" in sys.argv, "needs the engine")
     def test_play_screen(self):
         """A title with a button, a field and a list; a menu with a bar; one name for two things; a group with values; events of each crate."""
         data = {"values": {"name": "", "music": 5, "total": 0, "said": ""}, "texts": {"Hint": [12, 12, 190, 24]}, "kinds": {"Loose": ["Crate", "Light"]},

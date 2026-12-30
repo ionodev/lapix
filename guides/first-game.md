@@ -12,7 +12,7 @@ Open `start.frame3d`. Click a crate and drag it, or add a **Ball** from the left
 
 ## The rules
 
-With **Events**, open `rules.events`. The third event reads: *Light is closer than 10 to Player*, and then *Destroy Light*, *Add 1 to found*. Press **+ Action** below it, and choose *Create thing at x, y, z*. More: [Events](events.md).
+With **Events**, open `rules.events`. The third event reads: *Light is closer than 10 to Player*, and then *Light: Destroy*, *Add 1 to found*. Click the empty square in its row below **Create new objects**, and choose *Create object*. More: [Events](events.md).
 
 With **Python**, open `rules.py`. This makes the lights go up and down:
 

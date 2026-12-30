@@ -28,113 +28,127 @@ OPERATORS = {"=": "==", "≠": "!=", "<": "<", "≤": "<=", ">": ">", "≥": ">=
 PLACES = {"x": 0, "y": 1, "z": 2}
 PARTS = ("x", "y", "z", "yaw", "pitch", "roll")                       # What every thing has. Any other name is a value of its own
 COLOURS = {"", "white", "gold", "grey", "red", "green", "blue"}      # {gold} in a text box is a colour
-RESERVED = {"lapix", "math", "random", "time", "count", "picked", "typed", "chosen", "row", "distance", "loop", "groups", "level"} | set(keyword.kwlist) | {"abs", "min", "max", "round", "int", "str", "len", "range", "float", "bool", "list", "dict", "set", "any", "all", "sum", "print", "sorted"}
+RESERVED = {"lapix", "math", "random", "time", "count", "picked", "typed", "chosen", "row", "distance", "loop", "groups", "level"} | set(keyword.kwlist) | {"abs", "again", "ran", "min", "max", "round", "int", "str", "len", "range", "float", "bool", "list", "dict", "set", "any", "all", "sum", "print", "sorted"}
 WAYS = {"to the right": (1, 0, 0), "to the left": (-1, 0, 0), "up": (0, 1, 0), "down": (0, -1, 0), "away": (0, 0, 1), "closer": (0, 0, -1)}
 
-# What can be chosen: name -> (heading, words, {field: (kind, usual)}). The words say it as a sentence, with the fields in {}
-CONDITIONS = {
-    "start": ("Time", "The game starts", {}),
-    "always": ("Time", "Always", {}),
-    "every": ("Time", "Every {seconds} seconds", {"seconds": ("number", "1")}),
-    "after": ("Time", "{seconds} seconds after the start", {"seconds": ("number", "3")}),
-    "once": ("Time", "Only once while the rest is true", {}),
-    "chance": ("Time", "With a chance of {percent} %", {"percent": ("number", "50")}),
-    "pressed": ("Keys", "{key} is pressed", {"key": ("key", "e")}),
-    "held": ("Keys", "{key} is held", {"key": ("key", "space")}),
-    "pad pressed": ("Keys", "{button} is pressed on a gamepad", {"button": ("pad", "a")}),
-    "pad held": ("Keys", "{button} is held on a gamepad", {"button": ("pad", "a")}),
-    "click": ("Keys", "The {button} mouse button is pressed", {"button": ("mouse", "left")}),
-    "near": ("Things", "{thing} is closer than {far} to {to}", {"thing": ("thing", ""), "far": ("number", "10"), "to": ("someone", "Player")}),
-    "touches": ("Things", "{thing} touches {to}", {"thing": ("thing", ""), "to": ("someone", "Player")}),
-    "looked at": ("Things", "The player looks at {thing} from less than {far}", {"thing": ("thing", ""), "far": ("number", "30")}),
-    "clicked": ("Things", "The mouse points at {thing}", {"thing": ("thing", "")}),
-    "place": ("Things", "{part} of {thing} {how} {number}", {"thing": ("thing", ""), "part": ("part", "y"), "how": ("compare", "<"), "number": ("number", "0")}),
-    "own": ("Things", "Value {value} of {thing} {how} {number}", {"thing": ("thing", ""), "value": ("own", "health"), "how": ("compare", "≤"), "number": ("number", "0")}),
-    "visible": ("Things", "{thing} is visible", {"thing": ("thing", "")}),
-    "gliding": ("Things", "{thing} is gliding", {"thing": ("thing", "")}),
-    "random one": ("Things", "Pick one {thing}", {"thing": ("thing", "")}),
-    "count": ("Things", "The number of {thing} {how} {number}", {"thing": ("thing", ""), "how": ("compare", "="), "number": ("number", "0")}),
-    "value": ("Values", "{value} {how} {number}", {"value": ("value", ""), "how": ("compare", "="), "number": ("any", "0")}),
-    "compare": ("Values", "{number} {how} {other}", {"number": ("any", "0"), "how": ("compare", "="), "other": ("any", "0")}),
-    "on ground": ("Player", "The player stands on the ground", {}),
-    "stands on": ("Player", "The player stands on {thing}", {"thing": ("thing", "")}),
-    "player place": ("Player", "{part} of the player {how} {number}", {"part": ("part", "y"), "how": ("compare", "<"), "number": ("number", "-50")}),
-    "says": ("Texts", "{text} is still writing", {"text": ("textbox", "")}),
-    "button": ("Screen", "The button {control} is pressed", {"control": ("button", "")}),
-    "entered": ("Screen", "Enter is pressed in {control}", {"control": ("field", "")}),
-    "listed": ("Screen", "A row of {control} is chosen", {"control": ("list", "")}),
-    "shown": ("Screen", "{control} is shown", {"control": ("control", "")}),
-    "picked": ("Screen", "{row} is chosen in {menu}", {"menu": ("menu", ""), "row": ("row", "")}),
-    "menu open": ("Screen", "The menu {menu} is open", {"menu": ("menu", "")}),
-    "enters": ("Game", "The player comes to {level}", {"level": ("level", "")}),
-    "in level": ("Game", "The level is {level}", {"level": ("level", "")}),
-    "group on": ("Game", "The group {group} is on", {"group": ("group", "")}),
-    "python": ("Game", "Python: {code}", {"code": ("code", "True")}),
-}
+# What can be chosen: name -> (whose menu / submenu / entry, words, {field: (kind, usual)}). The words say it as a sentence, with the fields in {}.
+# The names stay as they are: they stand in the files. "Object" is every thing in the world, each with a menu of its own
 PLACE = {"x": ("number", "0"), "y": ("number", "10"), "z": ("number", "0")}
-ACTIONS = {
-    "create": ("Things", "Create {thing} at {x}, {y}, {z}", {"thing": ("thing", ""), **PLACE}),
-    "create at": ("Things", "Create {thing} at {to}", {"thing": ("thing", ""), "to": ("someone", "Player")}),
-    "destroy": ("Things", "Destroy {thing}", {"thing": ("thing", "")}),
-    "put": ("Things", "Put {thing} at {x}, {y}, {z}", {"thing": ("thing", ""), **PLACE}),
-    "put at": ("Things", "Put {thing} where {to} is", {"thing": ("thing", ""), "to": ("someone", "Player")}),
-    "show": ("Things", "Show {thing}", {"thing": ("thing", "")}),
-    "hide": ("Things", "Hide {thing}", {"thing": ("thing", "")}),
-    "paint": ("Things", "Paint {thing} with {material}", {"thing": ("thing", ""), "material": ("material", "")}),
-    "set own": ("Things", "Set value {value} of {thing} to {number}", {"thing": ("thing", ""), "value": ("own", "health"), "number": ("any", "0")}),
-    "add own": ("Things", "Add {number} to value {value} of {thing}", {"thing": ("thing", ""), "value": ("own", "health"), "number": ("number", "-1")}),
-    "move": ("Movement", "Move {thing} {way} by {speed} per second", {"thing": ("thing", ""), "way": ("way", "up"), "speed": ("number", "10")}),
-    "forward": ("Movement", "Move {thing} forward by {speed} per second", {"thing": ("thing", ""), "speed": ("number", "10")}),
-    "turn": ("Movement", "Turn {thing} by {speed} degrees per second", {"thing": ("thing", ""), "speed": ("number", "90")}),
-    "set part": ("Movement", "Set {part} of {thing} to {number}", {"thing": ("thing", ""), "part": ("part", "y"), "number": ("number", "0")}),
-    "face": ("Movement", "Turn {thing} towards {to}", {"thing": ("thing", ""), "to": ("someone", "Player")}),
-    "glide": ("Movement", "Let {thing} glide to {x}, {y}, {z} with speed {speed}", {"thing": ("thing", ""), **PLACE, "speed": ("number", "20")}),
-    "glide to": ("Movement", "Let {thing} glide to {to} with speed {speed}", {"thing": ("thing", ""), "to": ("someone", "Player"), "speed": ("number", "20")}),
-    "halt": ("Movement", "Stop {thing}", {"thing": ("thing", "")}),
-    "push": ("Movement", "Push {thing} {way} with {speed}", {"thing": ("thing", ""), "way": ("way", "up"), "speed": ("number", "30")}),
-    "throw": ("Movement", "Throw {thing} where the player looks with speed {speed}", {"thing": ("thing", ""), "speed": ("number", "60")}),
-    "hold": ("Movement", "Let the player hold {thing}", {"thing": ("thing", "")}),
-    "let go": ("Movement", "Let go of {thing}", {"thing": ("thing", "")}),
-    "frames": ("Looks", "Play the frames {first} to {last} of {thing}", {"thing": ("thing", ""), "first": ("number", "0"), "last": ("number", "20")}),
-    "size": ("Looks", "Make {thing} {number} times as large", {"thing": ("thing", ""), "number": ("number", "2")}),
-    "burst": ("Looks", "Let {thing} throw {number} particles", {"thing": ("thing", ""), "number": ("number", "40")}),
-    "light": ("Looks", "Give the lamp {thing} the colour {colour}", {"thing": ("thing", ""), "colour": ("colour", "#ffd0a0")}),
-    "reach": ("Looks", "Let the lamp {thing} reach {number} far", {"thing": ("thing", ""), "number": ("number", "200")}),
-    "set": ("Values", "Set {value} to {number}", {"value": ("value", ""), "number": ("any", "0")}),
-    "add": ("Values", "Add {number} to {value}", {"value": ("value", ""), "number": ("number", "1")}),
-    "save": ("Values", "Save all values", {}),
-    "load": ("Values", "Load the saved values", {}),
-    "write": ("Texts", "Write in {text}: {words}", {"text": ("textbox", ""), "words": ("words", "")}),
-    "say": ("Texts", "Write in {text}, letter by letter: {words}", {"text": ("textbox", ""), "words": ("words", "")}),
-    "clear": ("Texts", "Clear {text}", {"text": ("textbox", "")}),
-    "show control": ("Screen", "Show {control}", {"control": ("control", "")}),
-    "hide control": ("Screen", "Hide {control}", {"control": ("control", "")}),
-    "words": ("Screen", "Write on the button {control}: {words}", {"control": ("button", ""), "words": ("words", "Play")}),
-    "fill": ("Screen", "Put into the field {control}: {words}", {"control": ("field", ""), "words": ("words", "")}),
-    "add row": ("Screen", "Add to the list {control}: {words}", {"control": ("list", ""), "words": ("words", "")}),
-    "clear list": ("Screen", "Empty the list {control}", {"control": ("list", "")}),
-    "open menu": ("Screen", "Open the menu {menu}", {"menu": ("menu", "")}),
-    "close menu": ("Screen", "Close the menu {menu}", {"menu": ("menu", "")}),
-    "fade out": ("Screen", "Let the picture disappear in {seconds} seconds behind {colour}", {"seconds": ("number", "1"), "colour": ("colour", "#000000")}),
-    "fade in": ("Screen", "Bring the picture back in {seconds} seconds", {"seconds": ("number", "1")}),
-    "sound": ("Sounds", "Play {sound}", {"sound": ("sound", "")}),
-    "sound at": ("Sounds", "Play {sound} from {to}", {"sound": ("sound", ""), "to": ("someone", "")}),
-    "loop": ("Sounds", "Play {sound} again and again", {"sound": ("sound", "")}),
-    "silence": ("Sounds", "Stop {sound}", {"sound": ("sound", "")}),
-    "put player": ("Player", "Put the player at {x}, {y}, {z}", {**PLACE, "y": ("number", "14")}),
-    "player speed": ("Player", "Set the player's speed to {number}", {"number": ("number", "40")}),
-    "player jump": ("Player", "Set how high the player jumps to {number}", {"number": ("number", "60")}),
-    "freeze": ("Player", "Freeze the player", {}),
-    "unfreeze": ("Player", "Let the player move again", {}),
-    "level": ("Game", "Go to {level}, dark for {fade} seconds", {"level": ("level", ""), "fade": ("number", "0")}),
-    "wait": ("Game", "Wait {seconds} seconds, then go on", {"seconds": ("number", "1")}),
-    "group on": ("Game", "Turn the group {group} on", {"group": ("group", "")}),
-    "group off": ("Game", "Turn the group {group} off", {"group": ("group", "")}),
-    "run": ("Game", "Do the group {group}, {number} times", {"group": ("group", ""), "number": ("number", "1")}),
-    "python": ("Game", "Python: {code}", {"code": ("code", "pass")}),
-    "quit": ("Game", "End the game", {}),
+THING, TO, LIMIT = {"thing": ("thing", "")}, {"to": ("someone", "Player")}, ("once", "one time", "restrict")
+CONDITIONS = {
+    "always": ("Special/Always", "Always", {}),
+    "never": ("Special/Never", "Never", {}),
+    "chance": ("Special/X chances out of 100 at random", "{percent} chances out of 100 at random", {"percent": ("number", "50")}),
+    "value": ("Special/Compare to a global value", "{value} {how} {number}", {"value": ("value", ""), "how": ("compare", "="), "number": ("any", "0")}),
+    "compare": ("Special/Compare two general values", "{number} {how} {other}", {"number": ("any", "0"), "how": ("compare", "="), "other": ("any", "0")}),
+    "one time": ("Special/Limit conditions/Run this event once", "Run this event once", {}),
+    "once": ("Special/Limit conditions/Only one action when event loops", "Only one action when event loops", {}),
+    "restrict": ("Special/Limit conditions/Restrict actions", "Restrict actions for {seconds} seconds", {"seconds": ("number", "1")}),
+    "group on": ("Special/Group of events/Check for activation", "Group {group} is activated", {"group": ("group", "")}),
+    "python": ("Special/Python", "Python: {code}", {"code": ("code", "True")}),
+    "frame starts": ("Storyboard/Start of frame", "Start of frame", {}),
+    "start": ("Storyboard/Start of application", "Start of application", {}),
+    "enters": ("Storyboard/Start of a certain frame", "Start of frame {level}", {"level": ("level", "")}),
+    "in level": ("Storyboard/Compare the current frame", "Current frame is {level}", {"level": ("level", "")}),
+    "every": ("Timer/Every", "Every {seconds} seconds", {"seconds": ("number", "1")}),
+    "after": ("Timer/Is the timer equal to a certain value?", "Timer equals {seconds} seconds", {"seconds": ("number", "3")}),
+    "timer less": ("Timer/Is the timer less than a certain value?", "Timer is less than {seconds} seconds", {"seconds": ("number", "3")}),
+    "timer greater": ("Timer/Is the timer greater than a certain value?", "Timer is greater than {seconds} seconds", {"seconds": ("number", "3")}),
+    "pressed": ("Keyboard/The keyboard/Upon pressing a key", "Upon pressing {key}", {"key": ("key", "e")}),
+    "held": ("Keyboard/The keyboard/Repeat while key is pressed", "Repeat while {key} is pressed", {"key": ("key", "space")}),
+    "clicked": ("Keyboard/The mouse/Check for mouse pointer over an object", "Mouse pointer is over {thing}", THING),
+    "click": ("Keyboard/The mouse/User clicks", "User clicks with {button} button", {"button": ("mouse", "left")}),
+    "clicks on": ("Keyboard/The mouse/User clicks on an object", "User clicks with {button} button on {thing}", {"button": ("mouse", "left"), **THING}),
+    "pad pressed": ("Player/Gamepad/Upon pressing a button", "Upon pressing {button} on a gamepad", {"button": ("pad", "a")}),
+    "pad held": ("Player/Gamepad/Repeat while button is pressed", "Repeat while {button} is pressed on a gamepad", {"button": ("pad", "a")}),
+    "on ground": ("Player/Collisions/Is on the ground?", "Player is on the ground", {}),
+    "stands on": ("Player/Collisions/Is standing on an object?", "Player is standing on {thing}", THING),
+    "looked at": ("Player/Direction/Is looking at an object?", "Player is looking at {thing} closer than {far}", {**THING, "far": ("number", "30")}),
+    "player place": ("Player/Position/Compare position to a value", "{part} of Player {how} {number}", {"part": ("part", "y"), "how": ("compare", "<"), "number": ("number", "-50")}),
+    "collides": ("Object/Collisions/Another object", "Collision between {thing} and {to}", {**THING, **TO}),
+    "touches": ("Object/Collisions/Overlapping another object", "{thing} is overlapping {to}", {**THING, **TO}),
+    "gliding": ("Object/Movement/Is moving to a position?", "{thing} is moving to a position", THING),
+    "near": ("Object/Position/Compare distance to another object", "{thing} is closer than {far} to {to}", {**THING, "far": ("number", "10"), **TO}),
+    "place": ("Object/Position/Compare position or angle to a value", "{part} of {thing} {how} {number}", {**THING, "part": ("part", "y"), "how": ("compare", "<"), "number": ("number", "0")}),
+    "random one": ("Object/Pick or count/Pick at random", "Pick {thing} at random", THING),
+    "closest": ("Object/Pick or count/Pick closest", "Pick {thing} closest to {to}", {**THING, **TO}),
+    "count": ("Object/Pick or count/Compare to the number of objects", "Number of {thing} {how} {number}", {**THING, "how": ("compare", "="), "number": ("number", "0")}),
+    "visible": ("Object/Visibility/Is visible?", "{thing} is visible", THING),
+    "own": ("Object/Compare to one of the alterable values", "{value} of {thing} {how} {number}", {**THING, "value": ("own", "health"), "how": ("compare", "≤"), "number": ("number", "0")}),
+    "says": ("Text/Is still writing?", "{text} is still writing", {"text": ("textbox", "")}),
+    "button": ("Button/Button clicked?", "Button {control} clicked", {"control": ("button", "")}),
+    "entered": ("Field/Is Enter pressed?", "Enter pressed in {control}", {"control": ("field", "")}),
+    "listed": ("List/Has a line been selected?", "Line selected in {control}", {"control": ("list", "")}),
+    "shown": ("Control/Is visible?", "{control} is visible", {"control": ("control", "")}),
+    "picked": ("Menu/Has an option been selected?", "Option {row} of {menu} selected", {"menu": ("menu", ""), "row": ("row", "")}),
+    "menu open": ("Menu/Is open?", "{menu} is open", {"menu": ("menu", "")}),
 }
-
+ACTIONS = {
+    "set": ("Special/Change a global value/Set", "Set {value} to {number}", {"value": ("value", ""), "number": ("any", "0")}),
+    "add": ("Special/Change a global value/Add to", "Add {number} to {value}", {"value": ("value", ""), "number": ("number", "1")}),
+    "subtract": ("Special/Change a global value/Subtract from", "Subtract {number} from {value}", {"value": ("value", ""), "number": ("number", "1")}),
+    "group on": ("Special/Group of events/Activate", "Activate group {group}", {"group": ("group", "")}),
+    "group off": ("Special/Group of events/Deactivate", "Deactivate group {group}", {"group": ("group", "")}),
+    "run": ("Special/Fast loops/Start loop", "Start loop {group} {number} times", {"group": ("group", ""), "number": ("number", "1")}),
+    "python": ("Special/Python", "Python: {code}", {"code": ("code", "pass")}),
+    "sound": ("Sound/Play sample", "Play sample {sound}", {"sound": ("sound", "")}),
+    "loop": ("Sound/Play and loop sample", "Play and loop sample {sound}", {"sound": ("sound", "")}),
+    "sound at": ("Sound/Play sample at an object", "Play sample {sound} at {to}", {"sound": ("sound", ""), "to": ("someone", "")}),
+    "silence": ("Sound/Stop a specific sample", "Stop sample {sound}", {"sound": ("sound", "")}),
+    "next frame": ("Storyboard/Next frame", "Next frame", {}),
+    "previous frame": ("Storyboard/Previous frame", "Previous frame", {}),
+    "level": ("Storyboard/Jump to frame", "Jump to frame {level}, fade {fade} seconds", {"level": ("level", ""), "fade": ("number", "0")}),
+    "quit": ("Storyboard/End the application", "End the application", {}),
+    "fade out": ("Storyboard/Transitions/Fade out", "Fade out in {seconds} seconds to {colour}", {"seconds": ("number", "1"), "colour": ("colour", "#000000")}),
+    "fade in": ("Storyboard/Transitions/Fade in", "Fade in in {seconds} seconds", {"seconds": ("number", "1")}),
+    "save": ("Storyboard/Global values/Save", "Save the global values", {}),
+    "load": ("Storyboard/Global values/Load", "Load the global values", {}),
+    "wait": ("Timer/Wait", "Wait {seconds} seconds", {"seconds": ("number", "1")}),
+    "create": ("Create/Create object", "Create {thing} at ({x}, {y}, {z})", {**THING, **PLACE}),
+    "create at": ("Create/Create object at another object", "Create {thing} at {to}", {**THING, **TO}),
+    "put player": ("Player/Position/Select position", "Set position at ({x}, {y}, {z})", {**PLACE, "y": ("number", "14")}),
+    "player speed": ("Player/Movement/Set speed", "Set speed to {number}", {"number": ("number", "40")}),
+    "player jump": ("Player/Movement/Set jump strength", "Set jump strength to {number}", {"number": ("number", "60")}),
+    "freeze": ("Player/Player control/Ignore control", "Ignore control", {}),
+    "unfreeze": ("Player/Player control/Restore control", "Restore control", {}),
+    "halt": ("Object/Movement/Stop", "{thing}: Stop", THING),
+    "glide": ("Object/Movement/Move to a position", "{thing}: Move to ({x}, {y}, {z}) with speed {speed}", {**THING, **PLACE, "speed": ("number", "20")}),
+    "glide to": ("Object/Movement/Move to another object", "{thing}: Move to {to} with speed {speed}", {**THING, **TO, "speed": ("number", "20")}),
+    "move": ("Object/Movement/Move in a direction", "{thing}: Move {way} by {speed} per second", {**THING, "way": ("way", "up"), "speed": ("number", "10")}),
+    "forward": ("Object/Movement/Move forward", "{thing}: Move forward by {speed} per second", {**THING, "speed": ("number", "10")}),
+    "push": ("Object/Movement/Physics/Apply impulse", "{thing}: Apply impulse {way} of {speed}", {**THING, "way": ("way", "up"), "speed": ("number", "30")}),
+    "throw": ("Object/Movement/Physics/Launch where the player looks", "{thing}: Launch where Player looks with speed {speed}", {**THING, "speed": ("number", "60")}),
+    "hold": ("Object/Movement/Attach to the player", "{thing}: Attach to Player", THING),
+    "let go": ("Object/Movement/Detach", "{thing}: Detach", THING),
+    "put": ("Object/Position/Select position", "{thing}: Set position at ({x}, {y}, {z})", {**THING, **PLACE}),
+    "put at": ("Object/Position/Select position of another object", "{thing}: Set position at {to}", {**THING, **TO}),
+    "set part": ("Object/Position/Set a coordinate or angle", "{thing}: Set {part} to {number}", {**THING, "part": ("part", "y"), "number": ("number", "0")}),
+    "face": ("Object/Direction/Look in the direction of", "{thing}: Look in the direction of {to}", {**THING, **TO}),
+    "turn": ("Object/Direction/Rotate", "{thing}: Rotate by {speed} degrees per second", {**THING, "speed": ("number", "90")}),
+    "frames": ("Object/Animation/Play frames", "{thing}: Play animation frames {first} to {last}", {**THING, "first": ("number", "0"), "last": ("number", "20")}),
+    "hide": ("Object/Visibility/Make object invisible", "{thing}: Make invisible", THING),
+    "show": ("Object/Visibility/Make object reappear", "{thing}: Make reappear", THING),
+    "paint": ("Object/Effect/Set material", "{thing}: Set material to {material}", {**THING, "material": ("material", "")}),
+    "burst": ("Object/Effect/Emit particles", "{thing}: Emit {number} particles", {**THING, "number": ("number", "40")}),
+    "light": ("Object/Effect/Set light colour", "{thing}: Set light colour to {colour}", {**THING, "colour": ("colour", "#ffd0a0")}),
+    "reach": ("Object/Effect/Set light reach", "{thing}: Set light reach to {number}", {**THING, "number": ("number", "200")}),
+    "set own": ("Object/Alterable values/Set", "{thing}: Set {value} to {number}", {**THING, "value": ("own", "health"), "number": ("any", "0")}),
+    "add own": ("Object/Alterable values/Add to", "{thing}: Add {number} to {value}", {**THING, "value": ("own", "health"), "number": ("number", "1")}),
+    "subtract own": ("Object/Alterable values/Subtract from", "{thing}: Subtract {number} from {value}", {**THING, "value": ("own", "health"), "number": ("number", "1")}),
+    "size": ("Object/Scale/Multiply scale", "{thing}: Multiply scale by {number}", {**THING, "number": ("number", "2")}),
+    "destroy": ("Object/Destroy", "{thing}: Destroy", THING),
+    "write": ("Text/Set text", "{text}: Set text to {words}", {"text": ("textbox", ""), "words": ("words", "")}),
+    "say": ("Text/Set text, letter by letter", "{text}: Write {words} letter by letter", {"text": ("textbox", ""), "words": ("words", "")}),
+    "clear": ("Text/Clear", "{text}: Clear", {"text": ("textbox", "")}),
+    "words": ("Button/Change text", "{control}: Change text to {words}", {"control": ("button", ""), "words": ("words", "Play")}),
+    "fill": ("Field/Set text", "{control}: Set text to {words}", {"control": ("field", ""), "words": ("words", "")}),
+    "add row": ("List/Add line", "{control}: Add line {words}", {"control": ("list", ""), "words": ("words", "")}),
+    "clear list": ("List/Reset", "{control}: Reset", {"control": ("list", "")}),
+    "show control": ("Control/Make visible", "{control}: Make visible", {"control": ("control", "")}),
+    "hide control": ("Control/Make invisible", "{control}: Make invisible", {"control": ("control", "")}),
+    "open menu": ("Menu/Open", "{menu}: Open", {"menu": ("menu", "")}),
+    "close menu": ("Menu/Close", "{menu}: Close", {"menu": ("menu", "")}),
+}
 
 class EventError(ValueError):
     """A mistake in an event list."""
@@ -382,8 +396,17 @@ class Event:
             return "lapix.every(%s, %s)" % (number(given["seconds"]), mark("%s.%d" % (name, self.asked)))
         if kind == "after":
             return "lapix.time() >= %s and lapix.begins(%s)" % (number(given["seconds"]), mark("%s.%d" % (name, self.asked)))
+        if kind == "never":
+            return "False"
         if kind == "once":
             return "lapix.begins(%s)" % mark(name)
+        if kind in ("one time", "restrict"):
+            self.rules.restricts = True
+            return "again(%s, %s)" % (mark("%s.%d" % (name, self.asked)), number(given["seconds"]) if kind == "restrict" else "float('inf')")
+        if kind in ("timer less", "timer greater"):
+            return "lapix.time() %s %s" % ("<" if kind == "timer less" else ">", number(given["seconds"]))
+        if kind == "frame starts":
+            return "lapix.just_entered()"
         if kind == "chance":
             self.rules.imports.add("random")
             return "random.random() * 100 < %s" % number(given["percent"])
@@ -393,6 +416,8 @@ class Event:
             return "lapix.pad_%s(%r)" % ("pressed" if kind == "pad pressed" else "down", self.rules.button(given["button"]))
         if kind == "click":
             return "lapix.mouse_pressed(%r)" % given["button"]
+        if kind == "collides":                                              # Each of them by itself, in the moment when it begins
+            return "%s and lapix.begins(%r %% %s.id)" % (self.question("touches", given, thing), "event %d.%d %%d" % (self.number, self.asked), one)
         if kind in ("near", "touches"):
             other = given["to"]
             if other.lower() == "player":
@@ -406,15 +431,15 @@ class Event:
             return "any(%s for %s in %s)" % (test, self.one(other), whom)
         if kind == "looked at":
             return "lapix.player.looks_at(%s, %s)" % (one, number(given["far"]))
-        if kind == "clicked":
-            return "getattr(getattr(lapix.under_mouse(), 'thing', None), 'id', None) == %s.id" % one
+        if kind in ("clicked", "clicks on"):
+            return ("lapix.mouse_pressed(%r) and " % given["button"] if kind == "clicks on" else "") + "getattr(getattr(lapix.under_mouse(), 'thing', None), 'id', None) == %s.id" % one
         if kind == "place":
             return "%s %s %s" % (self.part_of(thing, self.part(given["part"])), how(), number(given["number"]))
         if kind == "own":
             return "%s %s %s" % (self.own(one, thing, given["value"]), how(), number(given["number"]))
         if kind in ("visible", "gliding"):
             return "%s.%s" % (one, kind)
-        if kind == "random one":
+        if kind in ("random one", "closest"):
             return "one of them"
         if kind == "count":
             return "len(%s) %s %s" % (self.rules.all(thing), how(), number(given["number"]))
@@ -461,13 +486,13 @@ class Event:
             asked = []
             for condition in conditions:
                 thing, code = self.test(condition)
-                if condition.get("is") in ("once", "random one"):
+                if condition.get("is") in (*LIMIT, "random one", "closest"):
                     raise EventError("%r can't be one of several where any is enough" % CONDITIONS[condition["is"]][1])
                 code = "not (%s)" % code if condition.get("not") else code
                 asked.append("any(%s for %s in %s)" % (code, self.one(thing), self.many(thing) if thing in self.picked else self.rules.all(thing)) if thing else code)
             return self.unless("(%s)" % " or ".join(asked))
-        last = [one for one in conditions if one.get("is") == "once"]               # Only after all others are true
-        for condition in [one for one in conditions if one.get("is") != "once"] + last:
+        last = [one for one in conditions if one.get("is") in LIMIT]                # Only after all others are true
+        for condition in [one for one in conditions if one.get("is") not in LIMIT] + last:
             thing, code = self.test(condition)
             if not thing:
                 self.unless("not (%s)" % code if condition.get("not") else code)
@@ -478,13 +503,15 @@ class Event:
                 self.rules.imports.add("random")
                 self.say("%s = list(%s)" % (many, source))
                 self.say("%s = random.sample(%s, min(1, len(%s)))" % (many, many, many))
+            elif condition["is"] == "closest":
+                self.say("%s = sorted(%s, key=lambda one: one.distance_to(%s))[:1]" % (many, source, self.first(condition.get("to", "Player"))))
             else:
                 self.say("%s = [%s for %s in %s if %s]" % (many, one, one, source, "not (%s)" % code if condition.get("not") else code))
             self.picked[thing] = many
             self.unless(many)
             # Both that touch are picked, not only the first
             other = condition.get("to", "Player")
-            if condition["is"] in ("near", "touches") and not condition.get("not") and other.lower() != "player" and self.rules.thing(other) != thing:
+            if condition["is"] in ("near", "touches", "collides") and not condition.get("not") and other.lower() != "player" and self.rules.thing(other) != thing:
                 other = self.rules.thing(other)
                 source = self.many(other) if other in self.picked else self.rules.all(other)
                 far = " < " + self.number_(condition.get("far", "10")) if condition["is"] == "near" else ""
@@ -524,10 +551,10 @@ class Event:
             each(thing, lambda one: "%s.visible = %s" % (one, kind == "show"))
         elif kind == "paint":
             each(thing, lambda one: "%s.paint(%r)" % (one, self.rules.material(given["material"])))
-        elif kind in ("set own", "add own"):
+        elif kind in ("set own", "add own", "subtract own"):
             def own(one):
                 now = self.own(one, thing, given["value"])
-                return "%s.%s = %s" % (one, given["value"], number(given["number"]) if kind == "set own" else "%s + %s" % (now, self.bracket(number(given["number"]))))
+                return "%s.%s = %s" % (one, given["value"], number(given["number"]) if kind == "set own" else "%s %s %s" % (now, "+" if kind == "add own" else "-", self.bracket(number(given["number"]))))
             each(thing, own)
         elif kind == "move":
             way = WAYS.get(given["way"]) or self.wrong("there is no way %r" % given["way"])
@@ -569,9 +596,9 @@ class Event:
         elif kind == "set":
             self.changes.add(self.rules.value(given["value"]))
             say("%s = %s" % (given["value"], number(given["number"])))
-        elif kind == "add":
+        elif kind in ("add", "subtract"):
             self.changes.add(self.rules.value(given["value"]))
-            say("%s += %s" % (given["value"], number(given["number"])))
+            say("%s %s %s" % (given["value"], "+=" if kind == "add" else "-=", number(given["number"])))
         elif kind == "save":
             say("lapix.save('values', {%s})" % ", ".join("%r: %s" % (name, name) for name in self.rules.values))
         elif kind == "load":
@@ -600,6 +627,13 @@ class Event:
         elif kind == "level":
             fade = number(given["fade"])
             say("lapix.go_to(%r%s)" % (self.rules.level(given["level"]), "" if fade == "0" else ", fade=" + fade))
+        elif kind in ("next frame", "previous frame"):                      # After the last one the game ends
+            say("frames = %r" % list(self.rules.levels or ()))
+            say("if lapix.level in frames[%s]:" % (":-1" if kind == "next frame" else "1:"))
+            say("    lapix.go_to(frames[frames.index(lapix.level) %s 1])" % ("+" if kind == "next frame" else "-"))
+            if kind == "next frame":
+                say("else:")
+                say("    lapix.quit()")
         elif kind in ("show control", "hide control"):
             say("lapix.button(%r).%s()" % (self.rules.control(given["control"]), kind[:4]))
         elif kind == "words":
@@ -740,7 +774,7 @@ class Rules:
                         raise EventError("%r can't be what the group %s takes: use another name" % (one, event["group"]))
                 if event.get("of"):
                     self.thing(event["of"])
-        self.imports = set()
+        self.imports, self.restricts = set(), False
 
     def _one_of(self, name, known, what):
         if not name:
@@ -848,6 +882,8 @@ class Rules:
         head = ["import lapix", *("import " + name for name in sorted(self.imports))]
         head += ["", *("%s = %r" % one for one in self.values.items())] if self.values else []
         head += ["", "groups = %r" % {name: not group.get("starts off") for name, group in self.groups.items()}] if self.groups else []
+        head += ["", "ran = {}", "", "", "def again(name, seconds):", "    now = lapix.time()", "    if name in ran and now < ran[name] + seconds:", "        return False",
+                 "    ran[name] = now", "    return True"] if self.restricts else []
         lines, numbers = list(head), [0] * len(head)
         for number, more in parts:
             lines += more
