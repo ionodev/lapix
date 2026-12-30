@@ -899,6 +899,9 @@ class _Font:
             Text._letters = _Letters("pixel12.letters")
         self.file, self.size, self.bold, self.italic, self.known = file, float(size), bold, italic, {}
         if file:
+            if "_web_write" in globals():       # There the page has the file, and the engine doesn't
+                with open(file, "rb") as source:
+                    globals()["_web_write"](file, source.read())
             answer = _ask("letter", file, self.size, " ")
             if answer == NOTHING:
                 raise LapixError("%s is no font. Fonts end in .ttf or .otf" % file)
