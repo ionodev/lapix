@@ -289,6 +289,15 @@ def _more(world, name, thing, made):
 def _file_name(name): return re.sub(r"[^\w-]+", "_", name)
 
 
+def _own_look(world, picture, folder):
+    """The material of a model that has none: the picture that its file names, and otherwise only the colours in its corners."""
+    inside = bool(picture) and os.path.isfile(picture) and not os.path.relpath(picture, folder).startswith("..")
+    name = "own look" + (" " + os.path.relpath(picture, folder).replace(os.sep, "/") if inside else "")
+    if name not in world.materials:
+        world.add_material(name, picture=picture if inside else None, blend="cutout" if inside else None)
+    return name
+
+
 def _add(world, name, thing, at, folder):
     kind, material = thing["kind"], thing.get("material") or None
     if kind == "box":
@@ -303,11 +312,7 @@ def _add(world, name, thing, at, folder):
         if not thing["file"]:
             raise ValueError("%s: choose the model's file" % name)
         about = models.about(shape(thing, folder))
-        for part in about["parts"]:                                           # The game needs its pictures too
-            if part["picture"]:
-                picture = os.path.relpath(part["picture"], folder)
-                if not picture.startswith("..") and os.path.exists(part["picture"]):
-                    world.frame.project.used_files.append(picture)
+        material = material or _own_look(world, about["parts"][0]["picture"], folder)
         low, high = about["box"][:3], about["box"][3:]
         return world.add_model(name, thing["file"], at, material, box=tuple(b - a for a, b in zip(low, high)), animated=thing["animated"])
     if kind == "terrain":

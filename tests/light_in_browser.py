@@ -47,7 +47,7 @@ def main(pictures):
     level = json.loads(json.dumps(starter.LEVEL))
     level["world"]["fog"] = None
     level["materials"].update(pale={"picture": "pale.png"}, own={"picture": "pale.png", "lit": False}, both={"colour": [90, 160, 220], "lit": False})
-    for n, material in enumerate(("pale", "own", "both", "wood")):
+    for n, material in enumerate(("pale", "own", "both", "")):
         level["objects"]["Block %d" % n] = {"kind": "model", "file": "painted.ply", "material": material}
         level["things"].append({"object": "Block %d" % n, "at": [-33 + 17 * n, 8, 5], "turned": [0, 30, 0]})
     level["objects"]["Spot"] = {"kind": "light", "colour": [120, 200, 255], "reach": 90, "cone": 50}

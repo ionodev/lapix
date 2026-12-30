@@ -3,6 +3,7 @@ import array
 import json
 import os
 import shutil
+import struct
 import sys
 import tempfile
 import threading
@@ -168,6 +169,27 @@ class Frames(unittest.TestCase):
         head = ask("api/shape", {"thing": {"kind": "sphere", "radius": 7}}, **key)[1].split(b"\n", 1)[0]
         self.assertAlmostEqual(json.loads(head)["box"][4], 7, 2)
 
+
+class OwnLook(unittest.TestCase):
+    def test_models_without_a_material(self):
+        """They can be seen in the game: with the picture that the file names, or only with their colours."""
+        with tempfile.TemporaryDirectory() as folder, open(os.path.join(os.path.dirname(__file__), "..", "examples", "people", "models", "woman.b3d"), "rb") as file:
+            data, chunk = file.read(), b"skin.png\0" + struct.pack("<2i5f", 1, 2, 0, 0, 1, 1, 0)
+            chunk = b"TEXS" + struct.pack("<i", len(chunk)) + chunk
+            for name, more in ("plain", b""), ("dressed", chunk):
+                with open(os.path.join(folder, name + ".b3d"), "wb") as made:
+                    made.write(data[:4] + struct.pack("<i", struct.unpack("<i", data[4:8])[0] + len(more)) + data[8:12] + more + data[12:])
+            Image.new("RGB", (8, 8), (200, 30, 30)).save(os.path.join(folder, "skin.png"))
+            level = {"objects": {name: {"kind": "model", "file": name + ".b3d", "animated": True} for name in ("plain", "dressed")}, "things": [{"object": name, "at": [0, 0, 0]} for name in ("plain", "dressed")]}
+            with open(os.path.join(folder, "one.frame3d"), "w") as made:
+                made.write(frame3d.text(frame3d.complete(level)))
+            game = Game("Looks", folder=folder)
+            world = game.open_frame("one.frame3d")
+            looks = {name: world.materials[world[name].how["material"]] for name in ("plain", "dressed")}
+            self.assertIsNone(looks["plain"]["picture"])
+            self.assertTrue(looks["dressed"]["picture"].endswith("skin.png"))
+            game.write(os.path.join(folder, "finished"))
+            self.assertTrue(os.path.isfile(os.path.join(folder, "finished", "skin.png")), "the finished game brings it along")
 
 if __name__ == "__main__":
     unittest.main()
