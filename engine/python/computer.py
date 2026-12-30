@@ -33,11 +33,15 @@ def _to_clipboard(words=""):
     if "_web_write" in globals():
         import js
         try:
-            js.navigator.clipboard.writeText(_own_clipboard)
+            js.navigator.clipboard.writeText(_own_clipboard).then(_nothing, _nothing)
         except Exception:                       # Browsers allow it only after a click, and only on safe pages
             pass
     elif _tester is None:
         _ask("to clipboard", _own_clipboard)
+
+
+def _nothing(*_):
+    """For answers that nobody needs."""
 
 
 def _system():
